@@ -117,7 +117,8 @@ describe('MergeDuplicateEpisodesDialogComponent', () => {
     await component.merge();
 
     expect(dialogRef.close).not.toHaveBeenCalled();
-    expect(component.error()).toBe('Search upsert failed');
+    expect(component.error()).toContain('Search upsert failed');
+    expect(component.error()).toContain('send again');
   });
 
   it('shows a parse error without calling the API when only the target id is pasted', async () => {
@@ -151,5 +152,14 @@ describe('mergeDuplicateErrorMessage', () => {
       status: 500,
       error: { failureIndexing: true }
     }))).toContain('send again');
+  });
+
+  it('keeps re-send guidance when failureIndexing 500 includes a server error string', () => {
+    const message = mergeDuplicateErrorMessage(new HttpErrorResponse({
+      status: 500,
+      error: { failureIndexing: true, error: 'Search upsert failed' }
+    }));
+    expect(message).toContain('Search upsert failed');
+    expect(message).toContain('send again');
   });
 });

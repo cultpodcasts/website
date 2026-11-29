@@ -20,7 +20,7 @@
         <mat-hint>One or more GUIDs from this podcast, separated by spaces, commas or new lines</mat-hint>
     </mat-form-field>
     @if (error()) {
-    <p class="error">{{ error() }}</p>
+    <p class="error" role="alert">{{ error() }}</p>
     }
     @if (isSending()) {
     <mat-spinner class="spinner" mode="indeterminate" diameter="40"></mat-spinner>

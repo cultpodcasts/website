@@ -137,8 +137,9 @@ export function mergeDuplicateErrorMessage(e: HttpErrorResponse): string {
       return 'An episode was not found in this podcast. Sources already merged return not found.';
     case 500:
       if (body && 'failureIndexing' in body && body.failureIndexing) {
-        return body.error
-          ?? 'Search indexing failed part-way through. Sources were kept — send again to resume.';
+        const guidance =
+          'Search indexing failed part-way through. Sources were kept — send again to resume.';
+        return body.error ? `${body.error} ${guidance}` : guidance;
       }
       return body?.error ?? 'An error occurred merging episodes. Sending again may resume.';
     default:
