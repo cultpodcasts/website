@@ -9,6 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { IndexPodcastResponse, PodcastIndexDialogResult } from '../index-podcast-response.interface';
 import { CatalogueHub, hubApiRoot, hubParentLabel } from '../catalogue-hub';
 import { CatalogueIndexDialogResult, CatalogueIndexResponse } from '../catalogue-index-response.interface';
+import { bindTabBusy } from '../bind-tab-busy';
 
 /** What the index dialog should index: a podcast, or a news outlet / TV show. */
 export type IndexDialogData =
@@ -43,6 +44,7 @@ export class IndexDialogComponent {
   );
 
   constructor() {
+    bindTabBusy(this.isSending);
     if (this.data.kind === 'podcast') {
       void this.indexPodcast(this.data.name);
     } else {

@@ -8,6 +8,7 @@ import { firstValueFrom } from 'rxjs';
 import { playablePublishSubjectNoun } from '../content-kind-label';
 import { playableDeletePath } from '../playable-delete-path';
 import { environment } from './../../environments/environment';
+import { bindTabBusy } from '../bind-tab-busy';
 
 export interface DeletePlayableDialogData {
   episodeId: string;
@@ -37,6 +38,7 @@ export class DeleteEpisodeDialogComponent {
     private http: HttpClient,
     private dialogRef: MatDialogRef<DeleteEpisodeDialogComponent, any>,
     @Inject(MAT_DIALOG_DATA) public data: DeletePlayableDialogData) {
+    bindTabBusy(this.isSending);
   }
 
   close() {

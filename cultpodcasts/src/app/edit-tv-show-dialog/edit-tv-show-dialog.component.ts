@@ -45,6 +45,7 @@ import {
 } from "../podcast-form.util";
 import { staleTrailersError, trailerChanges } from "../trailer";
 import { youtubePlaylistEditError } from "../youtube-playlist-edit-error";
+import { bindTabBusy } from '../bind-tab-busy';
 
 /** The Trailers tab sits after Identity, so the shared tab indexes above stay valid (RPP #1412). */
 export const TV_SHOW_TRAILERS_TAB_INDEX = CATALOGUE_PARENT_IDENTITY_TAB_INDEX + 1;
@@ -126,6 +127,7 @@ export class EditTvShowDialogComponent {
   protected readonly trailers = new FormArray<TrailerEditGroup>([]);
 
   constructor() {
+    bindTabBusy(this.isSending);
     this.editor = new CatalogueParentEditor(
       this.regexPresetsService,
       () => this.data.name,

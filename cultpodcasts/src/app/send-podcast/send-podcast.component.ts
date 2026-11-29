@@ -86,8 +86,12 @@ export class SendPodcastComponent implements OnDestroy {
    * Also starts the shared tab favicon busy indicator (#730).
    */
   public beginBusy() {
+    const alreadyBusy = this.isSending();
     this.isSending.set(true);
-    this.tabBusy.start();
+    // Re-entry while already sending must not nest another tab-busy hold (#730 refcount).
+    if (!alreadyBusy) {
+      this.tabBusy.start();
+    }
     this.urlShareError.set(false);
     this.urlTextError.set(false);
     this.unknownError.set(false);

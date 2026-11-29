@@ -115,16 +115,23 @@ describe('TabBusyIndicatorService', () => {
     expect(shortcut.isConnected).toBe(false);
   });
 
-  it('is idempotent: second start does not stack timers; stop while idle is a no-op', () => {
+  it('refcounts nested start/stop; idle stop is a no-op', () => {
     setUp();
     service.start();
     const hrefAfterFirst = liveIconLink(documentRef)!.getAttribute('href');
     const linkAfterFirst = liveIconLink(documentRef);
     service.start();
+    // Nested start does not restart the timer / re-capture idle icon.
     expect(liveIconLink(documentRef)).toBe(linkAfterFirst);
     expect(liveIconLink(documentRef)!.getAttribute('href')).toBe(hrefAfterFirst);
+    expect(service.isActive).toBe(true);
 
     service.stop();
+    expect(service.isActive).toBe(true);
+    expect(liveIconLink(documentRef)!.getAttribute('href')).toMatch(/^data:image\/png/);
+
+    service.stop();
+    expect(service.isActive).toBe(false);
     expect(liveIconLink(documentRef)!.getAttribute('href')).toContain('favicon.ico');
     const afterStop = liveIconLink(documentRef);
     service.stop();

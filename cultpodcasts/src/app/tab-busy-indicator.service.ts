@@ -67,23 +67,24 @@ export function tryTabBusyFinishNotification(args: {
  * `<link rel="icon">`. Busy frames are **PNG data URLs** from canvas — SVG favicons are
  * unreliable in Firefox for animated cues.
  *
- * Opt in from any spinner / busy surface:
+ * Opt in from any spinner / busy surface (prefer `bindTabBusy`):
  * ```ts
- * private readonly tabBusy = inject(TabBusyIndicatorService);
+ * bindTabBusy(this.isSending);
+ * // or manually:
  * this.tabBusy.start();
  * this.tabBusy.stop(); // or stop({ notify: true, title: '…' })
  * ```
  *
- * **v1 is single-consumer only** (no refcount): nested `start()` while already active is a
- * no-op; any `stop()` clears the global cue. Do not opt in from multiple surfaces until a
- * follow-up adds refcounting. Safe on SSR (no-op). See `docs/tab-busy-indicator.md`.
+ * **Refcounted:** nested `start()` / `stop()` pairs keep the favicon busy until the last
+ * hold releases. Safe on SSR (no-op). See `docs/tab-busy-indicator.md`.
  */
 @Injectable({ providedIn: 'root' })
 export class TabBusyIndicatorService {
   private readonly document = inject(DOCUMENT);
   private readonly platformId = inject(PLATFORM_ID);
 
-  private active = false;
+  /** Nested hold count; animation runs while `> 0`. */
+  private depth = 0;
   private idleHref: string | null = null;
   private idleType: string | null = null;
   /** Browser `number` or Node `Timeout` depending on the timer host. */
@@ -95,15 +96,18 @@ export class TabBusyIndicatorService {
 
   /** True while the busy favicon animation is running (browser only). */
   get isActive(): boolean {
-    return this.active;
+    return this.depth > 0;
   }
 
-  /** Begin the busy favicon. Idempotent while already active (v1 single-consumer). */
+  /** Begin (or nest) a busy hold. First hold starts the favicon animation. */
   start(): void {
-    if (!isPlatformBrowser(this.platformId) || this.active) {
+    if (!isPlatformBrowser(this.platformId)) {
       return;
     }
-    this.active = true;
+    this.depth += 1;
+    if (this.depth > 1) {
+      return;
+    }
     const existing = this.document.querySelector<HTMLLinkElement>(TAB_BUSY_ICON_LINK_SELECTOR);
     // Absolute URL: Notifications resolve relative icons against the document URL, not <base>.
     this.idleHref = new URL(
@@ -121,24 +125,28 @@ export class TabBusyIndicatorService {
   }
 
   /**
-   * Clear the busy favicon (restore idle icon). Idempotent while inactive.
-   * Optional finish Notification only when permission is already `granted`.
+   * Release one busy hold. When the last hold clears, restore the idle favicon.
+   * Optional finish Notification only when going idle and permission is already `granted`.
+   * Idempotent while already idle.
    */
   stop(options?: TabBusyStopOptions): void {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
-    const wasActive = this.active;
-    const notifyIcon = this.idleHref ?? this.absoluteIdleFallback();
-    if (this.active) {
-      this.active = false;
-      if (this.frameTimer != null) {
-        clearInterval(this.frameTimer);
-        this.frameTimer = null;
-      }
-      this.restoreIdleIcon();
+    if (this.depth === 0) {
+      return;
     }
-    if (wasActive && options?.notify) {
+    this.depth -= 1;
+    if (this.depth > 0) {
+      return;
+    }
+    const notifyIcon = this.idleHref ?? this.absoluteIdleFallback();
+    if (this.frameTimer != null) {
+      clearInterval(this.frameTimer);
+      this.frameTimer = null;
+    }
+    this.restoreIdleIcon();
+    if (options?.notify) {
       this.maybeNotify(options.title, options.body, notifyIcon);
     }
   }

@@ -36,6 +36,7 @@ import { buildPodcastLanguageOptions } from "../language-options.util";
 import { RegexPresetsService } from "../regex-presets.service";
 import { PODCAST_DETAILS_TAB_INDEX, PODCAST_META_TAB_INDEX } from "../podcast-form.util";
 import { YOU_TUBE_PLAYLIST_NOT_FOUND, youtubePlaylistEditError } from "../youtube-playlist-edit-error";
+import { bindTabBusy } from '../bind-tab-busy';
 
 /**
  * Curator edit of a news organisation (PATCH, RPP #1053 / #1370). Same tabbed layout as the podcast edit dialog:
@@ -147,6 +148,7 @@ export class EditNewsOrganisationDialogComponent {
   private original: NewsOrganisationDto | null = null;
 
   constructor() {
+    bindTabBusy(this.isSending);
     this.editor = new CatalogueParentEditor(
       this.regexPresetsService,
       () => this.data.name,

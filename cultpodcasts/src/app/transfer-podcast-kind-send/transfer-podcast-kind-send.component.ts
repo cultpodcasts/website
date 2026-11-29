@@ -26,6 +26,7 @@ import {
 } from '../transfer-podcast-kind-recover';
 import { TransferPodcastKindSendClose } from '../transfer-podcast-kind-send-close.interface';
 import { youtubePlaylistEditError } from '../youtube-playlist-edit-error';
+import { bindTabBusy } from '../bind-tab-busy';
 
 /** What {@link TransferPodcastKindSendComponent.resolveTransfer} concluded. */
 type TransferOutcome =
@@ -65,6 +66,7 @@ export class TransferPodcastKindSendComponent {
   constructor(
     private dialogRef: MatDialogRef<TransferPodcastKindSendComponent, TransferPodcastKindSendClose>,
     private curationSubmit: CurationSubmitService) {
+    bindTabBusy(this.isSending);
   }
 
   public submit(podcastId: string, targetKind: CatalogueParentKind) {
