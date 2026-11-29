@@ -17,6 +17,7 @@
                     <mat-label>Name</mat-label>
                     <input type="text" [formControl]="form()!.controls.podcastName" matInput>
                 </mat-form-field>
+                <p class="hint platform-section-label">Catalogue platforms</p>
                 <mat-form-field class="full-width">
                     <mat-label>Spotify Id</mat-label>
                     <input type="text" [formControl]="form()!.controls.spotifyId" matInput>
@@ -25,6 +26,17 @@
                     <mat-label>Apple Id</mat-label>
                     <input type="number" [formControl]="form()!.controls.appleId" matInput>
                 </mat-form-field>
+                <mat-form-field class="full-width">
+                    <mat-label>BBC Sounds brand PID</mat-label>
+                    <input type="text" [formControl]="form()!.controls.bbcSoundsBrandPid" matInput
+                        aria-describedby="add-bbc-sounds-brand-pid-hint"
+                        autocomplete="off" spellcheck="false">
+                    <mat-hint id="add-bbc-sounds-brand-pid-hint">
+                        Programme PID for Index enrich
+                        (<code>podcasts.files.bbci.co.uk/&#123;pid&#125;.rss</code>). Clear to stop attaching Sounds play URLs.
+                    </mat-hint>
+                </mat-form-field>
+                <p class="hint platform-section-label">YouTube</p>
                 <mat-form-field class="full-width">
                     <mat-label>YouTube Id</mat-label>
                     <input type="text" [formControl]="form()!.controls.youTubeChannelId" readonly matInput>
