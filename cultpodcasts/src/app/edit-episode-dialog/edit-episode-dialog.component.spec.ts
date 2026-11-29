@@ -12,6 +12,7 @@ import { MoveEpisodeToFilmDialogComponent } from '../move-episode-to-film-dialog
 import { AttachTrailerDialogComponent, attachedAsTrailerMessage } from '../attach-trailer-dialog/attach-trailer-dialog.component';
 import { MoveEpisodeToTvShowDialogComponent } from '../move-episode-to-tv-show-dialog/move-episode-to-tv-show-dialog.component';
 import { AttachTvShowTrailerDialogComponent } from '../attach-tv-show-trailer-dialog/attach-tv-show-trailer-dialog.component';
+import { MergeDuplicateEpisodesDialogComponent } from '../merge-duplicate-episodes-dialog/merge-duplicate-episodes-dialog.component';
 import { EditEpisodeDialogComponent } from './edit-episode-dialog.component';
 
 const podcastId = '3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
@@ -213,6 +214,49 @@ describe('EditEpisodeDialogComponent curator moves', () => {
 
       expect(dialogRef.close).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('mergeDuplicates', () => {
+    it('opens the merge dialog with the target episode and unsaved flag', () => {
+      component.mergeDuplicates();
+
+      expect(open).toHaveBeenCalledWith(MergeDuplicateEpisodesDialogComponent, expect.objectContaining({
+        disableClose: true,
+        data: {
+          podcastId,
+          episodeId,
+          episodeTitle: 'Synthetic Episode Title',
+          hasUnsavedChanges: false
+        }
+      }));
+    });
+
+    it('on merge stays open, announces the count, and reloads the target episode', () => {
+      const reload = vi.spyOn(component, 'ngOnInit').mockResolvedValue(undefined);
+
+      component.mergeDuplicates();
+      finish({
+        merged: true,
+        targetEpisodeId: episodeId,
+        mergedSourceEpisodeIds: ['925e2a11-668f-4dfa-a78d-57dd4de0051f']
+      });
+
+      expect(dialogRef.close).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(snackBarOpen).toHaveBeenCalledWith('Merged 1 duplicate episode', 'Ok', { duration: 10000 });
+      expect(component.isLoading()).toBe(true);
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('does nothing when the dialog is cancelled', () => {
+      const reload = vi.spyOn(component, 'ngOnInit').mockResolvedValue(undefined);
+
+      component.mergeDuplicates();
+      finish({ merged: false });
+
+      expect(snackBarOpen).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
     });
   });
 

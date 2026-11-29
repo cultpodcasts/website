@@ -71,6 +71,11 @@ import { MoveEpisodeToTvShowDialogComponent } from '../move-episode-to-tv-show-d
 import { MoveEpisodeToTvShowDialogClose, MoveEpisodeToTvShowDialogData } from '../episode-tv-show-move.interface';
 import { AttachTvShowTrailerDialogComponent, attachedAsTvShowTrailerMessage } from '../attach-tv-show-trailer-dialog/attach-tv-show-trailer-dialog.component';
 import { AttachTvShowTrailerDialogClose, AttachTvShowTrailerDialogData } from '../episode-tv-show-trailer-attach.interface';
+import { MergeDuplicateEpisodesDialogComponent } from '../merge-duplicate-episodes-dialog/merge-duplicate-episodes-dialog.component';
+import {
+  MergeDuplicateEpisodesDialogClose,
+  MergeDuplicateEpisodesDialogData
+} from '../episode-merge.interface';
 import { hubPathCommands } from '../catalogue-hub';
 import { SELECT_REORDER } from '../select-reorder';
 import { FilmYouTubeAlternatesEditComponent } from '../film-youtube-alternates-edit/film-youtube-alternates-edit.component';
@@ -238,6 +243,48 @@ export class EditEpisodeDialogComponent {
         this.dialogRef.close({ movedToFilm: true, podcastId: this.podcastId });
         this.snackBar.open(result.merged ? "Merged into film" : "Moved to film", "Ok", { duration: 10000 });
         this.router.navigate(filmPageCommands(result.name, result.filmId));
+      });
+  }
+
+  /**
+   * Curator: merge one or more same-podcast duplicates into this episode (RPP #1471), then GET-refresh the target.
+   */
+  mergeDuplicates() {
+    if (!this.podcastId || !this.originalEpisode) {
+      return;
+    }
+    const data: MergeDuplicateEpisodesDialogData = {
+      podcastId: this.podcastId,
+      episodeId: this.episodeId,
+      episodeTitle: this.originalEpisode.title,
+      hasUnsavedChanges: this.form()?.dirty ?? false
+    };
+    this.dialog.open<
+      MergeDuplicateEpisodesDialogComponent,
+      MergeDuplicateEpisodesDialogData,
+      MergeDuplicateEpisodesDialogClose
+    >(MergeDuplicateEpisodesDialogComponent, {
+      data,
+      disableClose: true,
+      autoFocus: true,
+      width: '90%',
+      maxWidth: '600px'
+    })
+      .afterClosed()
+      .subscribe(result => {
+        if (!result?.merged) {
+          return;
+        }
+        const count = result.mergedSourceEpisodeIds?.length ?? 0;
+        this.snackBar.open(
+          count === 1 ? 'Merged 1 duplicate episode' : `Merged ${count} duplicate episodes`,
+          'Ok',
+          { duration: 10000 }
+        );
+        this.isLoading.set(true);
+        this.isInError.set(false);
+        this.submitError.set('');
+        void this.ngOnInit();
       });
   }
 

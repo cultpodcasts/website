@@ -12,6 +12,7 @@ import { MoveEpisodeToFilmDialogComponent } from '../move-episode-to-film-dialog
 import { AttachTrailerDialogComponent } from '../attach-trailer-dialog/attach-trailer-dialog.component';
 import { AttachTvShowTrailerDialogComponent } from '../attach-tv-show-trailer-dialog/attach-tv-show-trailer-dialog.component';
 import { MoveEpisodeToTvShowDialogComponent } from '../move-episode-to-tv-show-dialog/move-episode-to-tv-show-dialog.component';
+import { MergeDuplicateEpisodesDialogComponent } from '../merge-duplicate-episodes-dialog/merge-duplicate-episodes-dialog.component';
 import { EditEpisodeDialogComponent } from './edit-episode-dialog.component';
 
 const podcastId = '4d3c2b1a-0f9e-4d8c-8b7a-6f5e4d3c2b1a';
@@ -159,24 +160,35 @@ describe('EditEpisodeDialogComponent layout', () => {
     expect(texts('mat-dialog-actions button')).toEqual(['Close', 'Submit']);
   });
 
-  it('adds a Catalogue tab after Guests holding Move to film, Attach as trailer, Attach as TV trailer/clip and Move to TV show', async () => {
+  it('adds a Catalogue tab after Guests holding Move to film, Attach as trailer, Attach as TV trailer/clip, Move to TV show and Merge duplicates', async () => {
     await loadAndFlush();
     expect(texts('[role="tab"]')).toEqual(['Details', 'Flags', 'Urls', 'Meta', 'Images', 'Also on YouTube', 'Guests', 'Catalogue']);
     await openCatalogueTab();
-    expect(texts('.catalogue-actions button')).toEqual(['Move to film', 'Attach as trailer', 'Attach as TV trailer/clip', 'Move to TV show']);
+    expect(texts('.catalogue-actions button')).toEqual([
+      'Move to film',
+      'Attach as trailer',
+      'Attach as TV trailer/clip',
+      'Move to TV show',
+      'Merge duplicates'
+    ]);
   });
 
-  it('describes each move by its hint, which says it takes the episode out of the podcast', async () => {
+  it('describes each Catalogue action by its hint', async () => {
     await loadAndFlush();
     await openCatalogueTab();
     const buttons = Array.from(el().querySelectorAll<HTMLButtonElement>('.catalogue-actions button'));
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(5);
     for (const button of buttons) {
       const id = button.getAttribute('aria-describedby');
       expect(id).toBeTruthy();
       const hint = el().querySelector(`#${id}`);
       expect(hint?.classList.contains('catalogue-hint')).toBe(true);
-      expect(hint?.textContent?.trim()).toMatch(/^Takes this episode out of the podcast and /);
+      const text = hint?.textContent?.trim() ?? '';
+      if (button.classList.contains('merge-duplicates')) {
+        expect(text).toMatch(/^Merges other episodes in this podcast into this one/);
+      } else {
+        expect(text).toMatch(/^Takes this episode out of the podcast and /);
+      }
     }
     expect(texts('.catalogue-confirm-note')).toEqual(['Each one asks you to confirm first.']);
   });
@@ -185,7 +197,8 @@ describe('EditEpisodeDialogComponent layout', () => {
     ['.move-to-film', MoveEpisodeToFilmDialogComponent],
     ['.attach-trailer', AttachTrailerDialogComponent],
     ['.attach-tv-show-trailer', AttachTvShowTrailerDialogComponent],
-    ['.move-to-tv-show', MoveEpisodeToTvShowDialogComponent]
+    ['.move-to-tv-show', MoveEpisodeToTvShowDialogComponent],
+    ['.merge-duplicates', MergeDuplicateEpisodesDialogComponent]
   ] as const)('%s on the Catalogue tab opens its confirming dialog and does not submit or close', async (selector, dialog) => {
     await loadAndFlush();
     await openCatalogueTab();
