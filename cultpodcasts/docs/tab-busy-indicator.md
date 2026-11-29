@@ -69,7 +69,7 @@ Action / curator indeterminate busy (not browse `isLoading`):
 
 | Surface | Busy signal |
 |---------|-------------|
-| Submit URL Sending (`SendPodcastComponent`) | `isSending` (+ finish notify on success) |
+| Submit URL Sending (`SendPodcastComponent`) | `isSending` via local `holdingTabBusy` (same guard as `bindTabBusy`; finish notify on success) |
 | Discovery submit (`DiscoverySubmitComponent`) | `isSending` |
 | Discovery supervision detail | `isLoading \|\| busy \|\| polling \|\| applying` |
 | Index dialog / backlog preview count | `isSending` / `isCounting` |

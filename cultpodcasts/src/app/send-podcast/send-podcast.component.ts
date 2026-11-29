@@ -54,6 +54,12 @@ export class SendPodcastComponent implements OnDestroy {
   private readonly dialog = inject(MatDialog);
   private readonly seriesResolve = inject(SubmitSeriesResolveService);
   private readonly tabBusy = inject(TabBusyIndicatorService);
+  /**
+   * True while this dialog owns a {@link TabBusyIndicatorService} hold.
+   * Same pattern as `bindTabBusy`'s `holding` — never `stop()` unless we `start()`'d,
+   * so close/destroy cannot steal another surface's hold (#730 / PR #732 P1).
+   */
+  private holdingTabBusy = false;
   private readonly isAuthenticated = toSignal(this.auth.authService.isAuthenticated$, { initialValue: false });
   private readonly authRoles = toSignal(this.auth.roles, { initialValue: [] as string[] });
 
@@ -63,7 +69,7 @@ export class SendPodcastComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.tabBusy.stop();
+    this.releaseTabBusyHold();
   }
 
   /**
@@ -86,11 +92,11 @@ export class SendPodcastComponent implements OnDestroy {
    * Also starts the shared tab favicon busy indicator (#730).
    */
   public beginBusy() {
-    const alreadyBusy = this.isSending();
     this.isSending.set(true);
-    // Re-entry while already sending must not nest another tab-busy hold (#730 refcount).
-    if (!alreadyBusy) {
+    // Re-entry while already holding must not nest another tab-busy hold (#730 refcount).
+    if (!this.holdingTabBusy) {
       this.tabBusy.start();
+      this.holdingTabBusy = true;
     }
     this.urlShareError.set(false);
     this.urlTextError.set(false);
@@ -107,18 +113,34 @@ export class SendPodcastComponent implements OnDestroy {
   }
 
   close() {
-    this.tabBusy.stop();
+    this.releaseTabBusyHold();
     this.dialogRef.close({ submitted: this.submitted, originResponse: this.originResponse, });
   }
 
-  /** Hide in-page spinner and clear tab busy favicon (success, error, or cancel). */
+  /**
+   * Hide in-page spinner and release this dialog's tab-busy hold (success, error, or cancel).
+   * No-op for the favicon when this surface never held / already released.
+   */
   private endBusy(notify?: { title: string; body?: string }) {
     this.isSending.set(false);
+    if (!this.holdingTabBusy) {
+      return;
+    }
+    this.holdingTabBusy = false;
     this.tabBusy.stop(
       notify
         ? { notify: true, title: notify.title, body: notify.body }
         : undefined
     );
+  }
+
+  /** Release our hold only — never `stop()` if we never acquired one. */
+  private releaseTabBusyHold(): void {
+    if (!this.holdingTabBusy) {
+      return;
+    }
+    this.holdingTabBusy = false;
+    this.tabBusy.stop();
   }
 
   public async submit(data: Share) {
