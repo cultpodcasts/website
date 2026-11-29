@@ -338,6 +338,10 @@
                         <button type="button" matButton="filled" class="move-to-tv-show" aria-describedby="catalogue-hint-tv-show" (click)="moveToTvShow()">Move to TV show</button>
                         <p id="catalogue-hint-tv-show" class="catalogue-hint">Takes this episode out of the podcast and makes it an episode of a new or existing TV show.</p>
                     </div>
+                    <div class="catalogue-action">
+                        <button type="button" matButton="filled" class="merge-duplicates" aria-describedby="catalogue-hint-merge" (click)="mergeDuplicates()">Merge duplicates</button>
+                        <p id="catalogue-hint-merge" class="catalogue-hint">Merges other episodes in this podcast into this one (links and subjects), then deletes the sources.</p>
+                    </div>
                     <p class="catalogue-confirm-note">Each one asks you to confirm first.</p>
                 </div>
             </mat-tab>

@@ -142,6 +142,23 @@ describe('CurationSubmitService', () => {
     await untitled;
   });
 
+  it('POSTs /episode/{podcastId}/{episodeId}/merge with sourceEpisodeIds and curate scope (RPP #1471)', async () => {
+    const sourceId = '925e2a11-668f-4dfa-a78d-57dd4de0051f';
+    const pending = firstValueFrom(service.postEpisodeMerge('podcast-1', 'episode-1', {
+      sourceEpisodeIds: [sourceId]
+    }));
+    const expected = new URL('/episode/podcast-1/episode-1/merge', environment.api).toString();
+    const req = httpMock.expectOne(expected);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ sourceEpisodeIds: [sourceId] });
+    expect(req.request.context.get(AUTH_SCOPE)).toBe('curate');
+    req.flush(
+      { targetEpisodeId: 'episode-1', mergedSourceEpisodeIds: [sourceId] },
+      { status: 202, statusText: 'Accepted' }
+    );
+    expect((await pending).body?.mergedSourceEpisodeIds).toEqual([sourceId]);
+  });
+
   it('POSTs /episode/{podcastId}/{episodeId}/trailer with the film id and an optional title', async () => {
     const pending = firstValueFrom(service.postEpisodeAsTrailer('podcast-1', 'episode-1', 'film-1', 'Synthetic Teaser'));
     const expected = new URL('/episode/podcast-1/episode-1/trailer', environment.api).toString();

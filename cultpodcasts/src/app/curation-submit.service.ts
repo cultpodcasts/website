@@ -15,6 +15,7 @@ import {
 import { CatalogueParentKind } from './catalogue-parent-kind.enum';
 import { EpisodeFilmMoveRequest, EpisodeFilmMoveResponse } from './episode-film-move.interface';
 import { FilmCreateRequest, FilmCreateResponse } from './film-create.interface';
+import { EpisodeMergeRequest, EpisodeMergeResponse } from './episode-merge.interface';
 import { EpisodeTrailerAttachRequest, EpisodeTrailerAttachResponse } from './episode-trailer-attach.interface';
 import { EpisodeTvShowMoveRequest, EpisodeTvShowMoveResponse } from './episode-tv-show-move.interface';
 import { EpisodeTvShowTrailerAttachRequest, EpisodeTvShowTrailerAttachResponse } from './episode-tv-show-trailer-attach.interface';
@@ -101,6 +102,20 @@ export class CurationSubmitService {
       `/episode/${encodeURIComponent(podcastId)}/${encodeURIComponent(episodeId)}/film`,
       environment.api).toString();
     return this.http.post<EpisodeFilmMoveResponse>(url, request, {
+      context: this.curateContext(),
+      observe: 'response'
+    });
+  }
+
+  /**
+   * Curator: merge one or more same-podcast source episodes into the path target (RPP #1471).
+   * 202 = command outcome (`targetEpisodeId`, `mergedSourceEpisodeIds`); GET the target for the read model.
+   */
+  postEpisodeMerge(podcastId: string, episodeId: string, request: EpisodeMergeRequest) {
+    const url = new URL(
+      `/episode/${encodeURIComponent(podcastId)}/${encodeURIComponent(episodeId)}/merge`,
+      environment.api).toString();
+    return this.http.post<EpisodeMergeResponse>(url, request, {
       context: this.curateContext(),
       observe: 'response'
     });
