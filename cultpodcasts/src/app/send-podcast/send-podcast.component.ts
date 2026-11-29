@@ -24,6 +24,7 @@ import {
   promptUnsupportedLanguage
 } from '../submit-language-identity-prompts';
 import { GENERIC_SUBMIT_URL_ERROR, submitUrlErrorDisplay } from '../submit-url-rejection';
+import { sendingBusyTitle } from '../content-kind-label';
 import { TabBusyIndicatorService } from '../tab-busy-indicator.service';
 
 @Component({
@@ -36,6 +37,8 @@ import { TabBusyIndicatorService } from '../tab-busy-indicator.service';
 
 export class SendPodcastComponent implements OnDestroy {
   submitted = false;
+  /** "Sending" until prepare/submit (or an identity classifier) names the catalogue kind. */
+  readonly busyTitle = signal('Sending');
   readonly isSending = signal(false);
   readonly urlShareError = signal(false);
   readonly urlTextError = signal(false);
@@ -64,9 +67,22 @@ export class SendPodcastComponent implements OnDestroy {
   }
 
   /**
+   * Same dialog: once a catalogue kind is known, replace "Sending" with
+   * "Sending Podcast" / "Sending Film" / "Sending News" / "Sending TV".
+   * Unknown values leave the current title alone. Re-entry from `beginBusy` does not clear it.
+   */
+  public noteContentKind(kind: string | null | undefined) {
+    const title = sendingBusyTitle(kind);
+    if (title !== 'Sending') {
+      this.busyTitle.set(title);
+    }
+  }
+
+  /**
    * Spinner / disableClose busy. Toolbar may call this before `prepare` (lookup on
    * general drop/share). `submit()` always calls it again for POST so POST owns busy
    * when there is no prepare — re-entry is intentional (resets error flags).
+   * Does not reset `busyTitle`; a kind learned during prepare stays visible through POST.
    * Also starts the shared tab favicon busy indicator (#730).
    */
   public beginBusy() {
@@ -134,6 +150,7 @@ export class SendPodcastComponent implements OnDestroy {
         // Loop so a body that still carries a decision after another answer, or several on one body, is handled.
         const maxGatePosts = 4;
         for (let gate = 0; gate < maxGatePosts; gate++) {
+          this.noteContentKind(contentKindFromSubmitBody(resp.body));
           if (resp.status != 200) {
             break;
           }
@@ -186,6 +203,9 @@ export class SendPodcastComponent implements OnDestroy {
         }
         this.finishSubmit(resp);
       } catch (error) {
+        if (error instanceof HttpErrorResponse) {
+          this.noteContentKind(contentKindFromSubmitBody(error.error));
+        }
         if (!data.parent && !data.podcastId && error instanceof HttpErrorResponse && error.status === 409) {
           this.endBusy();
           const conflict = await resolveSubmitNameConflict(
@@ -254,4 +274,32 @@ export class SendPodcastComponent implements OnDestroy {
     }
     this.close();
   }
+}
+
+/** Catalogue kind on a submit body: top-level, `success.contentKind`, or identity classifier `target`. */
+function contentKindFromSubmitBody(body: unknown): string | undefined {
+  if (!body || typeof body !== 'object') {
+    return undefined;
+  }
+  const record = body as Record<string, unknown>;
+  const direct = stringField(record['contentKind']);
+  if (direct) {
+    return direct;
+  }
+  const success = record['success'];
+  if (success && typeof success === 'object') {
+    const nested = stringField((success as Record<string, unknown>)['contentKind']);
+    if (nested) {
+      return nested;
+    }
+  }
+  const identity = record['identityDecision'];
+  if (identity && typeof identity === 'object') {
+    return stringField((identity as Record<string, unknown>)['target']);
+  }
+  return undefined;
+}
+
+function stringField(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined;
 }

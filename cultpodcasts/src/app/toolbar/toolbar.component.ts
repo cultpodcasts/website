@@ -215,6 +215,7 @@ export class ToolbarComponent {
       dialog.close({ submitted: false, originResponse: undefined });
     await runSendPodcastPrepareFlow(share, prepare, {
       beginBusy: () => component.beginBusy(),
+      noteContentKind: kind => component.noteContentKind(kind),
       submit: s => component.submit(s),
       onCancelled: closeWithoutSubmit,
       onPrepareError: () => {
