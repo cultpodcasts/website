@@ -20,6 +20,7 @@ import { FeatureSwitchService } from '../feature-switch-service';
 import { playableCuratorActionLabel } from '../content-kind-label';
 import { playablePublishPath } from '../playable-publish-path';
 import { PostEpisodeDialogData } from '../post-episode-dialog-data.interface';
+import { bindTabBusy } from '../bind-tab-busy';
 
 @Component({
   selector: 'app-post-episode-dialog',
@@ -54,6 +55,7 @@ export class PostEpisodeDialogComponent {
     protected featureSwitchService: FeatureSwitchService,
     private dialogRef: MatDialogRef<PostEpisodeDialogComponent, any>,
     @Inject(MAT_DIALOG_DATA) public data: PostEpisodeDialogData) {
+    bindTabBusy(this.isSending);
     this.episodeId = data.episodeId;
     this.contentKind = data.contentKind;
     this.dialogTitle.set(playableCuratorActionLabel(data.contentKind, 'Post'));

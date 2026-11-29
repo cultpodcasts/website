@@ -10,6 +10,7 @@ import { firstValueFrom } from "rxjs";
 import { CatalogueHub, hubParentLabel } from "../catalogue-hub";
 import { CurationSubmitService } from "../curation-submit.service";
 import { SearchIndexerState } from "@cultpodcasts/contracts";
+import { bindTabBusy } from '../bind-tab-busy';
 
 export interface RenameCatalogueParentDialogData {
   hub: CatalogueHub;
@@ -45,6 +46,8 @@ export class RenameCatalogueParentDialogComponent {
 
   protected readonly label = hubParentLabel(this.data.hub);
   protected readonly isSending = signal(false);
+
+  private readonly _tabBusy = (bindTabBusy(this.isSending), true);
   protected readonly conflict = signal(false);
   protected readonly ambiguous = signal(false);
   protected readonly notFound = signal(false);
