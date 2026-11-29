@@ -4,6 +4,8 @@ export interface Podcast {
     id?: string;
     name?: string;
     removed: boolean;
+    /** When true on a removed podcast, hourly Index still includes it (RPP #1606). Null/omit = off. */
+    indexRemoved?: boolean | null;
     indexAllEpisodes: boolean;
     bypassShortEpisodeChecking: boolean;
     alwaysPromoteAsHero?: boolean;

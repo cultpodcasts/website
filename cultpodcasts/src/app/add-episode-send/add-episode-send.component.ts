@@ -4,6 +4,7 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { EpisodePost } from '../episode-post.interface';
 import { CurationSubmitService } from '../curation-submit.service';
+import { bindTabBusy } from '../bind-tab-busy';
 
 @Component({
   selector: 'app-add-episode-send',
@@ -19,6 +20,7 @@ export class AddEpisodeSendComponent {
   constructor(
     private dialogRef: MatDialogRef<AddEpisodeSendComponent>,
     private curationSubmit: CurationSubmitService) {
+    bindTabBusy(this.isSending);
   }
 
   public submit(podcastId: string, episodeId: string, changes: EpisodePost) {

@@ -20,6 +20,7 @@ import { RECENT_RELEASE_DAYS, releasedWithinDays } from '../move-episode-to-film
 import { SearchSuggestionsService } from '../search-suggestions.service';
 import { isGuidText } from '../guid-text';
 import { defaultPublisher } from '../tv-show-target.util';
+import { bindTabBusy } from '../bind-tab-busy';
 
 /**
  * Confirms and sends the curator "Move to TV show" command for one podcast episode, or for one news report when
@@ -73,6 +74,7 @@ export class MoveEpisodeToTvShowDialogComponent {
   private queryVersion = 0;
 
   constructor() {
+    bindTabBusy(this.isSending);
     this.publisher = new FormControl<string>(defaultPublisher(this.data.podcastName), { nonNullable: true });
     this.title = new FormControl<string>(this.data.episodeTitle ?? '', { nonNullable: true });
     this.publisherValue = toSignal(this.publisher.valueChanges, { initialValue: this.publisher.value });

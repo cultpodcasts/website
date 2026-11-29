@@ -18,6 +18,7 @@ import { Podcast } from './podcast.interface';
 function basePodcast(overrides: Partial<Podcast> = {}): Podcast {
   return {
     removed: false,
+    indexRemoved: false,
     indexAllEpisodes: false,
     bypassShortEpisodeChecking: false,
     alwaysPromoteAsHero: false,
@@ -334,5 +335,27 @@ describe('buildPodcastFormControls bbcSoundsBrandPid (#1605)', () => {
   it('loads an existing brand PID into the control', () => {
     const form = buildPodcastFormControls(basePodcast({ bbcSoundsBrandPid: 'm000psj8' }));
     expect(form.bbcSoundsBrandPid.value).toBe('m000psj8');
+  });
+});
+
+describe('getPodcastChanges indexRemoved (RPP #1606)', () => {
+  it('loads indexRemoved as a boolean control (null/omit → false)', () => {
+    expect(buildPodcastFormControls(basePodcast({ indexRemoved: true })).indexRemoved.value).toBe(true);
+    expect(buildPodcastFormControls(basePodcast({ indexRemoved: null })).indexRemoved.value).toBe(false);
+    expect(buildPodcastFormControls(basePodcast({ indexRemoved: undefined })).indexRemoved.value).toBe(false);
+  });
+
+  it('sends indexRemoved true when toggled on, and false when cleared so the server nulls it', () => {
+    const prev = basePodcast({ indexRemoved: null });
+    expect(getPodcastChanges(prev, { ...prev, indexRemoved: true })).toEqual({ indexRemoved: true });
+    expect(getPodcastChanges(
+      basePodcast({ indexRemoved: true }),
+      basePodcast({ indexRemoved: false })
+    )).toEqual({ indexRemoved: false });
+  });
+
+  it('sends nothing when indexRemoved stays off (null vs false)', () => {
+    const prev = basePodcast({ indexRemoved: null });
+    expect(getPodcastChanges(prev, { ...prev, indexRemoved: false })).toEqual({});
   });
 });

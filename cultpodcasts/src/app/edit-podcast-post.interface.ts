@@ -6,6 +6,8 @@
  */
 export interface EditPodcastPost {
     removed?: boolean;
+    /** False clears to null on the server (RPP #1606). */
+    indexRemoved?: boolean;
     indexAllEpisodes?: boolean;
     bypassShortEpisodeChecking?: boolean;
     alwaysPromoteAsHero?: boolean;

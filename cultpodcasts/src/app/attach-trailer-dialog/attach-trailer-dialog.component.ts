@@ -30,6 +30,7 @@ import {
   CreateTrailerTarget,
   IdTrailerTarget
 } from '../trailer-target';
+import { bindTabBusy } from '../bind-tab-busy';
 
 const MAX_IDENTITY_ROUNDS = 4;
 
@@ -98,6 +99,7 @@ export class AttachTrailerDialogComponent {
   private readonly queries = new SuggestionQueryGuard();
 
   constructor() {
+    bindTabBusy(this.isSending);
     this.title = new FormControl<string>(this.data.episodeTitle ?? '', { nonNullable: true });
     this.suggestions.preload();
     // Picking an option writes the option value (an object) into the control; only typed text is a query.

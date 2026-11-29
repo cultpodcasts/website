@@ -23,6 +23,7 @@ import {
   DiscoverySubmitOutcomeResponse,
   DiscoverySubmitOutcomeState
 } from '../discovery-submit-outcome.interface';
+import { bindTabBusy } from '../bind-tab-busy';
 
 @Component({
   selector: 'app-discovery-submit',
@@ -62,6 +63,7 @@ export class DiscoverySubmitComponent {
     private auth: AuthServiceWrapper,
     private discoveryInfoSvc: DiscoveryInfoService,
     private dialog: MatDialog) {
+    bindTabBusy(this.isSending);
   }
 
   public async submit(data: DiscoverySubmit) {

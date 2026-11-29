@@ -155,6 +155,7 @@ export class AddPodcastDialogComponent {
           ...buildPodcastFormControls(resp.podcast.body)
         });
         this.form.set(form);
+        this.syncIndexRemovedEnabled(form);
         this.wireIndexAllIncludeTitleSync(form);
         if (this.data.forceBypassShortEpisodeChecking) {
           form.controls.bypassShortEpisodeChecking.setValue(true);
@@ -243,6 +244,30 @@ export class AddPodcastDialogComponent {
     );
   }
 
+  /**
+   * Index removed stays visible for Admin (stable Flags layout) but is only enabled while Removed
+   * is on. Clearing Removed clears and disables the companion flag.
+   */
+  onRemovedFlagChange(): void {
+    const form = this.form();
+    if (!form) {
+      return;
+    }
+    this.syncIndexRemovedEnabled(form);
+  }
+
+  private syncIndexRemovedEnabled(form: FormGroup<AddPodcastForm>): void {
+    const ctrl = form.controls.indexRemoved;
+    if (form.controls.removed.value) {
+      ctrl.enable({ emitEvent: false });
+      return;
+    }
+    if (ctrl.value) {
+      ctrl.setValue(false, { emitEvent: false });
+    }
+    ctrl.disable({ emitEvent: false });
+  }
+
   onSubmit() {
     const form = this.form();
     if (!form) {
@@ -253,6 +278,7 @@ export class AddPodcastDialogComponent {
       const update: Podcast = {
         name: form.controls.podcastName.value,
         removed: form.controls.removed.value,
+        indexRemoved: form.controls.indexRemoved.value,
         indexAllEpisodes: form.controls.indexAllEpisodes.value,
         bypassShortEpisodeChecking: form.controls.bypassShortEpisodeChecking.value,
         alwaysPromoteAsHero: form.controls.alwaysPromoteAsHero.value,

@@ -21,6 +21,7 @@ import { SearchSuggestionsService } from '../search-suggestions.service';
 import { attachTrailerErrorMessage, SuggestionQueryGuard, TrailerTarget, trailerTargetFromText } from '../trailer-target';
 import { isGuidText } from '../guid-text';
 import { defaultPublisher } from '../tv-show-target.util';
+import { bindTabBusy } from '../bind-tab-busy';
 
 /**
  * Confirms and sends the curator "Attach as TV trailer/clip" command for one podcast episode (RPP #1412), the TV twin
@@ -72,6 +73,7 @@ export class AttachTvShowTrailerDialogComponent {
   private readonly queries = new SuggestionQueryGuard();
 
   constructor() {
+    bindTabBusy(this.isSending);
     this.publisher = new FormControl<string>(defaultPublisher(this.data.podcastName), { nonNullable: true });
     this.title = new FormControl<string>(this.data.episodeTitle ?? '', { nonNullable: true });
     this.publisherValue = toSignal(this.publisher.valueChanges, { initialValue: this.publisher.value });
