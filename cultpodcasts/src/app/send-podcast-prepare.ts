@@ -35,6 +35,26 @@ export function prepareOutcomeWithContentKind(
 }
 
 /**
+ * Page-drop prepare: optionally hit StreamMeta prepare, always surface lookup
+ * `contentKind` so `noteContentKind` runs before submit even when the prepare API
+ * is skipped (known podcast-service / already-known streaming).
+ */
+export async function pageDropPrepareOutcome(options: {
+  shouldCallPrepare: boolean;
+  prepare: () => Promise<unknown>;
+  contentKind: string | null | undefined;
+}): Promise<SendPodcastPrepareOutcome> {
+  if (options.shouldCallPrepare) {
+    try {
+      await options.prepare();
+    } catch {
+      return 'error';
+    }
+  }
+  return prepareOutcomeWithContentKind(undefined, options.contentKind);
+}
+
+/**
  * True when toolbar should call `beginBusy()` before awaiting prepare (spinner during
  * silent lookup on general drop/share). When false, `submit()` alone owns busy for POST.
  */

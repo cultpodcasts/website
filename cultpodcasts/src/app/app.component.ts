@@ -45,7 +45,11 @@ import {
   shouldCallSubmitUrlLookup,
   shouldCallSubmitUrlPrepare
 } from './submit-ingest-ux';
-import { prepareOutcomeWithContentKind, type SendPodcastPrepareOutcome } from './send-podcast-prepare';
+import {
+  pageDropPrepareOutcome,
+  prepareOutcomeWithContentKind,
+  type SendPodcastPrepareOutcome
+} from './send-podcast-prepare';
 import { SubmitSeriesResolveService } from './submit-series-resolve.service';
 import { SubmitUrlLookupService } from './submit-url-lookup.service';
 import { SubmitUrlPrepareService } from './submit-url-prepare.service';
@@ -672,19 +676,9 @@ export class AppComponent implements OnDestroy, AfterViewInit {
       if (!proceed) {
         return;
       }
-      const prepareForPage =
-        shouldCallSubmitUrlPrepare(lookup)
-          ? async (): Promise<SendPodcastPrepareOutcome> => {
-              try {
-                // StreamMeta KV side-effect; series id/name already come from the page.
-                await this.submitPrepare.prepare(url.href);
-              } catch {
-                return 'error';
-              }
-              const contentKind = lookup !== 'error' && lookup ? lookup.contentKind : undefined;
-              return prepareOutcomeWithContentKind(undefined, contentKind);
-            }
-          : undefined;
+      // Always pass prepare so lookup contentKind reaches noteContentKind before POST
+      // (even when StreamMeta prepare is skipped). Matches generalDropPersistSeries.
+      const contentKind = lookup !== 'error' && lookup ? lookup.contentKind : undefined;
       await this.toolbar.sendPodcast(
         {
           url,
@@ -692,7 +686,13 @@ export class AppComponent implements OnDestroy, AfterViewInit {
           podcastName: outcome.selection.podcastName,
           shareMode: ShareMode.Text
         },
-        prepareForPage
+        async (): Promise<SendPodcastPrepareOutcome> =>
+          pageDropPrepareOutcome({
+            shouldCallPrepare: shouldCallSubmitUrlPrepare(lookup),
+            // StreamMeta KV side-effect; series id/name already come from the page.
+            prepare: () => this.submitPrepare.prepare(url.href),
+            contentKind
+          })
       );
       return;
     }
