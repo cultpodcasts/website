@@ -213,7 +213,7 @@ export function submitUrlFlowsDocument(): string {
       </div>
       <div class="dialog-scrim" id="dlg-send">
         <div class="dialog" role="dialog" aria-labelledby="send-title">
-          <h2 id="send-title">Sending Podcast</h2>
+          <h2 id="send-title">Sending</h2>
           <div class="dialog-body"><div class="spinner" aria-label="Sending"></div></div>
         </div>
       </div>

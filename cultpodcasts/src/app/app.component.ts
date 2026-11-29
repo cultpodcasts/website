@@ -45,7 +45,7 @@ import {
   shouldCallSubmitUrlLookup,
   shouldCallSubmitUrlPrepare
 } from './submit-ingest-ux';
-import type { SendPodcastPrepareOutcome } from './send-podcast-prepare';
+import { prepareOutcomeWithContentKind, type SendPodcastPrepareOutcome } from './send-podcast-prepare';
 import { SubmitSeriesResolveService } from './submit-series-resolve.service';
 import { SubmitUrlLookupService } from './submit-url-lookup.service';
 import { SubmitUrlPrepareService } from './submit-url-prepare.service';
@@ -644,7 +644,7 @@ export class AppComponent implements OnDestroy, AfterViewInit {
         this.snackBar.open('Could not resolve this series from the page.', 'Ok', { duration: 5000 });
         return;
       }
-      // Interactive resolve/confirm stay outside prepare so Sending Podcast is not stacked under pickers.
+      // Interactive resolve/confirm stay outside prepare so the Sending dialog is not stacked under pickers.
       const outcome = await resolveSeriesForAttach(this.seriesResolve, this.dialog, name);
       if (outcome.kind !== 'selection' || !outcome.selection.podcastId) {
         if (outcome.kind !== 'cancelled') {
@@ -681,6 +681,8 @@ export class AppComponent implements OnDestroy, AfterViewInit {
               } catch {
                 return 'error';
               }
+              const contentKind = lookup !== 'error' && lookup ? lookup.contentKind : undefined;
+              return prepareOutcomeWithContentKind(undefined, contentKind);
             }
           : undefined;
       await this.toolbar.sendPodcast(
@@ -717,12 +719,18 @@ export class AppComponent implements OnDestroy, AfterViewInit {
     if (shouldCallSubmitUrlPrepare(lookup) && lookup !== 'error' && lookup) {
       try {
         const prepared = await this.submitPrepare.prepare(href);
-        return generalDropSeries(lookupWithPreparedPodcastName(lookup, prepared));
+        return prepareOutcomeWithContentKind(
+          generalDropSeries(lookupWithPreparedPodcastName(lookup, prepared)),
+          lookup.contentKind
+        );
       } catch {
         return 'error';
       }
     }
-    return generalDropSeries(lookup);
+    return prepareOutcomeWithContentKind(
+      generalDropSeries(lookup),
+      lookup !== 'error' && lookup ? lookup.contentKind : undefined
+    );
   }
 
   private async lookupSubmitUrl(href: string) {

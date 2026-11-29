@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ShareMode } from './share-mode.enum';
 import { Share } from './share.interface';
 import {
+  prepareOutcomeWithContentKind,
   resolveSendPodcastPrepare,
   runSendPodcastPrepareFlow,
   shouldBeginBusyBeforePrepare
@@ -39,6 +40,40 @@ describe('resolveSendPodcastPrepare', () => {
     await expect(
       resolveSendPodcastPrepare(baseShare, async () => 'error')
     ).resolves.toEqual({ action: 'error' });
+  });
+
+  it('reports contentKind without copying it onto the share', async () => {
+    const resolved = await resolveSendPodcastPrepare(baseShare, async () => ({
+      podcastId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      podcastName: 'Prepared Show',
+      contentKind: 'Film'
+    }));
+    expect(resolved).toEqual({
+      action: 'submit',
+      contentKind: 'Film',
+      share: {
+        ...baseShare,
+        podcastId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        podcastName: 'Prepared Show'
+      }
+    });
+    expect(resolved).not.toHaveProperty('share.contentKind');
+  });
+
+  it('keeps page series fields when prepare only learned a kind', async () => {
+    const pageShare: Share = {
+      ...baseShare,
+      podcastId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      podcastName: 'Page Show'
+    };
+    const resolved = await resolveSendPodcastPrepare(pageShare, async () =>
+      prepareOutcomeWithContentKind(undefined, 'NewsReport')
+    );
+    expect(resolved).toEqual({
+      action: 'submit',
+      contentKind: 'NewsReport',
+      share: pageShare
+    });
   });
 
   it('merges prepared podcastId and podcastName onto share before submit', async () => {
@@ -160,5 +195,35 @@ describe('runSendPodcastPrepareFlow', () => {
     expect(onPrepareError).toHaveBeenCalledOnce();
     expect(onSubmitError).not.toHaveBeenCalled();
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('notes the prepare content kind on the open dialog before submit', async () => {
+    const order: string[] = [];
+    const noteContentKind = vi.fn((kind: string | null | undefined) => {
+      order.push(`kind:${kind}`);
+    });
+    let submitted: Share | undefined;
+    await runSendPodcastPrepareFlow(
+      baseShare,
+      async () => prepareOutcomeWithContentKind(
+        { podcastId: undefined, podcastName: 'Looked Up Show' },
+        'TvShowEpisode'
+      ),
+      {
+        beginBusy: () => order.push('busy'),
+        noteContentKind,
+        submit: async share => {
+          order.push('submit');
+          submitted = share;
+        },
+        onCancelled: () => order.push('cancelled'),
+        onPrepareError: () => order.push('prepare-error'),
+        onSubmitError: () => order.push('submit-error')
+      }
+    );
+    expect(order).toEqual(['busy', 'kind:TvShowEpisode', 'submit']);
+    expect(noteContentKind).toHaveBeenCalledOnce();
+    expect(submitted).toEqual({ ...baseShare, podcastId: undefined, podcastName: 'Looked Up Show' });
+    expect(submitted).not.toHaveProperty('contentKind');
   });
 });
