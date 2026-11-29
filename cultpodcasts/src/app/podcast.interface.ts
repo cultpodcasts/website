@@ -13,6 +13,11 @@ export interface Podcast {
     primaryPostService?: string;
     spotifyId: string;
     appleId?: number | null;
+    /**
+     * BBC Sounds brand / programme PID. Index enrich fetches
+     * `https://podcasts.files.bbci.co.uk/{pid}.rss` and attaches play URLs (#1605).
+     */
+    bbcSoundsBrandPid?: string | null;
     youTubePublicationDelay: string;
     skipEnrichingFromYouTube: boolean;
     twitterHandle: string;

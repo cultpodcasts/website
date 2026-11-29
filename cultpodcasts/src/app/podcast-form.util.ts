@@ -187,6 +187,7 @@ export function buildPodcastFormControls(podcast: Podcast): EditPodcastForm {
     primaryPostService: new FormControl(podcast.primaryPostService ?? PodcastServiceType[PodcastServiceType.Unset], { nonNullable: true }),
     spotifyId: new FormControl(podcast.spotifyId, { nonNullable: true }),
     appleId: new FormControl(podcast.appleId, { nonNullable: false }),
+    bbcSoundsBrandPid: new FormControl(podcast.bbcSoundsBrandPid ?? '', { nonNullable: true }),
     youTubePublicationDelay: new FormControl(podcast.youTubePublicationDelay, { nonNullable: true }),
     skipEnrichingFromYouTube: new FormControl(podcast.skipEnrichingFromYouTube, { nonNullable: true }),
     twitterHandle: new FormControl(ensureAtPrefix(podcast.twitterHandle), { nonNullable: true, validators: handleValidators }),
@@ -295,5 +296,6 @@ export function getPodcastChanges(prev: Podcast, now: Podcast): EditPodcastPost 
   if (!areEqualUrlValue(prev.lang ?? 'unset', now.lang ?? 'unset')) changes.lang = now.lang == 'unset' ? '' : now.lang ?? '';
   if (!isSameStringArray(prev.knownTerms, now.knownTerms)) changes.knownTerms = now.knownTerms;
   if (!isSameString(prev.minimumDuration, now.minimumDuration)) changes.minimumDuration = now.minimumDuration;
+  if (!isSameString(prev.bbcSoundsBrandPid, now.bbcSoundsBrandPid)) changes.bbcSoundsBrandPid = now.bbcSoundsBrandPid ?? '';
   return changes;
 }
