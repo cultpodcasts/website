@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { ShareMode } from './share-mode.enum';
 import { Share } from './share.interface';
 import {
+  pageDropPrepareOutcome,
+  prepareOutcomeWithContentKind,
   resolveSendPodcastPrepare,
   runSendPodcastPrepareFlow,
   shouldBeginBusyBeforePrepare
@@ -18,6 +20,77 @@ describe('shouldBeginBusyBeforePrepare', () => {
   it('begins busy before prepare only when a prepare callback is provided', () => {
     expect(shouldBeginBusyBeforePrepare(undefined)).toBe(false);
     expect(shouldBeginBusyBeforePrepare(async () => undefined)).toBe(true);
+  });
+});
+
+describe('pageDropPrepareOutcome', () => {
+  it('skips the prepare API but still returns lookup contentKind', async () => {
+    const prepare = vi.fn(async () => undefined);
+    await expect(
+      pageDropPrepareOutcome({
+        shouldCallPrepare: false,
+        prepare,
+        contentKind: 'Episode'
+      })
+    ).resolves.toEqual({ contentKind: 'Episode' });
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it('awaits prepare when needed then returns contentKind', async () => {
+    const prepare = vi.fn(async () => undefined);
+    await expect(
+      pageDropPrepareOutcome({
+        shouldCallPrepare: true,
+        prepare,
+        contentKind: 'Film'
+      })
+    ).resolves.toEqual({ contentKind: 'Film' });
+    expect(prepare).toHaveBeenCalledOnce();
+  });
+
+  it('returns error when prepare throws', async () => {
+    await expect(
+      pageDropPrepareOutcome({
+        shouldCallPrepare: true,
+        prepare: async () => {
+          throw new Error('stream-meta failed');
+        },
+        contentKind: 'Episode'
+      })
+    ).resolves.toBe('error');
+  });
+});
+
+describe('page drop prepare → noteContentKind (skipped prepare API)', () => {
+  it('notes lookup contentKind before submit when prepare only surfaces kind', async () => {
+    const order: string[] = [];
+    const pageShare: Share = {
+      ...baseShare,
+      podcastId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      podcastName: 'Page Show'
+    };
+    await runSendPodcastPrepareFlow(
+      pageShare,
+      async () =>
+        pageDropPrepareOutcome({
+          shouldCallPrepare: false,
+          prepare: async () => {
+            throw new Error('must not call prepare API');
+          },
+          contentKind: 'NewsReport'
+        }),
+      {
+        beginBusy: () => order.push('busy'),
+        noteContentKind: kind => order.push(`kind:${kind}`),
+        submit: async () => {
+          order.push('submit');
+        },
+        onCancelled: () => order.push('cancelled'),
+        onPrepareError: () => order.push('prepare-error'),
+        onSubmitError: () => order.push('submit-error')
+      }
+    );
+    expect(order).toEqual(['busy', 'kind:NewsReport', 'submit']);
   });
 });
 
@@ -39,6 +112,40 @@ describe('resolveSendPodcastPrepare', () => {
     await expect(
       resolveSendPodcastPrepare(baseShare, async () => 'error')
     ).resolves.toEqual({ action: 'error' });
+  });
+
+  it('reports contentKind without copying it onto the share', async () => {
+    const resolved = await resolveSendPodcastPrepare(baseShare, async () => ({
+      podcastId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      podcastName: 'Prepared Show',
+      contentKind: 'Film'
+    }));
+    expect(resolved).toEqual({
+      action: 'submit',
+      contentKind: 'Film',
+      share: {
+        ...baseShare,
+        podcastId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        podcastName: 'Prepared Show'
+      }
+    });
+    expect(resolved).not.toHaveProperty('share.contentKind');
+  });
+
+  it('keeps page series fields when prepare only learned a kind', async () => {
+    const pageShare: Share = {
+      ...baseShare,
+      podcastId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      podcastName: 'Page Show'
+    };
+    const resolved = await resolveSendPodcastPrepare(pageShare, async () =>
+      prepareOutcomeWithContentKind(undefined, 'NewsReport')
+    );
+    expect(resolved).toEqual({
+      action: 'submit',
+      contentKind: 'NewsReport',
+      share: pageShare
+    });
   });
 
   it('merges prepared podcastId and podcastName onto share before submit', async () => {
@@ -160,5 +267,35 @@ describe('runSendPodcastPrepareFlow', () => {
     expect(onPrepareError).toHaveBeenCalledOnce();
     expect(onSubmitError).not.toHaveBeenCalled();
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('notes the prepare content kind on the open dialog before submit', async () => {
+    const order: string[] = [];
+    const noteContentKind = vi.fn((kind: string | null | undefined) => {
+      order.push(`kind:${kind}`);
+    });
+    let submitted: Share | undefined;
+    await runSendPodcastPrepareFlow(
+      baseShare,
+      async () => prepareOutcomeWithContentKind(
+        { podcastId: undefined, podcastName: 'Looked Up Show' },
+        'TvShowEpisode'
+      ),
+      {
+        beginBusy: () => order.push('busy'),
+        noteContentKind,
+        submit: async share => {
+          order.push('submit');
+          submitted = share;
+        },
+        onCancelled: () => order.push('cancelled'),
+        onPrepareError: () => order.push('prepare-error'),
+        onSubmitError: () => order.push('submit-error')
+      }
+    );
+    expect(order).toEqual(['busy', 'kind:TvShowEpisode', 'submit']);
+    expect(noteContentKind).toHaveBeenCalledOnce();
+    expect(submitted).toEqual({ ...baseShare, podcastId: undefined, podcastName: 'Looked Up Show' });
+    expect(submitted).not.toHaveProperty('contentKind');
   });
 });
