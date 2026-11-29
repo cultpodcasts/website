@@ -5,6 +5,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { EditPodcastPost } from "../edit-podcast-post.interface";
 import { CurationSubmitService } from '../curation-submit.service';
 import { youtubePlaylistEditError } from '../youtube-playlist-edit-error';
+import { bindTabBusy } from '../bind-tab-busy';
 
 @Component({
   selector: 'app-edit-podcast-send',
@@ -24,6 +25,7 @@ export class EditPodcastSendComponent {
   constructor(
     private dialogRef: MatDialogRef<EditPodcastSendComponent>,
     private curationSubmit: CurationSubmitService) {
+    bindTabBusy(this.isSending);
   }
 
   public submit(podcastId: string, changes: EditPodcastPost) {

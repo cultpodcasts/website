@@ -13,6 +13,7 @@ import { CreateFilmDialogClose, FilmCreateRequest, FilmCreateResponse } from '..
 import { isFilmExternalIdPaste } from '../film-external-id.util';
 import { imdbIdPattern } from '../playable-edit-form.util';
 import { promptAmbiguousIdentity } from '../submit-language-identity-prompts';
+import { bindTabBusy } from '../bind-tab-busy';
 
 const MAX_IDENTITY_ROUNDS = 4;
 
@@ -76,6 +77,8 @@ export class CreateFilmDialogComponent {
   readonly externalId = new FormControl<string>('', { nonNullable: true });
   readonly title = new FormControl<string>('', { nonNullable: true });
   readonly isSending = signal(false);
+
+  private readonly _tabBusy = (bindTabBusy(this.isSending), true);
   readonly error = signal<string | null>(null);
   /** Set on a 409 that names the film that already has the identity or name. */
   readonly existingFilm = signal<ExistingFilm | null>(null);

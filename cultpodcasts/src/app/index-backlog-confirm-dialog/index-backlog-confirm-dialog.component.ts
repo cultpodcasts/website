@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from './../../environments/environment';
 import { AUTH_SCOPE } from '../auth.interceptor';
 import { IndexBacklogPreviewResponse } from '../index-podcast-response.interface';
+import { bindTabBusy } from '../bind-tab-busy';
 
 export type IndexBacklogConfirmDialogData = { podcastName: string };
 
@@ -47,6 +48,7 @@ export class IndexBacklogConfirmDialogComponent {
   });
 
   constructor() {
+    bindTabBusy(this.isCounting);
     void this.load();
   }
 

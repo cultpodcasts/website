@@ -21,6 +21,7 @@ import { isFilmExternalIdPaste } from '../film-external-id.util';
 import { Suggestion } from '../search-suggestions.interface';
 import { SearchSuggestionsService } from '../search-suggestions.service';
 import { promptAmbiguousIdentity } from '../submit-language-identity-prompts';
+import { bindTabBusy } from '../bind-tab-busy';
 
 export { isFilmExternalIdPaste };
 
@@ -139,6 +140,7 @@ export class MoveEpisodeToFilmDialogComponent {
     private dialogRef: MatDialogRef<MoveEpisodeToFilmDialogComponent, MoveEpisodeToFilmDialogClose>,
     @Inject(MAT_DIALOG_DATA) public data: MoveEpisodeToFilmDialogData,
     private curationSubmit: CurationSubmitService) {
+    bindTabBusy(this.isSending);
     this.title = new FormControl<string | Suggestion>(data.episodeTitle ?? '', { nonNullable: true });
     this.item = data.newsReportId ? 'news report' : 'episode';
     this.source = data.newsReportId ? 'news organisation' : 'podcast';
