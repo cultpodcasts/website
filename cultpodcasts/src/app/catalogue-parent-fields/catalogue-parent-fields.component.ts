@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input, output } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { FormsModule } from "@angular/forms";
 import { KeyValuePipe } from "@angular/common";
 import { MatButtonModule } from "@angular/material/button";
@@ -9,6 +10,7 @@ import { MatInputModule } from "@angular/material/input";
 import { MatMenuModule } from "@angular/material/menu";
 import { MatSelectModule } from "@angular/material/select";
 import { TextFieldModule } from "@angular/cdk/text-field";
+import { AuthServiceWrapper } from "../auth-service-wrapper.class";
 import { CatalogueParentEditor } from "../catalogue-parent-editor";
 import {
   CatalogueParentEditModel,
@@ -61,6 +63,28 @@ export class CatalogueParentFieldsComponent {
   readonly publicationDelayEdited = output<void>();
   readonly minimumDurationEdited = output<void>();
   readonly forceFullWalk = output<void>();
+
+  private readonly authRoles = toSignal(inject(AuthServiceWrapper).roles, { initialValue: [] as string[] });
+  readonly isAdmin = computed(() => this.authRoles().includes("Admin"));
+
+  /**
+   * Index removed stays visible for Admin (stable Flags layout) but is disabled while Removed is
+   * off. Clearing Removed clears the companion flag (template `[disabled]="!m.removed"`).
+   * Bound with `[checked]` / `(change)` rather than `ngModel` so `[disabled]` is not overridden.
+   */
+  onRemovedChange(removed: boolean): void {
+    if (!removed) {
+      this.model().indexRemoved = false;
+    }
+  }
+
+  onIndexRemovedToggle(checked: boolean): void {
+    if (!this.model().removed) {
+      this.model().indexRemoved = false;
+      return;
+    }
+    this.model().indexRemoved = checked;
+  }
 
   protected readonly releaseAuthorityOptions = releaseAuthorityOptions;
   protected readonly historyDateText = historyDateText;

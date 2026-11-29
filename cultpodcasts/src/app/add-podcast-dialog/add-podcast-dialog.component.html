@@ -40,7 +40,11 @@
             </mat-tab>
             <mat-tab label="Flags">
                 <div class="flags">
-                    <mat-checkbox [formControl]="form()!.controls.removed">Removed</mat-checkbox>
+                    <mat-checkbox [formControl]="form()!.controls.removed"
+                        (change)="onRemovedFlagChange()">Removed</mat-checkbox>
+                    @if (isAdmin()) {
+                    <mat-checkbox [formControl]="form()!.controls.indexRemoved">Index removed</mat-checkbox>
+                    }
                     <div class="flag-row">
                         <mat-checkbox [formControl]="form()!.controls.indexAllEpisodes">Index All Episodes</mat-checkbox>
                         @if (isAdmin()) {

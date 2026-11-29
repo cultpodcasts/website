@@ -10,6 +10,7 @@ export interface EditPodcastForm {
     twitterHandle: FormControl<string>;
     blueskyHandle: FormControl<string>;
     removed: FormControl<boolean>;
+    indexRemoved: FormControl<boolean>;
     indexAllEpisodes: FormControl<boolean>;
     bypassShortEpisodeChecking: FormControl<boolean>;
     alwaysPromoteAsHero: FormControl<boolean>;

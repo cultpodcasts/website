@@ -50,6 +50,23 @@ describe('catalogueParentChanges', () => {
     });
   });
 
+  it('sends indexRemoved true when toggled on, and false when cleared so the server nulls it (RPP #1606)', () => {
+    const withFlag: CatalogueParentDto = { ...outlet, indexRemoved: null };
+    const on = catalogueParentEditModel(withFlag);
+    on.indexRemoved = true;
+    expect(catalogueParentChanges(withFlag, on, false)).toEqual({ indexRemoved: true });
+
+    const clearing = catalogueParentEditModel({ ...outlet, indexRemoved: true });
+    clearing.indexRemoved = false;
+    expect(catalogueParentChanges({ ...outlet, indexRemoved: true }, clearing, false)).toEqual({ indexRemoved: false });
+  });
+
+  it('loads indexRemoved as false when the API omits or nulls it', () => {
+    expect(catalogueParentEditModel(outlet).indexRemoved).toBe(false);
+    expect(catalogueParentEditModel({ ...outlet, indexRemoved: null }).indexRemoved).toBe(false);
+    expect(catalogueParentEditModel({ ...outlet, indexRemoved: true }).indexRemoved).toBe(true);
+  });
+
   it('only diffs imdbId/tvdbId/tmdbId for TV shows; blank clears ("", 0, 0)', () => {
     const model = catalogueParentEditModel(outlet);
     model.imdbId = '';

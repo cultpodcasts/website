@@ -7,7 +7,7 @@ import { FormArray } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { of } from 'rxjs';
+import { ReplaySubject, of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { authInterceptor } from '../auth.interceptor';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
@@ -100,7 +100,12 @@ function tabLabels(fixture: ComponentFixture<EditTvShowDialogComponent>): (strin
 }
 
 /** Providers shared by the TV show and news outlet blocks. */
-function dialogProviders(data: { hub: 'tv' | 'news'; name: string }, close: unknown, snackOpen: unknown) {
+function dialogProviders(
+  data: { hub: 'tv' | 'news'; name: string },
+  close: unknown,
+  snackOpen: unknown,
+  roles: ReplaySubject<string[]>
+) {
   return [
     provideZonelessChangeDetection(),
     // Tab bodies switch on animation end, which jsdom never fires.
@@ -110,7 +115,10 @@ function dialogProviders(data: { hub: 'tv' | 'news'; name: string }, close: unkn
     { provide: MAT_DIALOG_DATA, useValue: data },
     { provide: MatDialogRef, useValue: { close } },
     { provide: MatSnackBar, useValue: { open: snackOpen } },
-    { provide: AuthServiceWrapper, useValue: { authService: { getAccessTokenSilently: () => of('test-token') } } }
+    {
+      provide: AuthServiceWrapper,
+      useValue: { authService: { getAccessTokenSilently: () => of('test-token') }, roles }
+    }
   ];
 }
 
@@ -119,6 +127,7 @@ describe('EditTvShowDialogComponent', () => {
   let confirmOpen: ReturnType<typeof vi.fn>;
   let snackOpen: ReturnType<typeof vi.fn>;
   let confirmAnswer: { result: boolean } | undefined;
+  let roles: ReplaySubject<string[]>;
   const getUrl = new URL('/tvshow/Nightly', environment.api).toString();
   const patchUrl = new URL(`/tvshow/${showId}`, environment.api).toString();
   const subjectsUrl = new URL('/subjects', environment.api).toString();
@@ -130,9 +139,11 @@ describe('EditTvShowDialogComponent', () => {
     snackOpen = vi.fn();
     confirmAnswer = { result: true };
     confirmOpen = vi.fn(() => ({ afterClosed: () => of(confirmAnswer) }));
+    roles = new ReplaySubject<string[]>(1);
+    roles.next(['Curator', 'Admin']);
     await TestBed.configureTestingModule({
       imports: [EditTvShowDialogComponent],
-      providers: dialogProviders({ hub: 'tv', name: 'Nightly' }, close, snackOpen)
+      providers: dialogProviders({ hub: 'tv', name: 'Nightly' }, close, snackOpen, roles)
     })
       // MatDialogModule (imported by the component) provides its own MatDialog, so override it everywhere.
       .overrideProvider(MatDialog, { useValue: { open: (...args: unknown[]) => (confirmOpen as unknown as (...a: unknown[]) => unknown)(...args) } })
@@ -752,6 +763,66 @@ describe('EditTvShowDialogComponent', () => {
     expect(confirmOpen).toHaveBeenCalledTimes(1);
   });
 
+  describe('Index removed (RPP #1606)', () => {
+    it('shows the checkbox enabled to an admin on the Flags tab when Removed', async () => {
+      const fixture = TestBed.createComponent(EditTvShowDialogComponent);
+      fixture.detectChanges();
+      await loadWith({ id: showId, name: 'Nightly', removed: true, indexRemoved: true });
+      await settle();
+
+      const text = await flagsTabText(fixture);
+
+      expect(text).toContain('Index removed');
+    });
+
+    it('keeps Index removed visible but disabled when the show is not Removed (Admin)', async () => {
+      const fixture = TestBed.createComponent(EditTvShowDialogComponent);
+      fixture.detectChanges();
+      await loadWith({ id: showId, name: 'Nightly', removed: false, indexRemoved: false });
+      await settle();
+
+      const text = await flagsTabText(fixture);
+
+      expect(text).toContain('Removed');
+      expect(text).toContain('Index removed');
+    });
+
+    it('hides the checkbox from a curator who is not an admin', async () => {
+      roles.next(['Curator']);
+      const fixture = TestBed.createComponent(EditTvShowDialogComponent);
+      fixture.detectChanges();
+      await loadWith({ id: showId, name: 'Nightly', removed: true, indexRemoved: true });
+      await settle();
+
+      const text = await flagsTabText(fixture);
+
+      expect(text).toContain('Removed');
+      expect(text).not.toContain('Index removed');
+    });
+
+    it('PATCHes indexRemoved true when toggled on, and false when cleared', async () => {
+      const dialog = create();
+      await loadWith({ id: showId, name: 'Nightly', removed: true, indexRemoved: null });
+      await settle();
+      dialog.model()!.indexRemoved = true;
+      const done = dialog.save();
+      const req = await expectSoon(patchUrl);
+      expect(req.request.body).toEqual({ indexRemoved: true });
+      req.flush(null, { status: 202, statusText: 'Accepted' });
+      await done;
+
+      const clear = create();
+      await loadWith({ id: showId, name: 'Nightly', removed: true, indexRemoved: true });
+      await settle();
+      clear.model()!.indexRemoved = false;
+      const cleared = clear.save();
+      const clearReq = await expectSoon(patchUrl);
+      expect(clearReq.request.body).toEqual({ indexRemoved: false });
+      clearReq.flush(null, { status: 202, statusText: 'Accepted' });
+      await cleared;
+    });
+  });
+
   it('offers the podcast dialog subject and language selects and PATCHes picked values', async () => {
     const dialog = create();
     await loadWith({ id: showId, name: 'Nightly', defaultSubject: 'Gone', ignoredSubjects: ['Sport'], language: null });
@@ -835,9 +906,11 @@ describe('EditTvShowDialogComponent (TV show has no additional YouTube channels)
 
   beforeEach(async () => {
     close = vi.fn();
+    const roles = new ReplaySubject<string[]>(1);
+    roles.next(['Curator', 'Admin']);
     await TestBed.configureTestingModule({
       imports: [EditTvShowDialogComponent],
-      providers: dialogProviders({ hub: 'tv', name: 'Nightly' }, close, vi.fn())
+      providers: dialogProviders({ hub: 'tv', name: 'Nightly' }, close, vi.fn(), roles)
     }).compileComponents();
   });
 
