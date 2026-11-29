@@ -1,0 +1,37 @@
+<h2 mat-dialog-title>Merge duplicates</h2>
+
+<mat-dialog-content>
+    <p class="merge-note">
+        This keeps the episode you are editing. Links and images the target lacks are taken from each source,
+        missing subjects are added, then the source episodes are deleted. Same podcast only.
+        A different Spotify, Apple, YouTube or other link already on the target is refused.
+    </p>
+    @if (data.episodeTitle) {
+    <p class="selected" role="status">Target: {{ data.episodeTitle }}</p>
+    }
+    @if (data.hasUnsavedChanges) {
+    <p class="error unsaved">Your unsaved changes in the episode editor will be discarded. Submit them first to keep them.</p>
+    }
+    <mat-form-field class="full-width" [class.drop-active]="dropActive()">
+        <mat-label>Source episode ids</mat-label>
+        <textarea matInput class="source-ids" rows="4" [formControl]="sources" [readonly]="isSending()"
+            autocomplete="off" aria-label="Source episode ids"
+            placeholder="Paste or drop episode URLs or GUIDs"
+            (paste)="onPaste($event)"
+            (dragover)="onDragOver($event)"
+            (dragleave)="onDragLeave()"
+            (drop)="onDrop($event)"></textarea>
+        <mat-hint>Paste or drop curator/API episode URLs (collapsed to ids) or GUIDs — spaces, commas or new lines</mat-hint>
+    </mat-form-field>
+    @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+    }
+    @if (isSending()) {
+    <mat-spinner class="spinner" mode="indeterminate" diameter="40"></mat-spinner>
+    }
+</mat-dialog-content>
+
+<mat-dialog-actions>
+    <button type="button" matButton="text" [disabled]="isSending()" (click)="cancel()">Cancel</button>
+    <button type="button" matButton="filled" class="merge-duplicates" [disabled]="!canSend()" (click)="merge()">Merge</button>
+</mat-dialog-actions>
