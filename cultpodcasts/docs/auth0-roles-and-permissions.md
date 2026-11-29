@@ -125,7 +125,7 @@ Operators with destructive or infra-adjacent tools. Often also assigned **Curato
 | Area | Behaviour |
 |------|-----------|
 | **Toolbar Admin menu** | Run Search Indexer, Publish Homepage, Title casing, Ignored subjects, Supported languages, Discovery Schedule. |
-| **Other UI** | Web push subscription prompt on sign-in; episode **Delete** on review grids; podcast **Rename** where exposed; podcast / TV / news Flags **Index removed** checkbox (Admin-role UI only — SPA hides it from Curator; Azure still accepts `curate` PATCH of `indexRemoved` on podcast and publisher fields; `false` clears). See RPP [`docs/index-removed.md`](../../../cultpodcasts/RedditPodcastPoster/docs/index-removed.md). |
+| **Other UI** | Web push subscription prompt on sign-in; episode **Delete** on review grids; podcast **Rename** where exposed; podcast / TV / news Flags **Index removed** checkbox (Admin-role UI only, and only when the parent is already **Removed**; defaults false; clearing Removed clears Index removed; SPA hides it from Curator; Azure still accepts `curate` PATCH of `indexRemoved` on podcast and publisher fields; `false` clears). See RPP [`docs/index-removed.md`](../../../cultpodcasts/RedditPodcastPoster/docs/index-removed.md). |
 | **JWT** | **`admin`** scope on those API calls. |
 | **Routes** | No dedicated `/admin` route — features are dialog/menu driven. |
 

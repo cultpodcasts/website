@@ -29,6 +29,7 @@ type Internals = {
   isLoading(): boolean;
   indexBacklog(): void;
   isAdmin(): boolean;
+  onRemovedFlagChange(): void;
   onSubmit(): void;
   selectedTabIndex: { set(index: number): void };
 };
@@ -216,13 +217,19 @@ describe('EditPodcastDialogComponent', () => {
   });
 
   describe('Index removed checkbox (RPP #1606)', () => {
-    async function openFlagsTab(): Promise<{ host: HTMLElement; sut: Internals }> {
+    async function openFlagsTab(overrides: Partial<Podcast> = {}): Promise<{
+      host: HTMLElement;
+      sut: Internals;
+      fixture: ReturnType<typeof TestBed.createComponent<EditPodcastDialogComponent>>;
+    }> {
       const fixture = TestBed.createComponent(EditPodcastDialogComponent);
       fixture.detectChanges();
       (await expectSoon(getUrl)).flush(syntheticPodcast({
         id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
         name: podcastName,
-        indexRemoved: true
+        removed: true,
+        indexRemoved: true,
+        ...overrides
       }));
       (await expectSoon(subjectsUrl)).flush([{ name: 'Arts' }]);
       (await expectSoon(languagesUrl)).flush({ en: 'English' });
@@ -232,14 +239,21 @@ describe('EditPodcastDialogComponent', () => {
       fixture.detectChanges();
       await settle();
       fixture.detectChanges();
-      return { host: fixture.nativeElement as HTMLElement, sut };
+      return { host: fixture.nativeElement as HTMLElement, sut, fixture };
     }
 
-    it('is shown to an admin and binds the loaded value', async () => {
+    it('is shown to an admin only when the podcast is Removed and binds the loaded value', async () => {
       const { host, sut } = await openFlagsTab();
 
       expect(host.textContent).toContain('Index removed');
       expect(sut.form()?.value.indexRemoved).toBe(true);
+    });
+
+    it('is hidden when the podcast is not Removed, even for an admin', async () => {
+      const { host } = await openFlagsTab({ removed: false, indexRemoved: false });
+
+      expect(host.querySelector('.flags')).not.toBeNull();
+      expect(host.textContent).not.toContain('Index removed');
     });
 
     it('is hidden from a curator who is not an admin', async () => {
@@ -248,6 +262,17 @@ describe('EditPodcastDialogComponent', () => {
       const { host } = await openFlagsTab();
 
       expect(host.querySelector('.flags')).not.toBeNull();
+      expect(host.textContent).not.toContain('Index removed');
+    });
+
+    it('clears indexRemoved when Removed is unchecked', async () => {
+      const { host, sut, fixture } = await openFlagsTab();
+
+      sut.form()!.controls.removed.setValue(false);
+      sut.onRemovedFlagChange();
+      fixture.detectChanges();
+
+      expect(sut.form()?.value.indexRemoved).toBe(false);
       expect(host.textContent).not.toContain('Index removed');
     });
 
@@ -273,7 +298,12 @@ describe('EditPodcastDialogComponent', () => {
         const fixture = TestBed.createComponent(EditPodcastDialogComponent);
         fixture.detectChanges();
         (await expectSoon(getUrl)).flush(
-          syntheticPodcast({ id: podcastId, name: podcastName, indexRemoved: loaded })
+          syntheticPodcast({
+            id: podcastId,
+            name: podcastName,
+            removed: true,
+            indexRemoved: loaded
+          })
         );
         (await expectSoon(subjectsUrl)).flush([{ name: 'Arts' }]);
         (await expectSoon(languagesUrl)).flush({ en: 'English' });

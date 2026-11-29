@@ -764,10 +764,10 @@ describe('EditTvShowDialogComponent', () => {
   });
 
   describe('Index removed (RPP #1606)', () => {
-    it('shows the checkbox to an admin on the Flags tab', async () => {
+    it('shows the checkbox to an admin on the Flags tab only when Removed', async () => {
       const fixture = TestBed.createComponent(EditTvShowDialogComponent);
       fixture.detectChanges();
-      await loadWith({ id: showId, name: 'Nightly', indexRemoved: true });
+      await loadWith({ id: showId, name: 'Nightly', removed: true, indexRemoved: true });
       await settle();
 
       const text = await flagsTabText(fixture);
@@ -775,11 +775,23 @@ describe('EditTvShowDialogComponent', () => {
       expect(text).toContain('Index removed');
     });
 
+    it('hides the checkbox when the show is not Removed, even for an admin', async () => {
+      const fixture = TestBed.createComponent(EditTvShowDialogComponent);
+      fixture.detectChanges();
+      await loadWith({ id: showId, name: 'Nightly', removed: false, indexRemoved: false });
+      await settle();
+
+      const text = await flagsTabText(fixture);
+
+      expect(text).toContain('Removed');
+      expect(text).not.toContain('Index removed');
+    });
+
     it('hides the checkbox from a curator who is not an admin', async () => {
       roles.next(['Curator']);
       const fixture = TestBed.createComponent(EditTvShowDialogComponent);
       fixture.detectChanges();
-      await loadWith({ id: showId, name: 'Nightly', indexRemoved: true });
+      await loadWith({ id: showId, name: 'Nightly', removed: true, indexRemoved: true });
       await settle();
 
       const text = await flagsTabText(fixture);
@@ -790,7 +802,7 @@ describe('EditTvShowDialogComponent', () => {
 
     it('PATCHes indexRemoved true when toggled on, and false when cleared', async () => {
       const dialog = create();
-      await loadWith({ id: showId, name: 'Nightly', indexRemoved: null });
+      await loadWith({ id: showId, name: 'Nightly', removed: true, indexRemoved: null });
       await settle();
       dialog.model()!.indexRemoved = true;
       const done = dialog.save();
@@ -800,7 +812,7 @@ describe('EditTvShowDialogComponent', () => {
       await done;
 
       const clear = create();
-      await loadWith({ id: showId, name: 'Nightly', indexRemoved: true });
+      await loadWith({ id: showId, name: 'Nightly', removed: true, indexRemoved: true });
       await settle();
       clear.model()!.indexRemoved = false;
       const cleared = clear.save();

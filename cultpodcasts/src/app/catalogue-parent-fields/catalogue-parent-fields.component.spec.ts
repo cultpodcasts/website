@@ -53,34 +53,60 @@ describe('CatalogueParentFieldsComponent', () => {
   });
 
   describe('Index removed checkbox (RPP #1606)', () => {
-    function renderFlags(): HTMLElement {
+    function renderFlags(overrides: Partial<CatalogueParentDto> = {}): {
+      host: HTMLElement;
+      model: ReturnType<typeof catalogueParentEditModel>;
+      fixture: ReturnType<typeof TestBed.createComponent<CatalogueParentFieldsComponent>>;
+    } {
       const model = catalogueParentEditModel({
         id: 'show',
         name: 'Nightly',
-        indexRemoved: true
+        removed: true,
+        indexRemoved: true,
+        ...overrides
       } as CatalogueParentDto);
       const fixture = TestBed.createComponent(CatalogueParentFieldsComponent);
       fixture.componentRef.setInput('part', 'flags');
       fixture.componentRef.setInput('model', model);
       fixture.detectChanges();
-      return fixture.nativeElement as HTMLElement;
+      return { host: fixture.nativeElement as HTMLElement, model, fixture };
     }
 
-    it('is shown to an admin', () => {
-      const host = renderFlags();
+    it('is shown to an admin only when the parent is Removed', () => {
+      const { host } = renderFlags();
 
       expect(host.textContent).toContain('Index removed');
       expect(host.querySelector('input[name="indexRemoved"]')).not.toBeNull();
     });
 
-    it('is hidden from a curator who is not an admin', () => {
-      roles.next(['Curator']);
-
-      const host = renderFlags();
+    it('is hidden when the parent is not Removed, even for an admin', () => {
+      const { host } = renderFlags({ removed: false, indexRemoved: false });
 
       expect(host.querySelector('.flags')).not.toBeNull();
       expect(host.textContent).not.toContain('Index removed');
       expect(host.querySelector('input[name="indexRemoved"]')).toBeNull();
+    });
+
+    it('is hidden from a curator who is not an admin', () => {
+      roles.next(['Curator']);
+
+      const { host } = renderFlags();
+
+      expect(host.querySelector('.flags')).not.toBeNull();
+      expect(host.textContent).not.toContain('Index removed');
+      expect(host.querySelector('input[name="indexRemoved"]')).toBeNull();
+    });
+
+    it('clears indexRemoved when Removed is unchecked', () => {
+      const { host, model, fixture } = renderFlags();
+      const sut = fixture.componentInstance;
+
+      model.removed = false;
+      sut.onRemovedChange(false);
+      fixture.detectChanges();
+
+      expect(model.indexRemoved).toBe(false);
+      expect(host.textContent).not.toContain('Index removed');
     });
   });
 });

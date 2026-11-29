@@ -243,6 +243,17 @@ export class AddPodcastDialogComponent {
     );
   }
 
+  /** Index removed only applies while Removed is on; clearing Removed clears the companion flag. */
+  onRemovedFlagChange(): void {
+    const form = this.form();
+    if (!form) {
+      return;
+    }
+    if (!form.controls.removed.value && form.controls.indexRemoved.value) {
+      form.controls.indexRemoved.setValue(false);
+    }
+  }
+
   onSubmit() {
     const form = this.form();
     if (!form) {
