@@ -1,5 +1,10 @@
 import { FormControl } from "@angular/forms";
 
+/**
+ * Angular FormControl VM for add/edit podcast. Stays hand-written (FormControl wrappers are not
+ * Azure wire DTOs). Wire PATCH shape is `PodcastChangeRequest` in `@cultpodcasts/contracts`
+ * once RPP #1612 publishes contracts 0.2 (`bbcSoundsBrandPid` included).
+ */
 export interface EditPodcastForm {
     spotifyId: FormControl<string>;
     appleId: FormControl<number | null | undefined>;

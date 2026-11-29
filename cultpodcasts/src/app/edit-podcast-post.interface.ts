@@ -1,3 +1,9 @@
+/**
+ * Podcast PATCH body. Mirrors `Api.Dtos.PodcastChangeRequest`, which is now
+ * `[ExportContract]` on RPP #1612 (contracts line 0.2). After that package publishes,
+ * replace this hand-written shape with `import type { PodcastChangeRequest } from '@cultpodcasts/contracts'`
+ * at call sites (no local alias) — same pattern as `EpisodeDto` / `EpisodeUpdateResponse`.
+ */
 export interface EditPodcastPost {
     removed?: boolean;
     indexAllEpisodes?: boolean;

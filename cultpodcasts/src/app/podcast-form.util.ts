@@ -278,11 +278,6 @@ export function getPodcastChanges(prev: Podcast, now: Podcast): EditPodcastPost 
       changes.nullAppleId = true;
     }
   }
-  const prevBbc = prev.bbcSoundsBrandPid ?? '';
-  const nowBbc = now.bbcSoundsBrandPid ?? '';
-  if (prevBbc != nowBbc) {
-    changes.bbcSoundsBrandPid = nowBbc;
-  }
   if (prev.youTubePublicationDelay != now.youTubePublicationDelay) changes.youTubePublicationDelay = now.youTubePublicationDelay;
   if (prev.skipEnrichingFromYouTube != now.skipEnrichingFromYouTube) changes.skipEnrichingFromYouTube = now.skipEnrichingFromYouTube;
   if (prev.twitterHandle != now.twitterHandle) changes.twitterHandle = now.twitterHandle;
@@ -299,5 +294,6 @@ export function getPodcastChanges(prev: Podcast, now: Podcast): EditPodcastPost 
   if (!areEqualUrlValue(prev.lang ?? 'unset', now.lang ?? 'unset')) changes.lang = now.lang == 'unset' ? '' : now.lang ?? '';
   if (!isSameStringArray(prev.knownTerms, now.knownTerms)) changes.knownTerms = now.knownTerms;
   if (!isSameString(prev.minimumDuration, now.minimumDuration)) changes.minimumDuration = now.minimumDuration;
+  if (!isSameString(prev.bbcSoundsBrandPid, now.bbcSoundsBrandPid)) changes.bbcSoundsBrandPid = now.bbcSoundsBrandPid ?? '';
   return changes;
 }
