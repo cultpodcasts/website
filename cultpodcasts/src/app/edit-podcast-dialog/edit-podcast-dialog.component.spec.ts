@@ -10,13 +10,17 @@ import { ReplaySubject, Subject, of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { authInterceptor } from '../auth.interceptor';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
+import { EditPodcastSendComponent } from '../edit-podcast-send/edit-podcast-send.component';
 import { IndexBacklogConfirmDialogComponent } from '../index-backlog-confirm-dialog/index-backlog-confirm-dialog.component';
 import { IndexDialogComponent } from '../index-dialog/index-dialog.component';
 import { Podcast } from '../podcast.interface';
 import { EditPodcastDialogComponent } from './edit-podcast-dialog.component';
 
 type Internals = {
-  form(): { value: Partial<Podcast> } | undefined;
+  form(): {
+    value: Partial<Podcast>;
+    controls: { bbcSoundsBrandPid: { setValue(value: string): void } };
+  } | undefined;
   originalPodcast: Podcast | undefined;
   podcastId: string | undefined;
   podcastName: string;
@@ -25,6 +29,7 @@ type Internals = {
   isLoading(): boolean;
   indexBacklog(): void;
   isAdmin(): boolean;
+  onSubmit(): void;
   selectedTabIndex: { set(index: number): void };
 };
 
@@ -53,6 +58,7 @@ function syntheticPodcast(overrides: Partial<Podcast> & { id: string; name: stri
     indexAllEpisodes: false,
     bypassShortEpisodeChecking: false,
     spotifyId: '',
+    bbcSoundsBrandPid: '',
     youTubePublicationDelay: '',
     skipEnrichingFromYouTube: false,
     twitterHandle: '',
@@ -207,6 +213,64 @@ describe('EditPodcastDialogComponent', () => {
 
       expect(host.querySelector('.flags')).not.toBeNull();
       expect(host.querySelector('button.index-backlog')).toBeNull();
+    });
+  });
+
+  describe('BBC Sounds brand PID (#1605)', () => {
+    async function openDetails(overrides: Partial<Podcast> = {}): Promise<{
+      fixture: ReturnType<typeof TestBed.createComponent<EditPodcastDialogComponent>>;
+      host: HTMLElement;
+      sut: Internals;
+    }> {
+      const fixture = TestBed.createComponent(EditPodcastDialogComponent);
+      fixture.detectChanges();
+      (await expectSoon(getUrl)).flush(
+        syntheticPodcast({
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          name: podcastName,
+          ...overrides
+        })
+      );
+      (await expectSoon(subjectsUrl)).flush([{ name: 'Arts' }]);
+      (await expectSoon(languagesUrl)).flush({ en: 'English' });
+      await settle();
+      fixture.detectChanges();
+      await settle();
+      return {
+        fixture,
+        host: fixture.nativeElement as HTMLElement,
+        sut: fixture.componentInstance as unknown as Internals
+      };
+    }
+
+    it('is shown to a curator who is not an admin, because podcast PATCH is curate-gated', async () => {
+      roles.next(['Curator']);
+
+      const { host } = await openDetails({ bbcSoundsBrandPid: 'm000psj8' });
+
+      const input = host.querySelector('#bbc-sounds-brand-pid-hint')
+        ?.closest('mat-form-field')
+        ?.querySelector('input') as HTMLInputElement | null;
+      expect(input).not.toBeNull();
+      expect(input!.value).toBe('m000psj8');
+    });
+
+    it('PATCHes bbcSoundsBrandPid when the curator changes the programme PID', async () => {
+      const submit = vi.fn();
+      dialogOpen.mockReturnValue({
+        componentInstance: { submit },
+        afterClosed: () => of({ updated: true, response: {} })
+      });
+      const { sut } = await openDetails({ bbcSoundsBrandPid: '' });
+
+      sut.form()!.controls.bbcSoundsBrandPid.setValue('m000psj8');
+      sut.onSubmit();
+
+      expect(dialogOpen.mock.calls[0][0]).toBe(EditPodcastSendComponent);
+      expect(submit).toHaveBeenCalledWith(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        { bbcSoundsBrandPid: 'm000psj8' }
+      );
     });
   });
   it('on 409 loads each id, lets the curator pick, then binds the chosen podcast', async () => {

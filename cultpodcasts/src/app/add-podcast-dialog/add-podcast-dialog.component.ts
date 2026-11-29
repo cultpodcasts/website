@@ -260,6 +260,7 @@ export class AddPodcastDialogComponent {
         primaryPostService: form.controls.primaryPostService.value == PodcastServiceType[PodcastServiceType.Unset] ? undefined : form.controls.primaryPostService.value,
         spotifyId: form.controls.spotifyId.value,
         appleId: form.controls.appleId.value,
+        bbcSoundsBrandPid: form.controls.bbcSoundsBrandPid.value,
         youTubePublicationDelay: form.controls.youTubePublicationDelay.value,
         skipEnrichingFromYouTube: form.controls.skipEnrichingFromYouTube.value,
         twitterHandle: form.controls.twitterHandle.value,

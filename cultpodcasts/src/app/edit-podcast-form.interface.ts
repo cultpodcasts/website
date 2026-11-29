@@ -3,6 +3,7 @@ import { FormControl } from "@angular/forms";
 export interface EditPodcastForm {
     spotifyId: FormControl<string>;
     appleId: FormControl<number | null | undefined>;
+    bbcSoundsBrandPid: FormControl<string>;
     defaultSubject: FormControl<string | null | undefined>;
     releaseAuthority: FormControl<string>;
     primaryPostService: FormControl<string>;

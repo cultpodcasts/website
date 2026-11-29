@@ -186,6 +186,7 @@ export function buildPodcastFormControls(podcast: Podcast): EditPodcastForm {
     primaryPostService: new FormControl(podcast.primaryPostService ?? PodcastServiceType[PodcastServiceType.Unset], { nonNullable: true }),
     spotifyId: new FormControl(podcast.spotifyId, { nonNullable: true }),
     appleId: new FormControl(podcast.appleId, { nonNullable: false }),
+    bbcSoundsBrandPid: new FormControl(podcast.bbcSoundsBrandPid ?? '', { nonNullable: true }),
     youTubePublicationDelay: new FormControl(podcast.youTubePublicationDelay, { nonNullable: true }),
     skipEnrichingFromYouTube: new FormControl(podcast.skipEnrichingFromYouTube, { nonNullable: true }),
     twitterHandle: new FormControl(ensureAtPrefix(podcast.twitterHandle), { nonNullable: true, validators: handleValidators }),
@@ -276,6 +277,11 @@ export function getPodcastChanges(prev: Podcast, now: Podcast): EditPodcastPost 
     if (now.appleId == null) {
       changes.nullAppleId = true;
     }
+  }
+  const prevBbc = prev.bbcSoundsBrandPid ?? '';
+  const nowBbc = now.bbcSoundsBrandPid ?? '';
+  if (prevBbc != nowBbc) {
+    changes.bbcSoundsBrandPid = nowBbc;
   }
   if (prev.youTubePublicationDelay != now.youTubePublicationDelay) changes.youTubePublicationDelay = now.youTubePublicationDelay;
   if (prev.skipEnrichingFromYouTube != now.skipEnrichingFromYouTube) changes.skipEnrichingFromYouTube = now.skipEnrichingFromYouTube;

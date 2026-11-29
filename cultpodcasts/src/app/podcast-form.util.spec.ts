@@ -4,6 +4,7 @@ import {
   buildPodcastFormControls,
   ensureAtPrefix,
   ensureHashPrefix,
+  getPodcastChanges,
   hashPrefixedTagValidator,
   includeTitleRegexBlocksIndexAllEpisodes,
   normalizeHandleControl,
@@ -22,6 +23,7 @@ function basePodcast(overrides: Partial<Podcast> = {}): Podcast {
     alwaysPromoteAsHero: false,
     spotifyId: '',
     appleId: null,
+    bbcSoundsBrandPid: '',
     youTubePublicationDelay: '',
     skipEnrichingFromYouTube: false,
     twitterHandle: '',
@@ -293,5 +295,44 @@ describe('youTubePlaylistReplacesChannel (RPP #1177)', () => {
     expect(youTubePlaylistReplacesChannel('   ')).toBe(false);
     expect(youTubePlaylistReplacesChannel(null)).toBe(false);
     expect(youTubePlaylistReplacesChannel(undefined)).toBe(false);
+  });
+});
+
+describe('getPodcastChanges bbcSoundsBrandPid (#1605)', () => {
+  it('patches a new brand PID so Index enrich can fetch that programme RSS', () => {
+    const prev = basePodcast({ bbcSoundsBrandPid: null });
+    const now = basePodcast({ bbcSoundsBrandPid: 'm000psj8' });
+
+    expect(getPodcastChanges(prev, now)).toEqual({ bbcSoundsBrandPid: 'm000psj8' });
+  });
+
+  it('sends an empty string when the PID is cleared, because the API clears on empty', () => {
+    const prev = basePodcast({ bbcSoundsBrandPid: 'm000psj8' });
+    const now = basePodcast({ bbcSoundsBrandPid: '' });
+
+    expect(getPodcastChanges(prev, now)).toEqual({ bbcSoundsBrandPid: '' });
+  });
+
+  it('omits the field when the PID is unchanged (including null vs empty)', () => {
+    expect(getPodcastChanges(
+      basePodcast({ bbcSoundsBrandPid: 'm000psj8' }),
+      basePodcast({ bbcSoundsBrandPid: 'm000psj8' }),
+    )).toEqual({});
+    expect(getPodcastChanges(
+      basePodcast({ bbcSoundsBrandPid: null }),
+      basePodcast({ bbcSoundsBrandPid: '' }),
+    )).toEqual({});
+  });
+});
+
+describe('buildPodcastFormControls bbcSoundsBrandPid (#1605)', () => {
+  it('loads a missing brand PID as an empty string control', () => {
+    const form = buildPodcastFormControls(basePodcast({ bbcSoundsBrandPid: undefined }));
+    expect(form.bbcSoundsBrandPid.value).toBe('');
+  });
+
+  it('loads an existing brand PID into the control', () => {
+    const form = buildPodcastFormControls(basePodcast({ bbcSoundsBrandPid: 'm000psj8' }));
+    expect(form.bbcSoundsBrandPid.value).toBe('m000psj8');
   });
 });

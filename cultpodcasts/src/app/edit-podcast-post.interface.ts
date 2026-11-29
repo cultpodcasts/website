@@ -10,6 +10,8 @@ export interface EditPodcastPost {
     spotifyId?: string;
     appleId?: number | null;
     nullAppleId?: boolean;
+    /** Empty string clears. Omitting leaves unchanged (#1605). */
+    bbcSoundsBrandPid?: string;
     youTubePublicationDelay?: string;
     skipEnrichingFromYouTube?: boolean;
     twitterHandle?: string;
