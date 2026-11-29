@@ -2,6 +2,8 @@ import { DOCUMENT } from '@angular/common';
 import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+  TAB_BUSY_ANGLE_STEP_HIDDEN,
+  TAB_BUSY_ANGLE_STEP_VISIBLE,
   TAB_BUSY_FRAME_MS,
   TAB_BUSY_ICON_LINK_SELECTOR,
   TabBusyIndicatorService,
@@ -95,7 +97,8 @@ describe('TabBusyIndicatorService', () => {
     const restored = liveIconLink(documentRef);
     expect(restored).not.toBeNull();
     expect(restored).not.toBe(nextLink);
-    expect(restored!.getAttribute('href')).toBe('favicon.ico');
+    expect(restored!.getAttribute('href')).toMatch(/^https?:\/\//);
+    expect(restored!.getAttribute('href')).toContain('favicon.ico');
     expect(restored!.getAttribute('type')).toBe('image/x-icon');
   });
 
@@ -122,11 +125,11 @@ describe('TabBusyIndicatorService', () => {
     expect(liveIconLink(documentRef)!.getAttribute('href')).toBe(hrefAfterFirst);
 
     service.stop();
-    expect(liveIconLink(documentRef)!.getAttribute('href')).toBe('favicon.ico');
+    expect(liveIconLink(documentRef)!.getAttribute('href')).toContain('favicon.ico');
     const afterStop = liveIconLink(documentRef);
     service.stop();
     expect(liveIconLink(documentRef)).toBe(afterStop);
-    expect(liveIconLink(documentRef)!.getAttribute('href')).toBe('favicon.ico');
+    expect(liveIconLink(documentRef)!.getAttribute('href')).toContain('favicon.ico');
   });
 
   it('does nothing on the server platform', () => {
@@ -136,6 +139,81 @@ describe('TabBusyIndicatorService', () => {
     expect(service.isActive).toBe(false);
     expect(liveIconLink(documentRef)).toBe(before);
     expect(liveIconLink(documentRef)!.getAttribute('href')).toBe('favicon.ico');
+  });
+
+  it('advances the arc by a larger step while the document is hidden', () => {
+    setUp();
+    const arcSpy = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      clearRect: vi.fn(),
+      beginPath: vi.fn(),
+      arc: arcSpy,
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 0,
+      lineCap: ''
+    } as unknown as CanvasRenderingContext2D);
+
+    Object.defineProperty(documentRef, 'hidden', { configurable: true, get: () => true });
+    service.start();
+    arcSpy.mockClear();
+    vi.advanceTimersByTime(TAB_BUSY_FRAME_MS);
+    // Disc fill + progress arc; the second arc call is the amber stroke.
+    const progressCalls = arcSpy.mock.calls.filter((c) => c.length >= 5 && c[2] === 10);
+    expect(progressCalls.length).toBeGreaterThanOrEqual(1);
+    expect(progressCalls[0]![3]).toBeCloseTo(TAB_BUSY_ANGLE_STEP_HIDDEN, 5);
+
+    Object.defineProperty(documentRef, 'hidden', { configurable: true, get: () => false });
+    arcSpy.mockClear();
+    vi.advanceTimersByTime(TAB_BUSY_FRAME_MS);
+    const visibleProgress = arcSpy.mock.calls.filter((c) => c.length >= 5 && c[2] === 10);
+    expect(visibleProgress.length).toBeGreaterThanOrEqual(1);
+    expect(visibleProgress[0]![3]).toBeCloseTo(
+      TAB_BUSY_ANGLE_STEP_HIDDEN + TAB_BUSY_ANGLE_STEP_VISIBLE,
+      5
+    );
+  });
+
+  it('stop({ notify: true }) constructs Notification with absolute icon when permission granted', () => {
+    setUp();
+    const notifyCtor = vi.fn();
+    const previous = (globalThis as { Notification?: unknown }).Notification;
+    Object.defineProperty(globalThis, 'Notification', {
+      configurable: true,
+      writable: true,
+      value: Object.assign(notifyCtor, { permission: 'granted' as NotificationPermission })
+    });
+
+    try {
+      service.start();
+      service.stop({
+        notify: true,
+        title: 'URL submitted',
+        body: 'Cult Podcasts finished submitting the URL.'
+      });
+      expect(notifyCtor).toHaveBeenCalledTimes(1);
+      expect(notifyCtor).toHaveBeenCalledWith(
+        'URL submitted',
+        expect.objectContaining({
+          body: 'Cult Podcasts finished submitting the URL.',
+          icon: expect.stringMatching(/^https?:\/\//)
+        })
+      );
+      const icon = (notifyCtor.mock.calls[0]![1] as { icon: string }).icon;
+      expect(icon).toContain('favicon.ico');
+    } finally {
+      if (previous === undefined) {
+        Reflect.deleteProperty(globalThis, 'Notification');
+      } else {
+        Object.defineProperty(globalThis, 'Notification', {
+          configurable: true,
+          writable: true,
+          value: previous
+        });
+      }
+    }
   });
 });
 

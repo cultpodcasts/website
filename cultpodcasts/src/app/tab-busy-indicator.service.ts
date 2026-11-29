@@ -7,6 +7,15 @@ export const TAB_BUSY_FRAME_MS = 100;
 /** Matches `rel=icon`, `rel="shortcut icon"`, and other space-separated icon rels. */
 export const TAB_BUSY_ICON_LINK_SELECTOR = 'link[rel~="icon"], link[rel="shortcut icon"]';
 
+/** Angle step while the tab is visible (~10 Hz × 0.35 rad). */
+export const TAB_BUSY_ANGLE_STEP_VISIBLE = 0.35;
+
+/**
+ * Angle step while the tab is hidden. Browsers clamp `setInterval` when backgrounded;
+ * a larger step keeps the arc visibly moving on each throttled tick.
+ */
+export const TAB_BUSY_ANGLE_STEP_HIDDEN = Math.PI / 4;
+
 export interface TabBusyStopOptions {
   /**
    * When true, show a Notification **only if** `Notification.permission === 'granted'`.
@@ -65,8 +74,9 @@ export function tryTabBusyFinishNotification(args: {
  * this.tabBusy.stop(); // or stop({ notify: true, title: '…' })
  * ```
  *
- * Nested `start()` while already active is a no-op; `stop()` while inactive is a no-op.
- * Safe on SSR (no-op). See `docs/tab-busy-indicator.md`.
+ * **v1 is single-consumer only** (no refcount): nested `start()` while already active is a
+ * no-op; any `stop()` clears the global cue. Do not opt in from multiple surfaces until a
+ * follow-up adds refcounting. Safe on SSR (no-op). See `docs/tab-busy-indicator.md`.
  */
 @Injectable({ providedIn: 'root' })
 export class TabBusyIndicatorService {
@@ -79,25 +89,33 @@ export class TabBusyIndicatorService {
   /** Browser `number` or Node `Timeout` depending on the timer host. */
   private frameTimer: ReturnType<typeof setInterval> | null = null;
   private angle = 0;
+  /** Lazily created and reused across paints to avoid canvas/GC churn. */
+  private canvas: HTMLCanvasElement | null = null;
+  private canvasCtx: CanvasRenderingContext2D | null = null;
 
   /** True while the busy favicon animation is running (browser only). */
   get isActive(): boolean {
     return this.active;
   }
 
-  /** Begin the busy favicon. Idempotent while already active. */
+  /** Begin the busy favicon. Idempotent while already active (v1 single-consumer). */
   start(): void {
     if (!isPlatformBrowser(this.platformId) || this.active) {
       return;
     }
     this.active = true;
     const existing = this.document.querySelector<HTMLLinkElement>(TAB_BUSY_ICON_LINK_SELECTOR);
-    this.idleHref = existing?.getAttribute('href') ?? 'favicon.ico';
+    // Absolute URL: Notifications resolve relative icons against the document URL, not <base>.
+    this.idleHref = new URL(
+      existing?.getAttribute('href') ?? 'favicon.ico',
+      this.document.baseURI
+    ).href;
     this.idleType = existing?.getAttribute('type') ?? 'image/x-icon';
     this.angle = 0;
     this.paintFrame();
     this.frameTimer = setInterval(() => {
-      this.angle = (this.angle + 0.35) % (Math.PI * 2);
+      const step = this.document.hidden ? TAB_BUSY_ANGLE_STEP_HIDDEN : TAB_BUSY_ANGLE_STEP_VISIBLE;
+      this.angle = (this.angle + step) % (Math.PI * 2);
       this.paintFrame();
     }, TAB_BUSY_FRAME_MS);
   }
@@ -111,7 +129,7 @@ export class TabBusyIndicatorService {
       return;
     }
     const wasActive = this.active;
-    const notifyIcon = this.idleHref ?? 'favicon.ico';
+    const notifyIcon = this.idleHref ?? this.absoluteIdleFallback();
     if (this.active) {
       this.active = false;
       if (this.frameTimer != null) {
@@ -123,6 +141,10 @@ export class TabBusyIndicatorService {
     if (wasActive && options?.notify) {
       this.maybeNotify(options.title, options.body, notifyIcon);
     }
+  }
+
+  private absoluteIdleFallback(): string {
+    return new URL('favicon.ico', this.document.baseURI).href;
   }
 
   /** Remove every icon link so stale `rel=icon` / shortcut icons cannot fight the busy cue. */
@@ -150,7 +172,7 @@ export class TabBusyIndicatorService {
   }
 
   private restoreIdleIcon(): void {
-    this.installIconLink(this.idleHref ?? 'favicon.ico', this.idleType ?? 'image/x-icon');
+    this.installIconLink(this.idleHref ?? this.absoluteIdleFallback(), this.idleType ?? 'image/x-icon');
     this.idleHref = null;
     this.idleType = null;
   }
@@ -158,13 +180,18 @@ export class TabBusyIndicatorService {
   /**
    * Canvas PNG favicon: dark disc + amber arc (indeterminate progress cue).
    * PNG is required for Firefox; SVG data-URL favicons are unreliable there.
+   * Reuses one canvas + 2D context for the lifetime of the service.
    */
   private renderBusyPng(angle: number): string {
     const size = 32;
-    const canvas = this.document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
+    if (!this.canvas) {
+      this.canvas = this.document.createElement('canvas');
+      this.canvas.width = size;
+      this.canvas.height = size;
+      this.canvasCtx = this.canvas.getContext('2d');
+    }
+    const canvas = this.canvas;
+    const ctx = this.canvasCtx;
     if (!ctx) {
       // Extremely defensive — should not happen in real browsers; keep a stable PNG-shaped URL.
       return `data:image/png;base64,${this.pngFallbackBase64(angle)}`;
