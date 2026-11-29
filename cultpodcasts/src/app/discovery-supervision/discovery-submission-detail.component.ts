@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, InjectionToken, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { bindTabBusy } from '../bind-tab-busy';
 import { DatePipe, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -104,6 +105,7 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => { this.destroyed = true; });
+    bindTabBusy(this.tabIndeterminate);
   }
 
   protected readonly isLoading = signal(true);
@@ -142,6 +144,9 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     this.detail()?.reports.flatMap(r => r.results).find(r => r.id === resultId)?.episodeName ?? resultId;
   protected readonly inProgressLabel = inProgressLabel;
   protected readonly applying = computed(() => this.detail()?.status === 'Applying');
+  /** Indeterminate progress bars on this page — drives the shared tab favicon cue (#730). */
+  private readonly tabIndeterminate = computed(() =>
+    this.isLoading() || this.busy() || this.polling() || this.applying());
   protected readonly isAdmin = computed(() => this.roles().includes(ADMIN_ROLE));
   /** /episodes/:ids is Curator-only, so Review links/actions are offered only to Curators. */
   protected readonly isCurator = computed(() => this.roles().includes(CURATOR_ROLE));

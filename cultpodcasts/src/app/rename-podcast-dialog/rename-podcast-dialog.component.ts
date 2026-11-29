@@ -11,6 +11,7 @@ import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { environment } from './../../environments/environment';
 import { PodcastRenameResponse } from "../podcast-rename-response.interface";
 import { RenamePodcastDialogResponse } from "../rename-podcast-dialog-response.interface";
+import { bindTabBusy } from '../bind-tab-busy';
 
 @Component({
   selector: 'app-rename-podcast-dialog',
@@ -39,6 +40,7 @@ export class RenamePodcastDialogComponent {
     private dialogRef: MatDialogRef<RenamePodcastDialogComponent, RenamePodcastDialogResponse>,
     @Inject(MAT_DIALOG_DATA) public data: { podcastName: string }
   ) {
+    bindTabBusy(this.isSending);
     this.podcastName = data.podcastName;
   }
 

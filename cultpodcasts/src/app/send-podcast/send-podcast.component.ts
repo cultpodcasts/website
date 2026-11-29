@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
-import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, OnDestroy, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog, MatDialogRef, MatDialogModule } from '@angular/material/dialog';
 import { Share } from '../share.interface';
@@ -25,6 +25,7 @@ import {
 } from '../submit-language-identity-prompts';
 import { GENERIC_SUBMIT_URL_ERROR, submitUrlErrorDisplay } from '../submit-url-rejection';
 import { sendingBusyTitle } from '../content-kind-label';
+import { TabBusyIndicatorService } from '../tab-busy-indicator.service';
 
 @Component({
   selector: 'app-send-podcast',
@@ -34,7 +35,7 @@ import { sendingBusyTitle } from '../content-kind-label';
   imports: [MatDialogModule, MatProgressSpinnerModule, MatButtonModule]
 })
 
-export class SendPodcastComponent {
+export class SendPodcastComponent implements OnDestroy {
   submitted = false;
   /** "Sending" until prepare/submit (or an identity classifier) names the catalogue kind. */
   readonly busyTitle = signal('Sending');
@@ -52,12 +53,23 @@ export class SendPodcastComponent {
   private auth = inject(AuthServiceWrapper);
   private readonly dialog = inject(MatDialog);
   private readonly seriesResolve = inject(SubmitSeriesResolveService);
+  private readonly tabBusy = inject(TabBusyIndicatorService);
+  /**
+   * True while this dialog owns a {@link TabBusyIndicatorService} hold.
+   * Same pattern as `bindTabBusy`'s `holding` — never `stop()` unless we `start()`'d,
+   * so close/destroy cannot steal another surface's hold (#730 / PR #732 P1).
+   */
+  private holdingTabBusy = false;
   private readonly isAuthenticated = toSignal(this.auth.authService.isAuthenticated$, { initialValue: false });
   private readonly authRoles = toSignal(this.auth.roles, { initialValue: [] as string[] });
 
   constructor(
     private http: HttpClient,
     private dialogRef: MatDialogRef<SendPodcastComponent, SubmitDialogResponse>) {
+  }
+
+  ngOnDestroy(): void {
+    this.releaseTabBusyHold();
   }
 
   /**
@@ -77,9 +89,15 @@ export class SendPodcastComponent {
    * general drop/share). `submit()` always calls it again for POST so POST owns busy
    * when there is no prepare — re-entry is intentional (resets error flags).
    * Does not reset `busyTitle`; a kind learned during prepare stays visible through POST.
+   * Also starts the shared tab favicon busy indicator (#730).
    */
   public beginBusy() {
     this.isSending.set(true);
+    // Re-entry while already holding must not nest another tab-busy hold (#730 refcount).
+    if (!this.holdingTabBusy) {
+      this.tabBusy.start();
+      this.holdingTabBusy = true;
+    }
     this.urlShareError.set(false);
     this.urlTextError.set(false);
     this.unknownError.set(false);
@@ -89,13 +107,40 @@ export class SendPodcastComponent {
   }
 
   public markSubmitError(message?: string) {
-    this.isSending.set(false);
+    this.endBusy();
     this.submitErrorMessage.set(message?.trim() || GENERIC_SUBMIT_URL_ERROR);
     this.submitError.set(true);
   }
 
   close() {
+    this.releaseTabBusyHold();
     this.dialogRef.close({ submitted: this.submitted, originResponse: this.originResponse, });
+  }
+
+  /**
+   * Hide in-page spinner and release this dialog's tab-busy hold (success, error, or cancel).
+   * No-op for the favicon when this surface never held / already released.
+   */
+  private endBusy(notify?: { title: string; body?: string }) {
+    this.isSending.set(false);
+    if (!this.holdingTabBusy) {
+      return;
+    }
+    this.holdingTabBusy = false;
+    this.tabBusy.stop(
+      notify
+        ? { notify: true, title: notify.title, body: notify.body }
+        : undefined
+    );
+  }
+
+  /** Release our hold only — never `stop()` if we never acquired one. */
+  private releaseTabBusyHold(): void {
+    if (!this.holdingTabBusy) {
+      return;
+    }
+    this.holdingTabBusy = false;
+    this.tabBusy.stop();
   }
 
   public async submit(data: Share) {
@@ -139,7 +184,7 @@ export class SendPodcastComponent {
             const answer = await promptUnsupportedLanguage(
               this.dialog, resp.body.languageDecision as UnsupportedLanguagePrompt);
             if (answer !== 'add' && answer !== 'continue') {
-              this.isSending.set(false);
+              this.endBusy();
               return;
             }
             submitBody = { ...submitBody, languageDecision: answer };
@@ -150,7 +195,7 @@ export class SendPodcastComponent {
             const identity = await promptAmbiguousIdentity(
               this.dialog, resp.body.identityDecision as AmbiguousIdentityPrompt);
             if (!identity || identity.decision === 'cancel') {
-              this.isSending.set(false);
+              this.endBusy();
               return;
             }
             submitBody = {
@@ -165,7 +210,7 @@ export class SendPodcastComponent {
             const conflict = resp.body.serviceLinkConflict as ServiceLinkConflictPrompt;
             const decision = await promptServiceLinkConflict(this.dialog, conflict);
             if (decision !== 'overwrite' && decision !== 'create-new') {
-              this.isSending.set(false);
+              this.endBusy();
               return;
             }
             // RPP #1484: drop an episode id left from an earlier overwrite answer, so create-new never carries it.
@@ -188,7 +233,7 @@ export class SendPodcastComponent {
           this.noteContentKind(contentKindFromSubmitBody(error.error));
         }
         if (!data.parent && !data.podcastId && error instanceof HttpErrorResponse && error.status === 409) {
-          this.isSending.set(false);
+          this.endBusy();
           const conflict = await resolveSubmitNameConflict(
             this.seriesResolve,
             this.dialog,
@@ -208,7 +253,7 @@ export class SendPodcastComponent {
             return;
           }
         }
-        this.isSending.set(false);
+        this.endBusy();
         this.submitErrorMessage.set(submitUrlErrorDisplay(error));
         this.submitError.set(true);
       }
@@ -243,10 +288,15 @@ export class SendPodcastComponent {
       if (resp.headers.get('X-Origin')) {
         this.originResponse = resp.body;
       }
+      // Clear favicon busy + optional Notification if permission already granted (#730).
+      this.endBusy({
+        title: 'URL submitted',
+        body: 'Cult Podcasts finished submitting the URL.'
+      });
     } else {
       // Leftover language/identity/service-link gate after the capped loop, cancelled, or non-200 — not success.
       this.submitError.set(true);
-      this.isSending.set(false);
+      this.endBusy();
     }
     this.close();
   }

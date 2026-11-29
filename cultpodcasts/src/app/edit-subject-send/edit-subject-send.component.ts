@@ -5,6 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonModule } from '@angular/material/button';
 import { CurationSubmitService } from '../curation-submit.service';
+import { bindTabBusy } from '../bind-tab-busy';
 
 export interface EditSubjectSendResult {
   updated?: boolean;
@@ -30,6 +31,7 @@ export class EditSubjectSendComponent {
     private curationSubmit: CurationSubmitService,
     @Inject(MAT_DIALOG_DATA) public data: { create: boolean }
   ) {
+    bindTabBusy(this.isSending);
     this.create = data.create;
   }
 
