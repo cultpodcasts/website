@@ -15,11 +15,12 @@ import {
 } from '../episode-merge.interface';
 import { GUID_PATTERN } from '../guid-text';
 
-/** Pull every GUID-shaped token from free text (comma, space, newline, or semicolon separated). */
-export function parseGuidTokens(text: string): string[] {
-  // GUID_PATTERN is anchored (^…$); strip anchors so we can find tokens inside free text.
-  const token = new RegExp(GUID_PATTERN.source.replace(/^\^/, '').replace(/\$$/, ''), 'gi');
-  const matches = text.match(token) ?? [];
+/** Fresh unanchored GUID token each call (GUID_PATTERN is ^…$; avoid shared /g lastIndex). */
+function guidTokenRegex(): RegExp {
+  return new RegExp(GUID_PATTERN.source.replace(/^\^/, '').replace(/\$$/, ''), 'gi');
+}
+
+function dedupeGuids(matches: string[]): string[] {
   const seen = new Set<string>();
   const ids: string[] = [];
   for (const match of matches) {
@@ -33,6 +34,65 @@ export function parseGuidTokens(text: string): string[] {
   return ids;
 }
 
+/** Pull every GUID-shaped token from free text (comma, space, newline, or semicolon separated). */
+export function parseGuidTokens(text: string): string[] {
+  return dedupeGuids(text.match(guidTokenRegex()) ?? []);
+}
+
+/**
+ * Episode ids from paste/drop text. Prefer path-shaped URLs so
+ * `/episode/{podcastId}/{episodeId}` contributes only the episode id, and
+ * `/episodes/{id}` (comma-separated ok) contributes those ids. Bare GUIDs and
+ * free text still work. Result is collapsed ids only (no URL left in the field).
+ */
+export function parseEpisodeIdsFromPaste(text: string): string[] {
+  const fromPaths: string[] = [];
+
+  for (const match of text.matchAll(/\/episodes\/([^\s?#]+)/gi)) {
+    fromPaths.push(...(match[1].match(guidTokenRegex()) ?? []));
+  }
+
+  // Azure / Worker: /episode/{podcastId}/{episodeId} — last GUID segment is the episode.
+  for (const match of text.matchAll(
+    /\/episode\/[^/\s?#]+\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi
+  )) {
+    fromPaths.push(match[1]);
+  }
+
+  if (fromPaths.length > 0) {
+    return dedupeGuids(fromPaths);
+  }
+
+  return parseGuidTokens(text);
+}
+
+/**
+ * Merge incoming paste/drop ids into the field as newline-separated GUIDs.
+ * Returns null when incoming text has no episode ids (caller should leave default paste).
+ */
+export function collapseEpisodeIdsIntoField(existingField: string, incoming: string): string | null {
+  const incomingIds = parseEpisodeIdsFromPaste(incoming);
+  if (incomingIds.length === 0) {
+    return null;
+  }
+  return dedupeGuids([...parseGuidTokens(existingField), ...incomingIds]).join('\n');
+}
+
+/** text/uri-list may include `#` comment lines; keep non-empty URL lines. */
+export function textFromDataTransfer(data: DataTransfer | null): string {
+  if (!data) {
+    return '';
+  }
+  const uriList = data.getData('text/uri-list');
+  if (uriList) {
+    return uriList
+      .split(/\r?\n/)
+      .filter(line => line.length > 0 && !line.startsWith('#'))
+      .join('\n');
+  }
+  return data.getData('text/plain') || data.getData('text') || '';
+}
+
 /**
  * Source episode ids to send: GUID tokens from the field, excluding the target.
  * Returns a curator-facing error when nothing valid remains.
@@ -44,7 +104,7 @@ export function sourceEpisodeIdsFromText(
   const target = targetEpisodeId.trim().toLowerCase();
   const tokens = parseGuidTokens(text);
   if (tokens.length === 0) {
-    return { ids: [], error: 'Paste one or more episode ids from this podcast.' };
+    return { ids: [], error: 'Paste or drop one or more episode ids or URLs from this podcast.' };
   }
   const ids = tokens.filter(id => id !== target);
   if (ids.length === 0) {
@@ -75,6 +135,7 @@ export class MergeDuplicateEpisodesDialogComponent {
   readonly sources = new FormControl<string>('', { nonNullable: true });
   readonly isSending = signal(false);
   readonly error = signal<string | null>(null);
+  readonly dropActive = signal(false);
 
   constructor(
     private dialogRef: MatDialogRef<MergeDuplicateEpisodesDialogComponent, MergeDuplicateEpisodesDialogClose>,
@@ -89,10 +150,57 @@ export class MergeDuplicateEpisodesDialogComponent {
     return sourceEpisodeIdsFromText(this.sources.value, this.data.episodeId).ids.length > 0;
   }
 
+  /** Collapse pasted URLs/GUIDs into bare ids in the field; leave non-id paste alone. */
+  onPaste(event: ClipboardEvent): void {
+    if (this.isSending()) {
+      return;
+    }
+    const pasted = event.clipboardData?.getData('text') ?? '';
+    const collapsed = collapseEpisodeIdsIntoField(this.sources.value, pasted);
+    if (collapsed === null) {
+      return;
+    }
+    event.preventDefault();
+    this.sources.setValue(collapsed);
+    this.error.set(null);
+  }
+
+  onDragOver(event: DragEvent): void {
+    if (this.isSending()) {
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'copy';
+    }
+    this.dropActive.set(true);
+  }
+
+  onDragLeave(): void {
+    this.dropActive.set(false);
+  }
+
+  /** Drop a tab/link/URL: pull episode ids and collapse into the field. */
+  onDrop(event: DragEvent): void {
+    this.dropActive.set(false);
+    if (this.isSending()) {
+      return;
+    }
+    event.preventDefault();
+    const incoming = textFromDataTransfer(event.dataTransfer);
+    const collapsed = collapseEpisodeIdsIntoField(this.sources.value, incoming);
+    if (collapsed === null) {
+      this.error.set('Drop an episode URL or GUID (the page link must include the episode id).');
+      return;
+    }
+    this.sources.setValue(collapsed);
+    this.error.set(null);
+  }
+
   async merge(): Promise<void> {
     const parsed = sourceEpisodeIdsFromText(this.sources.value, this.data.episodeId);
     if (parsed.error || parsed.ids.length === 0) {
-      this.error.set(parsed.error ?? 'Paste one or more episode ids from this podcast.');
+      this.error.set(parsed.error ?? 'Paste or drop one or more episode ids or URLs from this podcast.');
       return;
     }
     this.isSending.set(true);

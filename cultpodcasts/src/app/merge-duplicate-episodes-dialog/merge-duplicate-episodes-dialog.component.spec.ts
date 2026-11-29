@@ -7,9 +7,12 @@ import { CurationSubmitService } from '../curation-submit.service';
 import { MergeDuplicateEpisodesDialogData } from '../episode-merge.interface';
 import {
   MergeDuplicateEpisodesDialogComponent,
+  collapseEpisodeIdsIntoField,
   mergeDuplicateErrorMessage,
+  parseEpisodeIdsFromPaste,
   parseGuidTokens,
-  sourceEpisodeIdsFromText
+  sourceEpisodeIdsFromText,
+  textFromDataTransfer
 } from './merge-duplicate-episodes-dialog.component';
 
 const targetId = '0a9b8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d';
@@ -25,10 +28,46 @@ describe('parseGuidTokens / sourceEpisodeIdsFromText', () => {
   it('requires at least one source other than the target', () => {
     expect(sourceEpisodeIdsFromText('', targetId)).toEqual({
       ids: [],
-      error: 'Paste one or more episode ids from this podcast.'
+      error: 'Paste or drop one or more episode ids or URLs from this podcast.'
     });
     expect(sourceEpisodeIdsFromText(targetId, targetId).error).toContain('not this one');
     expect(sourceEpisodeIdsFromText(`${targetId}\n${sourceA}`, targetId).ids).toEqual([sourceA]);
+  });
+});
+
+describe('parseEpisodeIdsFromPaste / collapseEpisodeIdsIntoField', () => {
+  it('takes only the episode id from /episode/{podcastId}/{episodeId} URLs', () => {
+    const url = `https://api.example/episode/${podcastId}/${sourceA}`;
+    expect(parseEpisodeIdsFromPaste(url)).toEqual([sourceA]);
+  });
+
+  it('takes ids from curator /episodes/ paths (comma-separated ok)', () => {
+    expect(parseEpisodeIdsFromPaste(`https://cultpodcasts.com/episodes/${sourceA},${sourceB}`)).toEqual([
+      sourceA,
+      sourceB
+    ]);
+  });
+
+  it('collapses a pasted URL into bare ids and appends to existing field ids', () => {
+    expect(collapseEpisodeIdsIntoField(sourceA, `https://cultpodcasts.com/episodes/${sourceB}`)).toBe(
+      `${sourceA}\n${sourceB}`
+    );
+  });
+
+  it('returns null when incoming text has no episode id so default paste can proceed', () => {
+    expect(collapseEpisodeIdsIntoField('', 'https://cultpodcasts.com/podcast/SomeShow')).toBeNull();
+  });
+});
+
+describe('textFromDataTransfer', () => {
+  it('prefers text/uri-list and skips # comment lines', () => {
+    const data = {
+      getData: (type: string) =>
+        type === 'text/uri-list'
+          ? `# comment\nhttps://cultpodcasts.com/episodes/${sourceA}\n`
+          : ''
+    } as DataTransfer;
+    expect(textFromDataTransfer(data)).toBe(`https://cultpodcasts.com/episodes/${sourceA}`);
   });
 });
 
@@ -128,6 +167,49 @@ describe('MergeDuplicateEpisodesDialogComponent', () => {
 
     expect(postEpisodeMerge).not.toHaveBeenCalled();
     expect(component.error()).toContain('not this one');
+  });
+
+  it('on paste of an episode URL collapses the field to the bare id', () => {
+    const event = {
+      clipboardData: { getData: () => `https://cultpodcasts.com/episodes/${sourceA}` },
+      preventDefault: vi.fn()
+    } as unknown as ClipboardEvent;
+
+    component.onPaste(event);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(component.sources.value).toBe(sourceA);
+  });
+
+  it('on drop of an episode URL collapses into the field', () => {
+    const event = {
+      dataTransfer: {
+        getData: (type: string) =>
+          type === 'text/uri-list' ? `https://api.example/episode/${podcastId}/${sourceA}` : ''
+      },
+      preventDefault: vi.fn()
+    } as unknown as DragEvent;
+
+    component.onDrop(event);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(component.sources.value).toBe(sourceA);
+    expect(component.dropActive()).toBe(false);
+  });
+
+  it('on drop without an episode id shows guidance and leaves the field empty', () => {
+    const event = {
+      dataTransfer: {
+        getData: (type: string) =>
+          type === 'text/uri-list' ? 'https://cultpodcasts.com/podcast/SomeShow' : ''
+      },
+      preventDefault: vi.fn()
+    } as unknown as DragEvent;
+
+    component.onDrop(event);
+
+    expect(component.sources.value).toBe('');
+    expect(component.error()).toContain('episode URL or GUID');
   });
 });
 

@@ -12,12 +12,16 @@
     @if (data.hasUnsavedChanges) {
     <p class="error unsaved">Your unsaved changes in the episode editor will be discarded. Submit them first to keep them.</p>
     }
-    <mat-form-field class="full-width">
+    <mat-form-field class="full-width" [class.drop-active]="dropActive()">
         <mat-label>Source episode ids</mat-label>
         <textarea matInput class="source-ids" rows="4" [formControl]="sources" [readonly]="isSending()"
             autocomplete="off" aria-label="Source episode ids"
-            placeholder="Paste one or more episode GUIDs"></textarea>
-        <mat-hint>One or more GUIDs from this podcast, separated by spaces, commas or new lines</mat-hint>
+            placeholder="Paste or drop episode URLs or GUIDs"
+            (paste)="onPaste($event)"
+            (dragover)="onDragOver($event)"
+            (dragleave)="onDragLeave()"
+            (drop)="onDrop($event)"></textarea>
+        <mat-hint>Paste or drop curator/API episode URLs (collapsed to ids) or GUIDs — spaces, commas or new lines</mat-hint>
     </mat-form-field>
     @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
