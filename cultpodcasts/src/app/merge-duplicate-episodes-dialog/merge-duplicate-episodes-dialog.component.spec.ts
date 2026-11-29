@@ -48,6 +48,19 @@ describe('parseEpisodeIdsFromPaste / collapseEpisodeIdsIntoField', () => {
     ]);
   });
 
+  it('unions path-derived ids with sibling bare GUIDs in the same paste', () => {
+    expect(
+      parseEpisodeIdsFromPaste(`https://cultpodcasts.com/episodes/${sourceA}\n${sourceB}`)
+    ).toEqual([sourceA, sourceB]);
+    expect(
+      parseEpisodeIdsFromPaste(`https://api.example/episode/${podcastId}/${sourceA}\n${sourceB}`)
+    ).toEqual([sourceA, sourceB]);
+  });
+
+  it('does not treat incomplete /episode/{podcastId} as a source', () => {
+    expect(parseEpisodeIdsFromPaste(`https://api.example/episode/${podcastId}`)).toEqual([]);
+  });
+
   it('collapses a pasted URL into bare ids and appends to existing field ids', () => {
     expect(collapseEpisodeIdsIntoField(sourceA, `https://cultpodcasts.com/episodes/${sourceB}`)).toBe(
       `${sourceA}\n${sourceB}`

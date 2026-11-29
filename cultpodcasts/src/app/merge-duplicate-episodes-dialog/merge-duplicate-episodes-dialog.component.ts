@@ -42,28 +42,36 @@ export function parseGuidTokens(text: string): string[] {
 /**
  * Episode ids from paste/drop text. Prefer path-shaped URLs so
  * `/episode/{podcastId}/{episodeId}` contributes only the episode id, and
- * `/episodes/{id}` (comma-separated ok) contributes those ids. Bare GUIDs and
- * free text still work. Result is collapsed ids only (no URL left in the field).
+ * `/episodes/{id}` (comma-separated ok) contributes those ids. Path ids are
+ * unioned with any sibling bare GUIDs in the same paste. Incomplete
+ * `/episode/{podcastId}` (no episode segment) is stripped so the podcast id
+ * is never treated as a source. Result is collapsed ids only (no URL left in
+ * the field).
  */
 export function parseEpisodeIdsFromPaste(text: string): string[] {
   const fromPaths: string[] = [];
+  let remainder = text;
 
   for (const match of text.matchAll(/\/episodes\/([^\s?#]+)/gi)) {
     fromPaths.push(...(match[1].match(guidTokenRegex()) ?? []));
   }
+  remainder = remainder.replace(/\/episodes\/[^\s?#]+/gi, ' ');
 
   // Azure / Worker: /episode/{podcastId}/{episodeId} — last GUID segment is the episode.
-  for (const match of text.matchAll(
-    /\/episode\/[^/\s?#]+\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi
-  )) {
+  const fullEpisodePath =
+    /\/episode\/[^/\s?#]+\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
+  for (const match of text.matchAll(fullEpisodePath)) {
     fromPaths.push(match[1]);
   }
+  remainder = remainder.replace(
+    /\/episode\/[^/\s?#]+\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+    ' '
+  );
 
-  if (fromPaths.length > 0) {
-    return dedupeGuids(fromPaths);
-  }
+  // Incomplete /episode/{segment} — drop so the podcast GUID never reaches bare scrape.
+  remainder = remainder.replace(/\/episode\/[^/\s?#]+/gi, ' ');
 
-  return parseGuidTokens(text);
+  return dedupeGuids([...fromPaths, ...parseGuidTokens(remainder)]);
 }
 
 /**
