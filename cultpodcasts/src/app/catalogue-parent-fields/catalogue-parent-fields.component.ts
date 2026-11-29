@@ -68,7 +68,7 @@ export class CatalogueParentFieldsComponent {
   readonly isAdmin = computed(() => this.authRoles().includes("Admin"));
 
   /** Index removed only applies while Removed is on; clearing Removed clears the companion flag. */
-  protected onRemovedChange(removed: boolean): void {
+  onRemovedChange(removed: boolean): void {
     if (!removed) {
       this.model().indexRemoved = false;
     }
