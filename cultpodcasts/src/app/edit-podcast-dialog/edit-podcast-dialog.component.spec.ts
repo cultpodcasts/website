@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
+import { FormGroup } from '@angular/forms';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -10,13 +11,16 @@ import { ReplaySubject, Subject, of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { authInterceptor } from '../auth.interceptor';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
+import { CurationSubmitService } from '../curation-submit.service';
+import { EditPodcastForm } from '../edit-podcast-form.interface';
+import { EditPodcastPost } from '../edit-podcast-post.interface';
 import { IndexBacklogConfirmDialogComponent } from '../index-backlog-confirm-dialog/index-backlog-confirm-dialog.component';
 import { IndexDialogComponent } from '../index-dialog/index-dialog.component';
 import { Podcast } from '../podcast.interface';
 import { EditPodcastDialogComponent } from './edit-podcast-dialog.component';
 
 type Internals = {
-  form(): { value: Partial<Podcast> } | undefined;
+  form(): FormGroup<EditPodcastForm> | undefined;
   originalPodcast: Podcast | undefined;
   podcastId: string | undefined;
   podcastName: string;
@@ -25,6 +29,8 @@ type Internals = {
   isLoading(): boolean;
   indexBacklog(): void;
   isAdmin(): boolean;
+  onRemovedFlagChange(): void;
+  onSubmit(): void;
   selectedTabIndex: { set(index: number): void };
 };
 
@@ -207,6 +213,118 @@ describe('EditPodcastDialogComponent', () => {
 
       expect(host.querySelector('.flags')).not.toBeNull();
       expect(host.querySelector('button.index-backlog')).toBeNull();
+    });
+  });
+
+  describe('Index removed checkbox (RPP #1606)', () => {
+    async function openFlagsTab(overrides: Partial<Podcast> = {}): Promise<{
+      host: HTMLElement;
+      sut: Internals;
+      fixture: ReturnType<typeof TestBed.createComponent<EditPodcastDialogComponent>>;
+    }> {
+      const fixture = TestBed.createComponent(EditPodcastDialogComponent);
+      fixture.detectChanges();
+      (await expectSoon(getUrl)).flush(syntheticPodcast({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        name: podcastName,
+        removed: true,
+        indexRemoved: true,
+        ...overrides
+      }));
+      (await expectSoon(subjectsUrl)).flush([{ name: 'Arts' }]);
+      (await expectSoon(languagesUrl)).flush({ en: 'English' });
+      await settle();
+      const sut = fixture.componentInstance as unknown as Internals;
+      sut.selectedTabIndex.set(1);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return { host: fixture.nativeElement as HTMLElement, sut, fixture };
+    }
+
+    it('is shown enabled to an admin when the podcast is Removed and binds the loaded value', async () => {
+      const { host, sut } = await openFlagsTab();
+
+      expect(host.textContent).toContain('Index removed');
+      expect(sut.form()?.controls.indexRemoved.disabled).toBe(false);
+      expect(sut.form()?.controls.indexRemoved.value).toBe(true);
+    });
+
+    it('stays visible but disabled when the podcast is not Removed (Admin, no layout shift)', async () => {
+      const { host, sut } = await openFlagsTab({ removed: false, indexRemoved: false });
+
+      expect(host.querySelector('.flags')).not.toBeNull();
+      expect(host.textContent).toContain('Index removed');
+      expect(sut.form()?.controls.indexRemoved.disabled).toBe(true);
+    });
+
+    it('is hidden from a curator who is not an admin', async () => {
+      roles.next(['Curator']);
+
+      const { host } = await openFlagsTab();
+
+      expect(host.querySelector('.flags')).not.toBeNull();
+      expect(host.textContent).not.toContain('Index removed');
+    });
+
+    it('clears and disables indexRemoved when Removed is unchecked', async () => {
+      const { host, sut, fixture } = await openFlagsTab();
+
+      sut.form()!.controls.removed.setValue(false);
+      sut.onRemovedFlagChange();
+      fixture.detectChanges();
+
+      expect(sut.form()?.controls.indexRemoved.value).toBe(false);
+      expect(sut.form()?.controls.indexRemoved.disabled).toBe(true);
+      expect(host.textContent).toContain('Index removed');
+    });
+
+    it('PATCHes indexRemoved true when toggled on, and false when cleared', async () => {
+      const podcastId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      const patchUrl = new URL(`/podcast/${podcastId}`, environment.api).toString();
+      dialogOpen.mockImplementation(() => {
+        const curation = TestBed.inject(CurationSubmitService);
+        return {
+          componentInstance: {
+            submit(id: string, changes: EditPodcastPost) {
+              curation.patchPodcast(id, changes).subscribe();
+            }
+          },
+          afterClosed: () => of({ updated: true })
+        };
+      });
+
+      async function loadToggleAndSubmit(
+        loaded: boolean | null,
+        next: boolean
+      ): Promise<void> {
+        const fixture = TestBed.createComponent(EditPodcastDialogComponent);
+        fixture.detectChanges();
+        (await expectSoon(getUrl)).flush(
+          syntheticPodcast({
+            id: podcastId,
+            name: podcastName,
+            removed: true,
+            indexRemoved: loaded
+          })
+        );
+        (await expectSoon(subjectsUrl)).flush([{ name: 'Arts' }]);
+        (await expectSoon(languagesUrl)).flush({ en: 'English' });
+        await settle();
+        const sut = fixture.componentInstance as unknown as Internals;
+        sut.form()!.controls.indexRemoved.setValue(next);
+        sut.onSubmit();
+      }
+
+      await loadToggleAndSubmit(null, true);
+      const onReq = await expectSoon(patchUrl);
+      expect(onReq.request.body).toEqual({ indexRemoved: true });
+      onReq.flush(null, { status: 202, statusText: 'Accepted' });
+
+      await loadToggleAndSubmit(true, false);
+      const clearReq = await expectSoon(patchUrl);
+      expect(clearReq.request.body).toEqual({ indexRemoved: false });
+      clearReq.flush(null, { status: 202, statusText: 'Accepted' });
     });
   });
   it('on 409 loads each id, lets the curator pick, then binds the chosen podcast', async () => {

@@ -6,7 +6,7 @@ import { By } from '@angular/platform-browser';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { of } from 'rxjs';
+import { ReplaySubject, of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { authInterceptor } from '../auth.interceptor';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
@@ -80,6 +80,8 @@ function tabLabels(fixture: ComponentFixture<EditNewsOrganisationDialogComponent
 
 /** Providers shared by the TV show and news outlet blocks. */
 function dialogProviders(data: { hub: 'tv' | 'news'; name: string }, close: unknown, snackOpen: unknown) {
+  const roles = new ReplaySubject<string[]>(1);
+  roles.next(['Curator', 'Admin']);
   return [
     provideZonelessChangeDetection(),
     // Tab bodies switch on animation end, which jsdom never fires.
@@ -89,7 +91,10 @@ function dialogProviders(data: { hub: 'tv' | 'news'; name: string }, close: unkn
     { provide: MAT_DIALOG_DATA, useValue: data },
     { provide: MatDialogRef, useValue: { close } },
     { provide: MatSnackBar, useValue: { open: snackOpen } },
-    { provide: AuthServiceWrapper, useValue: { authService: { getAccessTokenSilently: () => of('test-token') } } }
+    {
+      provide: AuthServiceWrapper,
+      useValue: { authService: { getAccessTokenSilently: () => of('test-token') }, roles }
+    }
   ];
 }
 
@@ -399,7 +404,13 @@ describe('EditNewsOrganisationDialogComponent (previous playlist ids, with the a
         { provide: MAT_DIALOG_DATA, useValue: { hub: 'news', name: 'Desk' } },
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
         { provide: MatSnackBar, useValue: { open: vi.fn() } },
-        { provide: AuthServiceWrapper, useValue: { authService: { getAccessTokenSilently: () => of('test-token') } } }
+        {
+          provide: AuthServiceWrapper,
+          useValue: {
+            authService: { getAccessTokenSilently: () => of('test-token') },
+            roles: (() => { const r = new ReplaySubject<string[]>(1); r.next(['Curator', 'Admin']); return r; })()
+          }
+        }
       ]
     }).compileComponents();
   });
