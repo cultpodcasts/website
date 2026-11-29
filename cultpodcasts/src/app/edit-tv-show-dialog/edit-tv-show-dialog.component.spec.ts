@@ -764,7 +764,7 @@ describe('EditTvShowDialogComponent', () => {
   });
 
   describe('Index removed (RPP #1606)', () => {
-    it('shows the checkbox to an admin on the Flags tab only when Removed', async () => {
+    it('shows the checkbox enabled to an admin on the Flags tab when Removed', async () => {
       const fixture = TestBed.createComponent(EditTvShowDialogComponent);
       fixture.detectChanges();
       await loadWith({ id: showId, name: 'Nightly', removed: true, indexRemoved: true });
@@ -775,7 +775,7 @@ describe('EditTvShowDialogComponent', () => {
       expect(text).toContain('Index removed');
     });
 
-    it('hides the checkbox when the show is not Removed, even for an admin', async () => {
+    it('keeps Index removed visible but disabled when the show is not Removed (Admin)', async () => {
       const fixture = TestBed.createComponent(EditTvShowDialogComponent);
       fixture.detectChanges();
       await loadWith({ id: showId, name: 'Nightly', removed: false, indexRemoved: false });
@@ -784,7 +784,7 @@ describe('EditTvShowDialogComponent', () => {
       const text = await flagsTabText(fixture);
 
       expect(text).toContain('Removed');
-      expect(text).not.toContain('Index removed');
+      expect(text).toContain('Index removed');
     });
 
     it('hides the checkbox from a curator who is not an admin', async () => {

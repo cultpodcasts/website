@@ -155,6 +155,7 @@ export class AddPodcastDialogComponent {
           ...buildPodcastFormControls(resp.podcast.body)
         });
         this.form.set(form);
+        this.syncIndexRemovedEnabled(form);
         this.wireIndexAllIncludeTitleSync(form);
         if (this.data.forceBypassShortEpisodeChecking) {
           form.controls.bypassShortEpisodeChecking.setValue(true);
@@ -243,15 +244,28 @@ export class AddPodcastDialogComponent {
     );
   }
 
-  /** Index removed only applies while Removed is on; clearing Removed clears the companion flag. */
+  /**
+   * Index removed stays visible for Admin (stable Flags layout) but is only enabled while Removed
+   * is on. Clearing Removed clears and disables the companion flag.
+   */
   onRemovedFlagChange(): void {
     const form = this.form();
     if (!form) {
       return;
     }
-    if (!form.controls.removed.value && form.controls.indexRemoved.value) {
-      form.controls.indexRemoved.setValue(false);
+    this.syncIndexRemovedEnabled(form);
+  }
+
+  private syncIndexRemovedEnabled(form: FormGroup<AddPodcastForm>): void {
+    const ctrl = form.controls.indexRemoved;
+    if (form.controls.removed.value) {
+      ctrl.enable({ emitEvent: false });
+      return;
     }
+    if (ctrl.value) {
+      ctrl.setValue(false, { emitEvent: false });
+    }
+    ctrl.disable({ emitEvent: false });
   }
 
   onSubmit() {

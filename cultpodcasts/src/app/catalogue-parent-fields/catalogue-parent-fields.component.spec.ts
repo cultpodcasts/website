@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ReplaySubject } from 'rxjs';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { CatalogueParentDto } from '../catalogue-parent.interface';
@@ -72,29 +73,36 @@ describe('CatalogueParentFieldsComponent', () => {
       return { host: fixture.nativeElement as HTMLElement, model, fixture };
     }
 
-    it('is shown to an admin only when the parent is Removed', () => {
-      const { host } = renderFlags();
+    function indexRemovedCheckbox(
+      fixture: ReturnType<typeof TestBed.createComponent<CatalogueParentFieldsComponent>>
+    ): { disabled: boolean } | null {
+      const de = fixture.debugElement.query(By.css('mat-checkbox[name="indexRemoved"]'));
+      return de ? (de.componentInstance as { disabled: boolean }) : null;
+    }
+
+    it('is shown enabled to an admin when the parent is Removed', () => {
+      const { host, fixture } = renderFlags();
 
       expect(host.textContent).toContain('Index removed');
-      expect(host.querySelector('input[name="indexRemoved"]')).not.toBeNull();
+      expect(indexRemovedCheckbox(fixture)?.disabled).toBe(false);
     });
 
-    it('is hidden when the parent is not Removed, even for an admin', () => {
-      const { host } = renderFlags({ removed: false, indexRemoved: false });
+    it('stays visible but disabled when the parent is not Removed (Admin, no layout shift)', () => {
+      const { host, fixture } = renderFlags({ removed: false, indexRemoved: false });
 
       expect(host.querySelector('.flags')).not.toBeNull();
-      expect(host.textContent).not.toContain('Index removed');
-      expect(host.querySelector('input[name="indexRemoved"]')).toBeNull();
+      expect(host.textContent).toContain('Index removed');
+      expect(indexRemovedCheckbox(fixture)?.disabled).toBe(true);
     });
 
     it('is hidden from a curator who is not an admin', () => {
       roles.next(['Curator']);
 
-      const { host } = renderFlags();
+      const { host, fixture } = renderFlags();
 
       expect(host.querySelector('.flags')).not.toBeNull();
       expect(host.textContent).not.toContain('Index removed');
-      expect(host.querySelector('input[name="indexRemoved"]')).toBeNull();
+      expect(indexRemovedCheckbox(fixture)).toBeNull();
     });
 
     it('clears indexRemoved when Removed is unchecked', () => {
@@ -102,10 +110,11 @@ describe('CatalogueParentFieldsComponent', () => {
 
       expect(model.indexRemoved).toBe(true);
       // Same path as template (ngModelChange)="onRemovedChange($event)".
-      // Visibility when removed=false is covered by the "hidden when … not Removed" fact.
+      // Disabled-when-not-Removed is covered by the layout-stability fact above.
       fixture.componentInstance.onRemovedChange(false);
 
       expect(model.indexRemoved).toBe(false);
+      expect(indexRemovedCheckbox(fixture)).not.toBeNull();
     });
   });
 });

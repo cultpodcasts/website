@@ -67,11 +67,23 @@ export class CatalogueParentFieldsComponent {
   private readonly authRoles = toSignal(inject(AuthServiceWrapper).roles, { initialValue: [] as string[] });
   readonly isAdmin = computed(() => this.authRoles().includes("Admin"));
 
-  /** Index removed only applies while Removed is on; clearing Removed clears the companion flag. */
+  /**
+   * Index removed stays visible for Admin (stable Flags layout) but is disabled while Removed is
+   * off. Clearing Removed clears the companion flag (template `[disabled]="!m.removed"`).
+   * Bound with `[checked]` / `(change)` rather than `ngModel` so `[disabled]` is not overridden.
+   */
   onRemovedChange(removed: boolean): void {
     if (!removed) {
       this.model().indexRemoved = false;
     }
+  }
+
+  onIndexRemovedToggle(checked: boolean): void {
+    if (!this.model().removed) {
+      this.model().indexRemoved = false;
+      return;
+    }
+    this.model().indexRemoved = checked;
   }
 
   protected readonly releaseAuthorityOptions = releaseAuthorityOptions;

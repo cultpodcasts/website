@@ -242,18 +242,20 @@ describe('EditPodcastDialogComponent', () => {
       return { host: fixture.nativeElement as HTMLElement, sut, fixture };
     }
 
-    it('is shown to an admin only when the podcast is Removed and binds the loaded value', async () => {
+    it('is shown enabled to an admin when the podcast is Removed and binds the loaded value', async () => {
       const { host, sut } = await openFlagsTab();
 
       expect(host.textContent).toContain('Index removed');
-      expect(sut.form()?.value.indexRemoved).toBe(true);
+      expect(sut.form()?.controls.indexRemoved.disabled).toBe(false);
+      expect(sut.form()?.controls.indexRemoved.value).toBe(true);
     });
 
-    it('is hidden when the podcast is not Removed, even for an admin', async () => {
-      const { host } = await openFlagsTab({ removed: false, indexRemoved: false });
+    it('stays visible but disabled when the podcast is not Removed (Admin, no layout shift)', async () => {
+      const { host, sut } = await openFlagsTab({ removed: false, indexRemoved: false });
 
       expect(host.querySelector('.flags')).not.toBeNull();
-      expect(host.textContent).not.toContain('Index removed');
+      expect(host.textContent).toContain('Index removed');
+      expect(sut.form()?.controls.indexRemoved.disabled).toBe(true);
     });
 
     it('is hidden from a curator who is not an admin', async () => {
@@ -265,15 +267,16 @@ describe('EditPodcastDialogComponent', () => {
       expect(host.textContent).not.toContain('Index removed');
     });
 
-    it('clears indexRemoved when Removed is unchecked', async () => {
+    it('clears and disables indexRemoved when Removed is unchecked', async () => {
       const { host, sut, fixture } = await openFlagsTab();
 
       sut.form()!.controls.removed.setValue(false);
       sut.onRemovedFlagChange();
       fixture.detectChanges();
 
-      expect(sut.form()?.value.indexRemoved).toBe(false);
-      expect(host.textContent).not.toContain('Index removed');
+      expect(sut.form()?.controls.indexRemoved.value).toBe(false);
+      expect(sut.form()?.controls.indexRemoved.disabled).toBe(true);
+      expect(host.textContent).toContain('Index removed');
     });
 
     it('PATCHes indexRemoved true when toggled on, and false when cleared', async () => {
