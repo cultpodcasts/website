@@ -253,6 +253,7 @@ export class EditPodcastDialogComponent {
     this.indexingHints.set(podcast.youTubeIndexingHints ?? null);
     const form = new FormGroup<EditPodcastForm>(buildPodcastFormControls(podcast));
     this.form.set(form);
+    this.syncIndexRemovedEnabled(form);
     this.wireIndexAllIncludeTitleSync(form);
     let initial: string[] = [];
     if (podcast.defaultSubject != null) {
@@ -344,6 +345,30 @@ export class EditPodcastDialogComponent {
     );
   }
 
+  /**
+   * Index removed stays visible for Admin (stable Flags layout) but is only enabled while Removed
+   * is on. Clearing Removed clears and disables the companion flag.
+   */
+  onRemovedFlagChange(): void {
+    const form = this.form();
+    if (!form) {
+      return;
+    }
+    this.syncIndexRemovedEnabled(form);
+  }
+
+  private syncIndexRemovedEnabled(form: FormGroup<EditPodcastForm>): void {
+    const ctrl = form.controls.indexRemoved;
+    if (form.controls.removed.value) {
+      ctrl.enable({ emitEvent: false });
+      return;
+    }
+    if (ctrl.value) {
+      ctrl.setValue(false, { emitEvent: false });
+    }
+    ctrl.disable({ emitEvent: false });
+  }
+
   onSubmit() {
     const form = this.form();
     if (!form) {
@@ -353,6 +378,7 @@ export class EditPodcastDialogComponent {
     if (form.valid) {
       const update: Podcast = {
         removed: form.controls.removed.value,
+        indexRemoved: form.controls.indexRemoved.value,
         indexAllEpisodes: form.controls.indexAllEpisodes.value,
         bypassShortEpisodeChecking: form.controls.bypassShortEpisodeChecking.value,
         alwaysPromoteAsHero: form.controls.alwaysPromoteAsHero.value,

@@ -206,6 +206,8 @@ type ListField = typeof catalogueParentListFields[number];
  */
 export type CatalogueParentEditModel = Record<TextField, string> & Record<ListField, string> & Record<FlagField, boolean> & {
   removed: boolean;
+  /** Admin: keep hourly Index for a removed parent (RPP #1606). */
+  indexRemoved: boolean;
   /** A `releaseAuthorityOptions` value; "Unset" = none. */
   releaseAuthority: string;
   indexAllEpisodes: boolean;
@@ -274,6 +276,7 @@ export function textToList(text: string): string[] {
 export function catalogueParentEditModel(dto: CatalogueParentDto): CatalogueParentEditModel {
   const model = {
     removed: dto.removed === true,
+    indexRemoved: dto.indexRemoved === true,
     indexAllEpisodes: dto.indexAllEpisodes === true,
     appleId: dto.appleId == null ? "" : String(dto.appleId),
     tvdbId: dto.tvdbId ? String(dto.tvdbId) : "",
@@ -403,6 +406,9 @@ export function catalogueParentChanges(
   }
   if ((original.removed === true) !== edited.removed) {
     changes.removed = edited.removed;
+  }
+  if ((original.indexRemoved === true) !== edited.indexRemoved) {
+    changes.indexRemoved = edited.indexRemoved;
   }
   const indexAllBlocked = includeTitleRegexBlocksIndexAllEpisodes(edited.episodeIncludeTitleRegex);
   const indexAllAfter = indexAllBlocked ? false : edited.indexAllEpisodes;

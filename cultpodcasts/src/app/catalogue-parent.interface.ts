@@ -32,6 +32,8 @@ export interface CatalogueParentDto {
   description?: string | null;
   language?: string | null;
   removed?: boolean | null;
+  /** When true on a removed parent, hourly Index still includes it (RPP #1606). Null/omit = off. */
+  indexRemoved?: boolean | null;
   twitterHandle?: string | null;
   blueskyHandle?: string | null;
   hashTag?: string | null;
