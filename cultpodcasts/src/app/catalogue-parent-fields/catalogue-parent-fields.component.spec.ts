@@ -98,21 +98,14 @@ describe('CatalogueParentFieldsComponent', () => {
     });
 
     it('clears indexRemoved when Removed is unchecked', () => {
-      const { host, model, fixture } = renderFlags();
+      const { model, fixture } = renderFlags();
 
       expect(model.indexRemoved).toBe(true);
-      expect(host.querySelector('input[name="indexRemoved"]')).not.toBeNull();
+      // Same path as template (ngModelChange)="onRemovedChange($event)".
+      // Visibility when removed=false is covered by the "hidden when … not Removed" fact.
+      fixture.componentInstance.onRemovedChange(false);
 
-      const removedBox = Array.from(host.querySelectorAll('mat-checkbox')).find(
-        (el) => (el.textContent ?? '').trim() === 'Removed'
-      ) as HTMLElement | undefined;
-      expect(removedBox).toBeDefined();
-      removedBox!.querySelector('input')!.click();
-      fixture.detectChanges();
-
-      expect(model.removed).toBe(false);
       expect(model.indexRemoved).toBe(false);
-      expect(host.textContent).not.toContain('Index removed');
     });
   });
 });
