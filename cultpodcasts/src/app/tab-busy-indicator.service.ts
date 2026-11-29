@@ -4,6 +4,9 @@ import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 /** Interval between favicon animation frames while tab busy is active. */
 export const TAB_BUSY_FRAME_MS = 100;
 
+/** Matches `rel=icon`, `rel="shortcut icon"`, and other space-separated icon rels. */
+export const TAB_BUSY_ICON_LINK_SELECTOR = 'link[rel~="icon"], link[rel="shortcut icon"]';
+
 export interface TabBusyStopOptions {
   /**
    * When true, show a Notification **only if** `Notification.permission === 'granted'`.
@@ -50,13 +53,16 @@ export function tryTabBusyFinishNotification(args: {
 /**
  * Signals indeterminate in-page progress on the browser tab via an animated favicon.
  *
+ * **Firefox (required target):** mutating `link.href` in place often does not refresh the
+ * tab icon. Each paint/restore removes existing icon `<link>`s and appends a **new**
+ * `<link rel="icon">`. Busy frames are **PNG data URLs** from canvas — SVG favicons are
+ * unreliable in Firefox for animated cues.
+ *
  * Opt in from any spinner / busy surface:
  * ```ts
  * private readonly tabBusy = inject(TabBusyIndicatorService);
- * // when spinner shows:
  * this.tabBusy.start();
- * // when spinner hides (success, error, or dismiss):
- * this.tabBusy.stop(); // or stop({ notify: true, title: '…' }) if finish cue wanted
+ * this.tabBusy.stop(); // or stop({ notify: true, title: '…' })
  * ```
  *
  * Nested `start()` while already active is a no-op; `stop()` while inactive is a no-op.
@@ -73,7 +79,6 @@ export class TabBusyIndicatorService {
   /** Browser `number` or Node `Timeout` depending on the timer host. */
   private frameTimer: ReturnType<typeof setInterval> | null = null;
   private angle = 0;
-  private iconLink: HTMLLinkElement | null = null;
 
   /** True while the busy favicon animation is running (browser only). */
   get isActive(): boolean {
@@ -86,11 +91,9 @@ export class TabBusyIndicatorService {
       return;
     }
     this.active = true;
-    this.iconLink = this.resolveIconLink();
-    if (this.iconLink) {
-      this.idleHref = this.iconLink.getAttribute('href');
-      this.idleType = this.iconLink.getAttribute('type');
-    }
+    const existing = this.document.querySelector<HTMLLinkElement>(TAB_BUSY_ICON_LINK_SELECTOR);
+    this.idleHref = existing?.getAttribute('href') ?? 'favicon.ico';
+    this.idleType = existing?.getAttribute('type') ?? 'image/x-icon';
     this.angle = 0;
     this.paintFrame();
     this.frameTimer = setInterval(() => {
@@ -108,6 +111,7 @@ export class TabBusyIndicatorService {
       return;
     }
     const wasActive = this.active;
+    const notifyIcon = this.idleHref ?? 'favicon.ico';
     if (this.active) {
       this.active = false;
       if (this.frameTimer != null) {
@@ -117,69 +121,90 @@ export class TabBusyIndicatorService {
       this.restoreIdleIcon();
     }
     if (wasActive && options?.notify) {
-      this.maybeNotify(options.title, options.body);
+      this.maybeNotify(options.title, options.body, notifyIcon);
     }
   }
 
-  private resolveIconLink(): HTMLLinkElement | null {
-    const existing = this.document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (existing) {
-      return existing;
-    }
-    const created = this.document.createElement('link');
-    created.setAttribute('rel', 'icon');
-    created.setAttribute('type', 'image/png');
-    this.document.head?.appendChild(created);
-    return created;
+  /** Remove every icon link so stale `rel=icon` / shortcut icons cannot fight the busy cue. */
+  private removeAllIconLinks(): void {
+    this.document.querySelectorAll(TAB_BUSY_ICON_LINK_SELECTOR).forEach((el) => el.remove());
+  }
+
+  /**
+   * Firefox: replace (remove + append) rather than mutate href — in-place changes often
+   * do not refresh the tab icon.
+   */
+  private installIconLink(href: string, type: string): HTMLLinkElement {
+    this.removeAllIconLinks();
+    const link = this.document.createElement('link');
+    link.setAttribute('rel', 'icon');
+    link.setAttribute('type', type);
+    link.setAttribute('href', href);
+    this.document.head?.appendChild(link);
+    return link;
   }
 
   private paintFrame(): void {
-    const link = this.iconLink ?? this.resolveIconLink();
-    if (!link) {
-      return;
-    }
-    this.iconLink = link;
-    const dataUrl = this.renderBusyIcon(this.angle);
-    link.setAttribute('type', 'image/svg+xml');
-    link.setAttribute('href', dataUrl);
+    const dataUrl = this.renderBusyPng(this.angle);
+    this.installIconLink(dataUrl, 'image/png');
   }
 
   private restoreIdleIcon(): void {
-    const link = this.iconLink;
-    if (!link) {
-      return;
-    }
-    if (this.idleHref != null) {
-      link.setAttribute('href', this.idleHref);
-    } else {
-      link.setAttribute('href', 'favicon.ico');
-    }
-    if (this.idleType != null) {
-      link.setAttribute('type', this.idleType);
-    } else {
-      link.setAttribute('type', 'image/x-icon');
-    }
-    this.iconLink = null;
+    this.installIconLink(this.idleHref ?? 'favicon.ico', this.idleType ?? 'image/x-icon');
     this.idleHref = null;
     this.idleType = null;
   }
 
   /**
-   * SVG favicon: dark disc + amber arc (indeterminate progress cue).
-   * SVG data URLs avoid Canvas (unavailable in some test DOMs / older webviews).
+   * Canvas PNG favicon: dark disc + amber arc (indeterminate progress cue).
+   * PNG is required for Firefox; SVG data-URL favicons are unreliable there.
    */
-  private renderBusyIcon(angle: number): string {
-    const deg = ((angle * 180) / Math.PI).toFixed(1);
-    const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">` +
-      `<circle cx="16" cy="16" r="15" fill="#1a1a1a"/>` +
-      `<path d="M16 6 A10 10 0 1 1 6 16" fill="none" stroke="#e8a317" stroke-width="3" ` +
-      `stroke-linecap="round" transform="rotate(${deg} 16 16)"/>` +
-      `</svg>`;
-    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  private renderBusyPng(angle: number): string {
+    const size = 32;
+    const canvas = this.document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      // Extremely defensive — should not happen in real browsers; keep a stable PNG-shaped URL.
+      return `data:image/png;base64,${this.pngFallbackBase64(angle)}`;
+    }
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = '#1a1a1a';
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2 - 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#e8a317';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, 10, angle, angle + Math.PI * 1.25);
+    ctx.stroke();
+    return canvas.toDataURL('image/png');
   }
 
-  private maybeNotify(title?: string, body?: string): void {
+  /**
+   * Tiny distinct PNG payloads when Canvas 2D is missing (test DOMs).
+   * Not a full image encoder — only ensures href is `data:image/png` and changes per frame.
+   */
+  private pngFallbackBase64(angle: number): string {
+    const n = Math.floor((angle * 1000) % 256);
+    // 1×1 PNG with varying blue byte so frames differ.
+    const bytes = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+      0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x08, 0xd7, 0x63, 0xf8, n, 0xff, 0x00,
+      0x00, 0x01, 0x01, 0x00, 0x01, 0x00, 0x18, 0xdd, 0x8d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+      0x4e, 0x44, 0xae, 0x42, 0x60, 0x82
+    ]);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]!);
+    }
+    return btoa(binary);
+  }
+
+  private maybeNotify(title: string | undefined, body: string | undefined, icon: string): void {
     const ctor =
       typeof Notification !== 'undefined'
         ? (Notification as unknown as TabBusyNotificationCtor & {
@@ -191,7 +216,7 @@ export class TabBusyIndicatorService {
       NotificationCtor: ctor,
       title: title?.trim() || 'Cult Podcasts',
       body: body?.trim() || undefined,
-      icon: this.idleHref ?? 'favicon.ico'
+      icon
     });
   }
 }

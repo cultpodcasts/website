@@ -3,23 +3,46 @@ import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   TAB_BUSY_FRAME_MS,
+  TAB_BUSY_ICON_LINK_SELECTOR,
   TabBusyIndicatorService,
   tryTabBusyFinishNotification
 } from './tab-busy-indicator.service';
 
+function liveIconLink(doc: Document): HTMLLinkElement | null {
+  return doc.querySelector<HTMLLinkElement>(TAB_BUSY_ICON_LINK_SELECTOR);
+}
+
 describe('TabBusyIndicatorService', () => {
   let service: TabBusyIndicatorService;
   let documentRef: Document;
-  let iconLink: HTMLLinkElement;
+  let canvasFrame = 0;
 
   function setUp(platform: 'browser' | 'server' = 'browser') {
     documentRef = window.document;
-    documentRef.querySelectorAll('link[rel="icon"]').forEach((el) => el.remove());
-    iconLink = documentRef.createElement('link');
+    documentRef.querySelectorAll(TAB_BUSY_ICON_LINK_SELECTOR).forEach((el) => el.remove());
+    const iconLink = documentRef.createElement('link');
     iconLink.setAttribute('rel', 'icon');
     iconLink.setAttribute('type', 'image/x-icon');
     iconLink.setAttribute('href', 'favicon.ico');
     documentRef.head.appendChild(iconLink);
+
+    // happy-dom often lacks Canvas 2D; stub so production path returns PNG data URLs that change per frame.
+    canvasFrame = 0;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      clearRect: vi.fn(),
+      beginPath: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 0,
+      lineCap: ''
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(() => {
+      canvasFrame += 1;
+      return `data:image/png;base64,frame${canvasFrame}`;
+    });
 
     TestBed.configureTestingModule({
       providers: [
@@ -37,50 +60,82 @@ describe('TabBusyIndicatorService', () => {
 
   afterEach(() => {
     service?.stop();
-    documentRef?.querySelectorAll('link[rel="icon"]').forEach((el) => el.remove());
+    documentRef?.querySelectorAll(TAB_BUSY_ICON_LINK_SELECTOR).forEach((el) => el.remove());
     TestBed.resetTestingModule();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  it('replaces the favicon href with a data URL while busy and restores on stop', () => {
+  it('installs a new PNG icon link each paint and restores idle on stop (Firefox link-replace)', () => {
     setUp();
-    expect(iconLink.getAttribute('href')).toBe('favicon.ico');
+    const idleBefore = liveIconLink(documentRef);
+    expect(idleBefore?.getAttribute('href')).toBe('favicon.ico');
 
     service.start();
     expect(service.isActive).toBe(true);
-    const busyHref = iconLink.getAttribute('href');
-    expect(busyHref).toMatch(/^data:image\/svg\+xml/);
+    const busyLink = liveIconLink(documentRef);
+    expect(busyLink).not.toBeNull();
+    expect(busyLink).not.toBe(idleBefore);
+    expect(idleBefore?.isConnected).toBe(false);
+    const busyHref = busyLink!.getAttribute('href');
+    expect(busyHref).toMatch(/^data:image\/png/);
+    expect(busyLink!.getAttribute('type')).toBe('image/png');
 
     vi.advanceTimersByTime(TAB_BUSY_FRAME_MS);
-    const nextHref = iconLink.getAttribute('href');
-    expect(nextHref).toMatch(/^data:image\/svg\+xml/);
+    const nextLink = liveIconLink(documentRef);
+    expect(nextLink).not.toBeNull();
+    expect(nextLink).not.toBe(busyLink);
+    expect(busyLink!.isConnected).toBe(false);
+    const nextHref = nextLink!.getAttribute('href');
+    expect(nextHref).toMatch(/^data:image\/png/);
     expect(nextHref).not.toBe(busyHref);
 
     service.stop();
     expect(service.isActive).toBe(false);
-    expect(iconLink.getAttribute('href')).toBe('favicon.ico');
-    expect(iconLink.getAttribute('type')).toBe('image/x-icon');
+    const restored = liveIconLink(documentRef);
+    expect(restored).not.toBeNull();
+    expect(restored).not.toBe(nextLink);
+    expect(restored!.getAttribute('href')).toBe('favicon.ico');
+    expect(restored!.getAttribute('type')).toBe('image/x-icon');
+  });
+
+  it('removes shortcut icon links so they cannot fight the busy favicon', () => {
+    setUp();
+    const shortcut = documentRef.createElement('link');
+    shortcut.setAttribute('rel', 'shortcut icon');
+    shortcut.setAttribute('href', 'old-shortcut.ico');
+    documentRef.head.appendChild(shortcut);
+
+    service.start();
+    expect(documentRef.querySelectorAll(TAB_BUSY_ICON_LINK_SELECTOR).length).toBe(1);
+    expect(liveIconLink(documentRef)!.getAttribute('href')).toMatch(/^data:image\/png/);
+    expect(shortcut.isConnected).toBe(false);
   });
 
   it('is idempotent: second start does not stack timers; stop while idle is a no-op', () => {
     setUp();
     service.start();
-    const hrefAfterFirst = iconLink.getAttribute('href');
+    const hrefAfterFirst = liveIconLink(documentRef)!.getAttribute('href');
+    const linkAfterFirst = liveIconLink(documentRef);
     service.start();
-    expect(iconLink.getAttribute('href')).toBe(hrefAfterFirst);
+    expect(liveIconLink(documentRef)).toBe(linkAfterFirst);
+    expect(liveIconLink(documentRef)!.getAttribute('href')).toBe(hrefAfterFirst);
 
     service.stop();
-    expect(iconLink.getAttribute('href')).toBe('favicon.ico');
+    expect(liveIconLink(documentRef)!.getAttribute('href')).toBe('favicon.ico');
+    const afterStop = liveIconLink(documentRef);
     service.stop();
-    expect(iconLink.getAttribute('href')).toBe('favicon.ico');
+    expect(liveIconLink(documentRef)).toBe(afterStop);
+    expect(liveIconLink(documentRef)!.getAttribute('href')).toBe('favicon.ico');
   });
 
   it('does nothing on the server platform', () => {
     setUp('server');
+    const before = liveIconLink(documentRef);
     service.start();
     expect(service.isActive).toBe(false);
-    expect(iconLink.getAttribute('href')).toBe('favicon.ico');
+    expect(liveIconLink(documentRef)).toBe(before);
+    expect(liveIconLink(documentRef)!.getAttribute('href')).toBe('favicon.ico');
   });
 });
 
