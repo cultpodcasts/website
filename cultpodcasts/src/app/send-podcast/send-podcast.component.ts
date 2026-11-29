@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
-import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, OnDestroy, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog, MatDialogRef, MatDialogModule } from '@angular/material/dialog';
 import { Share } from '../share.interface';
@@ -24,6 +24,7 @@ import {
   promptUnsupportedLanguage
 } from '../submit-language-identity-prompts';
 import { GENERIC_SUBMIT_URL_ERROR, submitUrlErrorDisplay } from '../submit-url-rejection';
+import { TabBusyIndicatorService } from '../tab-busy-indicator.service';
 
 @Component({
   selector: 'app-send-podcast',
@@ -33,7 +34,7 @@ import { GENERIC_SUBMIT_URL_ERROR, submitUrlErrorDisplay } from '../submit-url-r
   imports: [MatDialogModule, MatProgressSpinnerModule, MatButtonModule]
 })
 
-export class SendPodcastComponent {
+export class SendPodcastComponent implements OnDestroy {
   submitted = false;
   readonly isSending = signal(false);
   readonly urlShareError = signal(false);
@@ -49,6 +50,7 @@ export class SendPodcastComponent {
   private auth = inject(AuthServiceWrapper);
   private readonly dialog = inject(MatDialog);
   private readonly seriesResolve = inject(SubmitSeriesResolveService);
+  private readonly tabBusy = inject(TabBusyIndicatorService);
   private readonly isAuthenticated = toSignal(this.auth.authService.isAuthenticated$, { initialValue: false });
   private readonly authRoles = toSignal(this.auth.roles, { initialValue: [] as string[] });
 
@@ -57,13 +59,19 @@ export class SendPodcastComponent {
     private dialogRef: MatDialogRef<SendPodcastComponent, SubmitDialogResponse>) {
   }
 
+  ngOnDestroy(): void {
+    this.tabBusy.stop();
+  }
+
   /**
    * Spinner / disableClose busy. Toolbar may call this before `prepare` (lookup on
    * general drop/share). `submit()` always calls it again for POST so POST owns busy
    * when there is no prepare — re-entry is intentional (resets error flags).
+   * Also starts the shared tab favicon busy indicator (#730).
    */
   public beginBusy() {
     this.isSending.set(true);
+    this.tabBusy.start();
     this.urlShareError.set(false);
     this.urlTextError.set(false);
     this.unknownError.set(false);
@@ -73,13 +81,24 @@ export class SendPodcastComponent {
   }
 
   public markSubmitError(message?: string) {
-    this.isSending.set(false);
+    this.endBusy();
     this.submitErrorMessage.set(message?.trim() || GENERIC_SUBMIT_URL_ERROR);
     this.submitError.set(true);
   }
 
   close() {
+    this.tabBusy.stop();
     this.dialogRef.close({ submitted: this.submitted, originResponse: this.originResponse, });
+  }
+
+  /** Hide in-page spinner and clear tab busy favicon (success, error, or cancel). */
+  private endBusy(notify?: { title: string; body?: string }) {
+    this.isSending.set(false);
+    this.tabBusy.stop(
+      notify
+        ? { notify: true, title: notify.title, body: notify.body }
+        : undefined
+    );
   }
 
   public async submit(data: Share) {
@@ -122,7 +141,7 @@ export class SendPodcastComponent {
             const answer = await promptUnsupportedLanguage(
               this.dialog, resp.body.languageDecision as UnsupportedLanguagePrompt);
             if (answer !== 'add' && answer !== 'continue') {
-              this.isSending.set(false);
+              this.endBusy();
               return;
             }
             submitBody = { ...submitBody, languageDecision: answer };
@@ -133,7 +152,7 @@ export class SendPodcastComponent {
             const identity = await promptAmbiguousIdentity(
               this.dialog, resp.body.identityDecision as AmbiguousIdentityPrompt);
             if (!identity || identity.decision === 'cancel') {
-              this.isSending.set(false);
+              this.endBusy();
               return;
             }
             submitBody = {
@@ -148,7 +167,7 @@ export class SendPodcastComponent {
             const conflict = resp.body.serviceLinkConflict as ServiceLinkConflictPrompt;
             const decision = await promptServiceLinkConflict(this.dialog, conflict);
             if (decision !== 'overwrite' && decision !== 'create-new') {
-              this.isSending.set(false);
+              this.endBusy();
               return;
             }
             // RPP #1484: drop an episode id left from an earlier overwrite answer, so create-new never carries it.
@@ -168,7 +187,7 @@ export class SendPodcastComponent {
         this.finishSubmit(resp);
       } catch (error) {
         if (!data.parent && !data.podcastId && error instanceof HttpErrorResponse && error.status === 409) {
-          this.isSending.set(false);
+          this.endBusy();
           const conflict = await resolveSubmitNameConflict(
             this.seriesResolve,
             this.dialog,
@@ -188,7 +207,7 @@ export class SendPodcastComponent {
             return;
           }
         }
-        this.isSending.set(false);
+        this.endBusy();
         this.submitErrorMessage.set(submitUrlErrorDisplay(error));
         this.submitError.set(true);
       }
@@ -223,10 +242,15 @@ export class SendPodcastComponent {
       if (resp.headers.get('X-Origin')) {
         this.originResponse = resp.body;
       }
+      // Clear favicon busy + optional Notification if permission already granted (#730).
+      this.endBusy({
+        title: 'URL submitted',
+        body: 'Cult Podcasts finished submitting the URL.'
+      });
     } else {
       // Leftover language/identity/service-link gate after the capped loop, cancelled, or non-200 — not success.
       this.submitError.set(true);
-      this.isSending.set(false);
+      this.endBusy();
     }
     this.close();
   }
