@@ -253,6 +253,7 @@ export class AddPodcastDialogComponent {
       const update: Podcast = {
         name: form.controls.podcastName.value,
         removed: form.controls.removed.value,
+        indexRemoved: form.controls.indexRemoved.value,
         indexAllEpisodes: form.controls.indexAllEpisodes.value,
         bypassShortEpisodeChecking: form.controls.bypassShortEpisodeChecking.value,
         alwaysPromoteAsHero: form.controls.alwaysPromoteAsHero.value,

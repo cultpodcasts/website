@@ -179,6 +179,7 @@ export function buildPodcastFormControls(podcast: Podcast): EditPodcastForm {
   const hashTagValidators = [hashPrefixedTagValidator()];
   return {
     removed: new FormControl(podcast.removed, { nonNullable: true }),
+    indexRemoved: new FormControl(podcast.indexRemoved === true, { nonNullable: true }),
     indexAllEpisodes: new FormControl(podcast.indexAllEpisodes, { nonNullable: true }),
     bypassShortEpisodeChecking: new FormControl(podcast.bypassShortEpisodeChecking, { nonNullable: true }),
     alwaysPromoteAsHero: new FormControl(!!podcast.alwaysPromoteAsHero, { nonNullable: true }),
@@ -260,6 +261,7 @@ function areEqualUrlValue(
 export function getPodcastChanges(prev: Podcast, now: Podcast): EditPodcastPost {
   const changes: EditPodcastPost = {};
   if (prev.removed != now.removed) changes.removed = now.removed;
+  if ((prev.indexRemoved === true) !== (now.indexRemoved === true)) changes.indexRemoved = now.indexRemoved === true;
   if (prev.indexAllEpisodes != now.indexAllEpisodes) changes.indexAllEpisodes = now.indexAllEpisodes;
   if (prev.bypassShortEpisodeChecking != now.bypassShortEpisodeChecking) changes.bypassShortEpisodeChecking = now.bypassShortEpisodeChecking;
   if (!!prev.alwaysPromoteAsHero != !!now.alwaysPromoteAsHero) changes.alwaysPromoteAsHero = !!now.alwaysPromoteAsHero;

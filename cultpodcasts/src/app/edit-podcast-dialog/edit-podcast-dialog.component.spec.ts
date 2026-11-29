@@ -209,6 +209,43 @@ describe('EditPodcastDialogComponent', () => {
       expect(host.querySelector('button.index-backlog')).toBeNull();
     });
   });
+
+  describe('Index removed checkbox (RPP #1606)', () => {
+    async function openFlagsTab(): Promise<{ host: HTMLElement; sut: Internals }> {
+      const fixture = TestBed.createComponent(EditPodcastDialogComponent);
+      fixture.detectChanges();
+      (await expectSoon(getUrl)).flush(syntheticPodcast({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        name: podcastName,
+        indexRemoved: true
+      }));
+      (await expectSoon(subjectsUrl)).flush([{ name: 'Arts' }]);
+      (await expectSoon(languagesUrl)).flush({ en: 'English' });
+      await settle();
+      const sut = fixture.componentInstance as unknown as Internals;
+      sut.selectedTabIndex.set(1);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return { host: fixture.nativeElement as HTMLElement, sut };
+    }
+
+    it('is shown to an admin and binds the loaded value', async () => {
+      const { host, sut } = await openFlagsTab();
+
+      expect(host.textContent).toContain('Index removed');
+      expect(sut.form()?.value.indexRemoved).toBe(true);
+    });
+
+    it('is hidden from a curator who is not an admin', async () => {
+      roles.next(['Curator']);
+
+      const { host } = await openFlagsTab();
+
+      expect(host.querySelector('.flags')).not.toBeNull();
+      expect(host.textContent).not.toContain('Index removed');
+    });
+  });
   it('on 409 loads each id, lets the curator pick, then binds the chosen podcast', async () => {
     const firstId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     const secondId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';

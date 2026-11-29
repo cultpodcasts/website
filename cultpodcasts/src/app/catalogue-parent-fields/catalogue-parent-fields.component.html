@@ -67,6 +67,9 @@
 @case ("flags") {
 <div class="flags">
     <mat-checkbox name="removed" [(ngModel)]="m.removed">Removed</mat-checkbox>
+    @if (isAdmin()) {
+    <mat-checkbox name="indexRemoved" [(ngModel)]="m.indexRemoved">Index removed</mat-checkbox>
+    }
     <div class="flag-row">
         <mat-checkbox name="indexAllEpisodes" [(ngModel)]="m.indexAllEpisodes"
             [disabled]="includeTitleRegexBlocksIndexAllEpisodes(m.episodeIncludeTitleRegex)">

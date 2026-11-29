@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input, output } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { FormsModule } from "@angular/forms";
 import { KeyValuePipe } from "@angular/common";
 import { MatButtonModule } from "@angular/material/button";
@@ -9,6 +10,7 @@ import { MatInputModule } from "@angular/material/input";
 import { MatMenuModule } from "@angular/material/menu";
 import { MatSelectModule } from "@angular/material/select";
 import { TextFieldModule } from "@angular/cdk/text-field";
+import { AuthServiceWrapper } from "../auth-service-wrapper.class";
 import { CatalogueParentEditor } from "../catalogue-parent-editor";
 import {
   CatalogueParentEditModel,
@@ -61,6 +63,9 @@ export class CatalogueParentFieldsComponent {
   readonly publicationDelayEdited = output<void>();
   readonly minimumDurationEdited = output<void>();
   readonly forceFullWalk = output<void>();
+
+  private readonly authRoles = toSignal(inject(AuthServiceWrapper).roles, { initialValue: [] as string[] });
+  readonly isAdmin = computed(() => this.authRoles().includes("Admin"));
 
   protected readonly releaseAuthorityOptions = releaseAuthorityOptions;
   protected readonly historyDateText = historyDateText;
