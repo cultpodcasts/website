@@ -6,6 +6,7 @@ import {
   contentKindLabel,
   playableCuratorActionLabel,
   playablePublishSubjectNoun,
+  sendingBusyTitle,
 } from "./content-kind-label";
 
 describe("content kind labels", () => {
@@ -19,6 +20,23 @@ describe("content kind labels", () => {
   it("does not map Movie and leaves unknown kinds unchanged", () => {
     expect(contentKindLabel("Movie")).toBe("Movie");
     expect(contentKindLabel("TvShow")).toBe("TvShow");
+  });
+});
+
+describe("sendingBusyTitle", () => {
+  it("stays Sending until a catalogue kind is known", () => {
+    expect(sendingBusyTitle(undefined)).toBe("Sending");
+    expect(sendingBusyTitle(null)).toBe("Sending");
+    expect(sendingBusyTitle("")).toBe("Sending");
+    expect(sendingBusyTitle("Movie")).toBe("Sending");
+  });
+
+  it("uses the search and badge labels once the kind is known", () => {
+    expect(sendingBusyTitle(CataloguePlayableKind.Episode)).toBe("Sending Podcast");
+    expect(sendingBusyTitle(CataloguePlayableKind.Film)).toBe("Sending Film");
+    expect(sendingBusyTitle(CataloguePlayableKind.NewsReport)).toBe("Sending News");
+    expect(sendingBusyTitle(CataloguePlayableKind.TvShowEpisode)).toBe("Sending TV");
+    expect(sendingBusyTitle("TvShow")).toBe("Sending TV");
   });
 });
 

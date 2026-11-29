@@ -16,6 +16,30 @@ export function contentKindLabel(kind: string): string {
 }
 
 /**
+ * Submit busy-dialog title. "Sending" until a catalogue kind (or identity classifier
+ * target) is known, then the same words search and badges use: Podcast, TV, Film, News.
+ * An unknown kind stays "Sending".
+ */
+export function sendingBusyTitle(kind: string | null | undefined): string {
+  const label = sendingKindLabel(kind);
+  return label ? `Sending ${label}` : "Sending";
+}
+
+function sendingKindLabel(kind: string | null | undefined): string | undefined {
+  switch (kind) {
+    case CataloguePlayableKind.Episode:
+    case CataloguePlayableKind.TvShowEpisode:
+    case CataloguePlayableKind.NewsReport:
+    case CataloguePlayableKind.Film:
+      return contentKindLabel(kind);
+    case "TvShow":
+      return contentKindLabel(CataloguePlayableKind.TvShowEpisode);
+    default:
+      return undefined;
+  }
+}
+
+/**
  * Material icon for a non-podcast playable, the same icons search suggestions use (TV `live_tv`,
  * news `newspaper`, film `movie`). Undefined for a podcast episode or an absent/unknown kind.
  */
