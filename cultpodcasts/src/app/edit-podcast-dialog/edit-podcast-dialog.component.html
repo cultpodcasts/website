@@ -29,10 +29,23 @@
                     <mat-label>BBC Sounds brand PID</mat-label>
                     <input type="text" [formControl]="form()!.controls.bbcSoundsBrandPid" matInput
                         aria-describedby="bbc-sounds-brand-pid-hint"
-                        autocomplete="off" spellcheck="false">
+                        autocomplete="off" spellcheck="false"
+                        [placeholder]="hasBbcSoundsEpisode()
+                            ? 'PID or BBC brand / RSS / play URL'
+                            : 'Programme PID (e.g. m000psj8)'">
+                    @if (hasBbcSoundsEpisode()) {
+                    <button type="button" matButton matSuffix color="primary"
+                        aria-label="Resolve BBC Sounds brand PID from URL"
+                        (click)="resolveBbcSoundsBrandPidFromField()">Resolve</button>
+                    }
                     <mat-hint id="bbc-sounds-brand-pid-hint">
+                        @if (hasBbcSoundsEpisode()) {
+                        Paste a brand, programme, RSS, or Sounds play URL and Resolve, or enter the programme PID.
+                        } @else {
                         Programme PID for Index enrich
                         (<code>podcasts.files.bbci.co.uk/&#123;pid&#125;.rss</code>). Clear to stop attaching Sounds play URLs.
+                        Saving a PID without an existing Sounds episode link asks for confirmation.
+                        }
                     </mat-hint>
                 </mat-form-field>
 

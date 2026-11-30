@@ -33,6 +33,10 @@ import { EditPodcastDialogResponse } from '../edit-podcast-dialog-response.inter
 import { confirmAndIndexPodcastBacklog } from '../podcast-index-from-dialog';
 import { confirmAndTransferPodcastKind } from '../podcast-transfer-from-dialog';
 import {
+  prepareBbcSoundsBrandPidChangesForSave,
+  resolveBbcSoundsBrandPidFromField as resolveBbcSoundsBrandPidIntoControl
+} from '../bbc-sounds-brand-pid-ux';
+import {
   buildPodcastFormControls,
   filterSubjectsByTerm,
   getPodcastChanges,
@@ -97,6 +101,8 @@ export class AddPodcastDialogComponent {
   readonly indexAllOverriddenByIncludeTitle = signal(false);
   readonly highlightIncludeTitleRegex = signal(false);
   readonly transferTarget = signal<CatalogueParentKind | null>(null);
+  /** From GET `hasBbcSoundsEpisode` — gates URL→PID Resolve and the BBC confirm path (#734). */
+  readonly hasBbcSoundsEpisode = signal(false);
   protected readonly CatalogueParentKind = CatalogueParentKind;
   private indexAllIncludeTitleSync: { unsubscribe: () => void } | undefined;
   private highlightIncludeTitleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -150,6 +156,7 @@ export class AddPodcastDialogComponent {
       ));
       if (resp.podcast.status == 200 && resp.podcast.body) {
         this.originalPodcast = resp.podcast.body;
+        this.hasBbcSoundsEpisode.set(resp.podcast.body.hasBbcSoundsEpisode === true);
         const form = new FormGroup<AddPodcastForm>({
           podcastName: new FormControl(this.podcastName, { nonNullable: true }),
           ...buildPodcastFormControls(resp.podcast.body)
@@ -268,7 +275,15 @@ export class AddPodcastDialogComponent {
     ctrl.disable({ emitEvent: false });
   }
 
-  onSubmit() {
+  resolveBbcSoundsBrandPidFromField(): void {
+    resolveBbcSoundsBrandPidIntoControl(
+      this.form()?.controls.bbcSoundsBrandPid,
+      this.snackBar,
+      this.hasBbcSoundsEpisode()
+    );
+  }
+
+  async onSubmit() {
     const form = this.form();
     if (!form) {
       return;
@@ -312,6 +327,16 @@ export class AddPodcastDialogComponent {
       if (Object.keys(changes).length == 0) {
         this.dialogRef.close({ noChange: true });
       } else {
+        const proceed = await prepareBbcSoundsBrandPidChangesForSave(
+          this.dialog,
+          this.snackBar,
+          form.controls.bbcSoundsBrandPid,
+          changes,
+          this.hasBbcSoundsEpisode()
+        );
+        if (!proceed) {
+          return;
+        }
         this.send(this.podcastId!, changes);
       }
     }
