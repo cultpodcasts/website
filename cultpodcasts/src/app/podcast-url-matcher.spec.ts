@@ -65,6 +65,9 @@ describe('podcast-url-matcher', () => {
       'https://www.france.tv/slash/example-show/?utm_source=share',
       'https://www.france.tv/slash/example-show/8847336-example-episode.html?ref=share',
       'https://www.france.tv/slash/example-show/#frag',
+      // Channel-scoped episode (no show slug) — RPP #1627 / FranceTvUrlMatcher
+      'https://www.france.tv/societe/8887125-hors-cadre-elle-est-nee-dans-une-secte-pedophile.html',
+      'https://www.france.tv/societe/8887125-example-episode.html?ref=share',
       'https://www.arte.tv/fr/videos/RC-018565/colonia-dignidad/',
       'https://www.arte.tv/de/videos/RC-018565/colonia-dignidad/',
       'https://www.arte.tv/en/videos/000000-001-A/example-slug/',
@@ -266,6 +269,9 @@ describe('podcast-url-matcher', () => {
     expect(classifySubmittablePodcastUrl('https://www.france.tv/slash/example-show/8847336-example-episode.html')).toBe('streaming');
     expect(classifySubmittablePodcastUrl('https://www.france.tv/slash/example-show/?utm_source=share')).toBe('streaming');
     expect(classifySubmittablePodcastUrl('https://www.france.tv/slash/example-show/#frag')).toBe('streaming');
+    expect(classifySubmittablePodcastUrl(
+      'https://www.france.tv/societe/8887125-hors-cadre-elle-est-nee-dans-une-secte-pedophile.html'
+    )).toBe('streaming');
     expect(classifySubmittablePodcastUrl('https://www.arte.tv/en/videos/000000-001-A/example-slug/')).toBe('streaming');
     expect(classifySubmittablePodcastUrl('https://www.arte.tv/de/videos/RC-000000/example-collection/')).toBe('streaming');
     expect(classifySubmittablePodcastUrl('https://www.hulu.com/series/example-slug')).toBeUndefined();
