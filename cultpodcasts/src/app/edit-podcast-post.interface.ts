@@ -31,6 +31,11 @@ export interface EditPodcastPost {
     defaultSubject?: string | null;
     ignoreAllEpisodes?: boolean;
     youTubePlaylistId?: string;
+    /**
+     * Replaces the podcast's additional YouTube channels (RPP #1615). Send `[]` to clear.
+     * Never send together with `additionalYouTubeChannelIds`.
+     */
+    additionalYouTubeChannels?: { youTubeChannelId: string; youTubePlaylistId?: string | null }[];
     /** `true` clears indexer-owned `youTubeIndexingHints` (force full playlist walk). */
     clearYouTubeIndexingHints?: boolean;
     ignoredAssociatedSubjects?: string[];

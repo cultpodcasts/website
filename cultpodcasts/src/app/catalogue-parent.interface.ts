@@ -12,9 +12,9 @@ export interface PlaylistIdHistoryEntry {
 }
 
 /**
- * One additional YouTube channel of a news organisation (RPP #1370). With `youTubePlaylistId` only that playlist's
- * videos belong to the organisation (URL submit, indexing and discovery are scoped to it); without one the whole
- * channel does.
+ * One additional YouTube channel of a news organisation (RPP #1370) or podcast (RPP #1615). With `youTubePlaylistId`
+ * only that playlist's videos belong to the parent (URL submit, indexing and discovery are scoped to it); without one
+ * the whole channel does.
  */
 export interface AdditionalYouTubeChannelDto {
   youTubeChannelId: string;

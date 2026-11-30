@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { Component, Inject, ChangeDetectionStrategy, computed, inject, signal, WritableSignal } from '@angular/core';
+import { afterNextRender, Component, ElementRef, Inject, Injector, ChangeDetectionStrategy, computed, inject, signal, WritableSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -47,6 +47,11 @@ import {
   resolveBbcSoundsBrandPidFromField as resolveBbcSoundsBrandPidIntoControl
 } from '../bbc-sounds-brand-pid-ux';
 import {
+  AdditionalYouTubeChannelRow,
+  additionalYouTubeChannelsError,
+  normaliseAdditionalYouTubeChannels
+} from '../catalogue-parent-edit';
+import {
   buildPodcastFormControls,
   filterSubjectsByTerm,
   getPodcastChanges,
@@ -56,6 +61,8 @@ import {
   normalizeHandleControl,
   normalizeHashTagControl,
   normalizePodcastSocialHandles,
+  podcastAdditionalYouTubeChannelRows,
+  PODCAST_DETAILS_TAB_INDEX,
   PODCAST_REGEXS_TAB_INDEX,
   syncIndexAllEpisodesWithIncludeTitleRegex,
   youTubeChannelIgnoredHint,
@@ -99,6 +106,14 @@ export class EditPodcastDialogComponent {
 
   readonly form = signal<FormGroup<EditPodcastForm> | undefined>(undefined);
   originalPodcast: Podcast | undefined;
+  /** Editable additional YouTube channel rows (RPP #1615); not part of the reactive form. */
+  readonly additionalYouTubeChannels = signal<AdditionalYouTubeChannelRow[]>([]);
+  readonly additionalChannelsError = computed(() =>
+    additionalYouTubeChannelsError(
+      this.additionalYouTubeChannels(),
+      this.form()?.controls.youTubeChannelId.value
+    )
+  );
   readonly defaultSubjects = signal<string[]>([]);
   readonly ignoredSubjects = signal<string[]>([]);
   readonly defaultSubjectFilterTerm = signal<string>('');
@@ -124,6 +139,8 @@ export class EditPodcastDialogComponent {
   private indexAllIncludeTitleSync: { unsubscribe: () => void } | undefined;
   private highlightIncludeTitleTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly authRoles = toSignal(inject(AuthServiceWrapper).roles, { initialValue: [] as string[] });
   /** Index backlog now is admin only: a full walk spends provider quota and writes the whole back catalogue (#1433). */
   readonly isAdmin = computed(() => this.authRoles().includes('Admin'));
@@ -258,6 +275,7 @@ export class EditPodcastDialogComponent {
     this.originalPodcast = podcast;
     this.indexingHints.set(podcast.youTubeIndexingHints ?? null);
     this.hasBbcSoundsEpisode.set(podcast.hasBbcSoundsEpisode === true);
+    this.additionalYouTubeChannels.set(podcastAdditionalYouTubeChannelRows(podcast));
     const form = new FormGroup<EditPodcastForm>(buildPodcastFormControls(podcast));
     this.form.set(form);
     this.syncIndexRemovedEnabled(form);
@@ -384,12 +402,52 @@ export class EditPodcastDialogComponent {
     );
   }
 
+  addAdditionalYouTubeChannel(): void {
+    const index = this.additionalYouTubeChannels().length;
+    this.additionalYouTubeChannels.update((rows) => [
+      ...rows,
+      { youTubeChannelId: '', youTubePlaylistId: '' }
+    ]);
+    // Zoneless: the new row exists only after the next render, so focus it then (a microtask runs too early).
+    afterNextRender(
+      () => {
+        this.host.nativeElement.querySelector<HTMLInputElement>(`input[name="additionalYouTubeChannelId${index}"]`)?.focus();
+      },
+      { injector: this.injector }
+    );
+  }
+
+  removeAdditionalYouTubeChannel(index: number): void {
+    this.additionalYouTubeChannels.update((rows) => rows.filter((_, i) => i !== index));
+  }
+
+  setAdditionalYouTubeChannel(index: number, value: string): void {
+    this.updateAdditionalYouTubeChannelRow(index, { youTubeChannelId: value });
+  }
+
+  setAdditionalYouTubePlaylist(index: number, value: string): void {
+    this.updateAdditionalYouTubeChannelRow(index, { youTubePlaylistId: value });
+  }
+
+  private updateAdditionalYouTubeChannelRow(
+    index: number,
+    change: Partial<AdditionalYouTubeChannelRow>
+  ): void {
+    this.additionalYouTubeChannels.update((rows) =>
+      rows.map((row, i) => (i === index ? { ...row, ...change } : row))
+    );
+  }
+
   async onSubmit() {
     const form = this.form();
     if (!form) {
       return;
     }
     normalizePodcastSocialHandles(form);
+    if (this.additionalChannelsError()) {
+      this.selectedTabIndex.set(PODCAST_DETAILS_TAB_INDEX);
+      return;
+    }
     if (form.valid) {
       const update: Podcast = {
         removed: form.controls.removed.value,
@@ -414,6 +472,7 @@ export class EditPodcastDialogComponent {
         ignoreAllEpisodes: form.controls.ignoreAllEpisodes.value,
         youTubeChannelId: form.controls.youTubeChannelId.value,
         youTubePlaylistId: form.controls.youTubePlaylistId.value,
+        additionalYouTubeChannels: normaliseAdditionalYouTubeChannels(this.additionalYouTubeChannels()),
         ignoredAssociatedSubjects: asStringArray(form.controls.ignoredAssociatedSubjects.value),
         ignoredSubjects: asStringArray(form.controls.ignoredSubjects.value),
         lang: form.controls.lang.value,

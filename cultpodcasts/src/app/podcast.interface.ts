@@ -1,3 +1,4 @@
+import { AdditionalYouTubeChannelDto } from './catalogue-parent.interface';
 import { YouTubeIndexingHints } from './youtube-indexing-hints.interface';
 
 export interface Podcast {
@@ -35,6 +36,13 @@ export interface Podcast {
     ignoreAllEpisodes: boolean;
     youTubeChannelId: string;
     youTubePlaylistId: string;
+    /**
+     * Further YouTube channels beside the main channel (RPP #1615). Empty/omit when none.
+     * Same shape as news `additionalYouTubeChannels`.
+     */
+    additionalYouTubeChannels?: AdditionalYouTubeChannelDto[] | null;
+    /** Older channel-id-only form; read when `additionalYouTubeChannels` is missing. Never sent on PATCH. */
+    additionalYouTubeChannelIds?: string[] | null;
     /** Indexer-owned; read-only. Clear via PATCH `clearYouTubeIndexingHints`. */
     youTubeIndexingHints?: YouTubeIndexingHints | null;
     ignoredAssociatedSubjects?: string[];

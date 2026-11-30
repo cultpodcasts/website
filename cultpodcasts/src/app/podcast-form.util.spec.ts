@@ -48,6 +48,35 @@ function basePodcast(overrides: Partial<Podcast> = {}): Podcast {
   };
 }
 
+describe('getPodcastChanges additionalYouTubeChannels', () => {
+  const main = 'UCabcdefghijklmnopqrstuv';
+  const extra = 'UCzyxwvutsrqponmlkjihg';
+
+  it('omits additionalYouTubeChannels when the list is unchanged', () => {
+    const prev = basePodcast({
+      youTubeChannelId: main,
+      additionalYouTubeChannels: [{ youTubeChannelId: extra }]
+    });
+    const now = basePodcast({
+      youTubeChannelId: main,
+      additionalYouTubeChannels: [{ youTubeChannelId: extra }]
+    });
+    expect(getPodcastChanges(prev, now)).not.toHaveProperty('additionalYouTubeChannels');
+  });
+
+  it('sends the normalised list when a channel is added or cleared', () => {
+    const prev = basePodcast({ youTubeChannelId: main, additionalYouTubeChannels: [] });
+    const withChannel = basePodcast({
+      youTubeChannelId: main,
+      additionalYouTubeChannels: [{ youTubeChannelId: extra, youTubePlaylistId: 'PLsyntheticPlaylist00000001' }]
+    });
+    expect(getPodcastChanges(prev, withChannel).additionalYouTubeChannels).toEqual([
+      { youTubeChannelId: extra, youTubePlaylistId: 'PLsyntheticPlaylist00000001' }
+    ]);
+    expect(getPodcastChanges(withChannel, prev).additionalYouTubeChannels).toEqual([]);
+  });
+});
+
 describe('includeTitleRegexBlocksIndexAllEpisodes', () => {
   it('matches backend IsNullOrWhiteSpace: empty and whitespace do not block', () => {
     expect(includeTitleRegexBlocksIndexAllEpisodes('')).toBe(false);
