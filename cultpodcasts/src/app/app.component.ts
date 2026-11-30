@@ -228,8 +228,15 @@ export class AppComponent implements OnDestroy, AfterViewInit {
 
   async onSwMessage(message: MessageEvent) {
     if (message != null && message.data != null && message.data.msg == "podcast-share") {
-      const parsed = parseSubmittablePodcastUrl(String(message.data.url ?? ''));
+      const raw = String(message.data.url ?? '');
+      const parsed = parseSubmittablePodcastUrl(raw);
       if (!parsed) {
+        // Match handleDrop: never leave mobile share as a silent homepage (#1627).
+        this.snackBar.open(
+          raw.trim() ? 'Unsupported episode link' : 'No link found in share',
+          'Ok',
+          { duration: 4000 }
+        );
         return;
       }
       await this.toolbar.sendPodcast(
