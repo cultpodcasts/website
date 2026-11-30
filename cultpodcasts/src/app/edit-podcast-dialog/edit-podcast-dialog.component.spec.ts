@@ -16,7 +16,8 @@ import { EditPodcastForm } from '../edit-podcast-form.interface';
 import { EditPodcastPost } from '../edit-podcast-post.interface';
 import {
   BBC_SOUNDS_BRAND_PID_CONFIRM_QUESTION,
-  BBC_SOUNDS_BRAND_PID_CONFIRM_TITLE
+  BBC_SOUNDS_BRAND_PID_CONFIRM_TITLE,
+  BBC_SOUNDS_BRAND_PID_RESOLVE_FAILURE
 } from '../bbc-sounds-brand-pid-ux';
 import { ConfirmComponent } from '../confirm/confirm.component';
 import { EditPodcastSendComponent } from '../edit-podcast-send/edit-podcast-send.component';
@@ -401,6 +402,10 @@ describe('EditPodcastDialogComponent', () => {
 
       expect(sut.hasBbcSoundsEpisode()).toBe(true);
       expect(host.querySelector('button[aria-label="Resolve BBC Sounds brand PID from URL"]')).not.toBeNull();
+      const input = host.querySelector('#bbc-sounds-brand-pid-hint')
+        ?.closest('mat-form-field')
+        ?.querySelector('input') as HTMLInputElement | null;
+      expect(input?.getAttribute('placeholder')).toBe('PID or BBC brand / RSS / play URL');
 
       sut.form()!.controls.bbcSoundsBrandPid.setValue('https://www.bbc.co.uk/sounds/brand/m000psj8');
       sut.resolveBbcSoundsBrandPidFromField();
@@ -412,6 +417,50 @@ describe('EditPodcastDialogComponent', () => {
 
       expect(sut.hasBbcSoundsEpisode()).toBe(false);
       expect(host.querySelector('button[aria-label="Resolve BBC Sounds brand PID from URL"]')).toBeNull();
+      const input = host.querySelector('#bbc-sounds-brand-pid-hint')
+        ?.closest('mat-form-field')
+        ?.querySelector('input') as HTMLInputElement | null;
+      expect(input?.getAttribute('placeholder')).toBe('Programme PID (e.g. m000psj8)');
+    });
+
+    it('PATCHes a resolved PID when the curator pastes a brand URL without clicking Resolve', async () => {
+      const submit = vi.fn();
+      dialogOpen.mockReturnValue({
+        componentInstance: { submit },
+        afterClosed: () => of({ updated: true, response: {} })
+      });
+      const { sut } = await openDetails({ bbcSoundsBrandPid: '', hasBbcSoundsEpisode: true });
+
+      sut.form()!.controls.bbcSoundsBrandPid.setValue(
+        'https://www.bbc.co.uk/sounds/brand/m000psj8'
+      );
+      await sut.onSubmit();
+
+      expect(sut.form()!.controls.bbcSoundsBrandPid.value).toBe('m000psj8');
+      expect(submit).toHaveBeenCalledWith(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        { bbcSoundsBrandPid: 'm000psj8' }
+      );
+      expect(snackOpen).not.toHaveBeenCalledWith(
+        BBC_SOUNDS_BRAND_PID_RESOLVE_FAILURE,
+        expect.anything(),
+        expect.anything()
+      );
+    });
+
+    it('rejects a URL paste without Sounds evidence and does not PATCH', async () => {
+      const { sut } = await openDetails({ bbcSoundsBrandPid: '', hasBbcSoundsEpisode: false });
+
+      sut.form()!.controls.bbcSoundsBrandPid.setValue(
+        'https://www.bbc.co.uk/sounds/brand/m000psj8'
+      );
+      await sut.onSubmit();
+
+      expect(snackOpen).toHaveBeenCalledWith(BBC_SOUNDS_BRAND_PID_RESOLVE_FAILURE, 'Ok', {
+        duration: 8000
+      });
+      expect(dialogOpen.mock.calls.some((c) => c[0] === ConfirmComponent)).toBe(false);
+      expect(dialogOpen.mock.calls.some((c) => c[0] === EditPodcastSendComponent)).toBe(false);
     });
 
     it('asks for BBC confirm when setting a PID without Sounds evidence; Cancel leaves unsaved', async () => {

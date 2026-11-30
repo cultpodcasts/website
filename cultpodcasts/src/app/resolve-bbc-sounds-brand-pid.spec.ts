@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { resolveBbcSoundsBrandPid } from './resolve-bbc-sounds-brand-pid';
+import {
+  parseBareBbcSoundsBrandPid,
+  resolveBbcSoundsBrandPid
+} from './resolve-bbc-sounds-brand-pid';
 
 describe('resolveBbcSoundsBrandPid (#734)', () => {
+  it('parseBareBbcSoundsBrandPid accepts only a trimmed programme PID', () => {
+    expect(parseBareBbcSoundsBrandPid('  M000psj8  ')).toBe('m000psj8');
+    expect(parseBareBbcSoundsBrandPid('https://www.bbc.co.uk/sounds/brand/m000psj8')).toBeNull();
+    expect(parseBareBbcSoundsBrandPid('')).toBeNull();
+  });
+
   it('returns a bare programme PID lowercased', () => {
     expect(resolveBbcSoundsBrandPid('  M000psj8  ')).toBe('m000psj8');
   });

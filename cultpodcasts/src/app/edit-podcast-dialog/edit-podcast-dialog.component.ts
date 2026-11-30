@@ -43,8 +43,8 @@ import { effectiveYouTubeIndexingHints, formatIndexingHintInstant } from '../you
 import { confirmAndIndexPodcastBacklog } from '../podcast-index-from-dialog';
 import { confirmAndTransferPodcastKind } from '../podcast-transfer-from-dialog';
 import {
-  applyBbcSoundsBrandPidLookup,
-  confirmBbcSoundsBrandPidIfNeeded
+  prepareBbcSoundsBrandPidChangesForSave,
+  resolveBbcSoundsBrandPidFromField as resolveBbcSoundsBrandPidIntoControl
 } from '../bbc-sounds-brand-pid-ux';
 import {
   buildPodcastFormControls,
@@ -377,21 +377,11 @@ export class EditPodcastDialogComponent {
   }
 
   resolveBbcSoundsBrandPidFromField(): void {
-    if (!this.hasBbcSoundsEpisode()) {
-      return;
-    }
-    const control = this.form()?.controls.bbcSoundsBrandPid;
-    if (!control) {
-      return;
-    }
-    const resolved = applyBbcSoundsBrandPidLookup(control.value);
-    if (resolved == null) {
-      this.snackBar.open('Could not resolve a BBC Sounds brand PID from that value.', 'Ok', {
-        duration: 8000
-      });
-      return;
-    }
-    control.setValue(resolved);
+    resolveBbcSoundsBrandPidIntoControl(
+      this.form()?.controls.bbcSoundsBrandPid,
+      this.snackBar,
+      this.hasBbcSoundsEpisode()
+    );
   }
 
   async onSubmit() {
@@ -437,8 +427,10 @@ export class EditPodcastDialogComponent {
       if (Object.keys(changes).length == 0) {
         this.dialogRef.close({ noChange: true });
       } else {
-        const proceed = await confirmBbcSoundsBrandPidIfNeeded(
+        const proceed = await prepareBbcSoundsBrandPidChangesForSave(
           this.dialog,
+          this.snackBar,
+          form.controls.bbcSoundsBrandPid,
           changes,
           this.hasBbcSoundsEpisode()
         );

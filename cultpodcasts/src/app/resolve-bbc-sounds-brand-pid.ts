@@ -12,14 +12,24 @@ const PATH_PATTERNS: RegExp[] = [
   /\/([a-z][a-z0-9]{7,})\.rss(?:\?|#|$)/i
 ];
 
+/** Bare programme PID only (trim + lowercase). Rejects URLs and other paste shapes. */
+export function parseBareBbcSoundsBrandPid(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed || !BARE_PID.test(trimmed) || /[/.:]/.test(trimmed)) {
+    return null;
+  }
+  return trimmed.toLowerCase();
+}
+
 export function resolveBbcSoundsBrandPid(input: string): string | null {
+  const bare = parseBareBbcSoundsBrandPid(input);
+  if (bare != null) {
+    return bare;
+  }
+
   const trimmed = input.trim();
   if (!trimmed) {
     return null;
-  }
-
-  if (BARE_PID.test(trimmed) && !/[/.:]/.test(trimmed)) {
-    return trimmed.toLowerCase();
   }
 
   let pathAndQuery = trimmed;
