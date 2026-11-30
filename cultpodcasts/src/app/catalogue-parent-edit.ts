@@ -108,7 +108,11 @@ export function normaliseAdditionalYouTubeChannels(rows: readonly AdditionalYouT
   return result;
 }
 
-function sameAdditionalChannels(before: readonly AdditionalYouTubeChannelDto[], after: readonly AdditionalYouTubeChannelDto[]): boolean {
+/** True when two normalised additional-channel lists are equal (order and optional playlist). Shared by news and podcast diffs. */
+export function sameAdditionalChannels(
+  before: readonly AdditionalYouTubeChannelDto[],
+  after: readonly AdditionalYouTubeChannelDto[]
+): boolean {
   return (
     before.length === after.length &&
     before.every(

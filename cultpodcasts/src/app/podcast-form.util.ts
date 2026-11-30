@@ -2,6 +2,7 @@ import { AbstractControl, FormControl, ValidationErrors, ValidatorFn } from '@an
 import {
   additionalYouTubeChannelRows,
   normaliseAdditionalYouTubeChannels,
+  sameAdditionalChannels,
   type AdditionalYouTubeChannelRow
 } from './catalogue-parent-edit';
 import { EditPodcastForm } from './edit-podcast-form.interface';
@@ -251,20 +252,6 @@ export function podcastAdditionalYouTubeChannelRows(podcast: Podcast): Additiona
   });
 }
 
-function sameAdditionalYouTubeChannels(
-  before: { youTubeChannelId: string; youTubePlaylistId?: string | null }[],
-  after: { youTubeChannelId: string; youTubePlaylistId?: string | null }[]
-): boolean {
-  return (
-    before.length === after.length &&
-    before.every(
-      (channel, i) =>
-        channel.youTubeChannelId === after[i].youTubeChannelId &&
-        (channel.youTubePlaylistId ?? '') === (after[i].youTubePlaylistId ?? '')
-    )
-  );
-}
-
 function areEqualUrlValue(
   url1: URL | null | undefined | string,
   url2: URL | null | undefined | string
@@ -320,7 +307,7 @@ export function getPodcastChanges(prev: Podcast, now: Podcast): EditPodcastPost 
   if (prev.youTubePlaylistId != now.youTubePlaylistId) changes.youTubePlaylistId = now.youTubePlaylistId;
   const channelsBefore = normaliseAdditionalYouTubeChannels(podcastAdditionalYouTubeChannelRows(prev));
   const channelsAfter = normaliseAdditionalYouTubeChannels(podcastAdditionalYouTubeChannelRows(now));
-  if (!sameAdditionalYouTubeChannels(channelsBefore, channelsAfter)) {
+  if (!sameAdditionalChannels(channelsBefore, channelsAfter)) {
     changes.additionalYouTubeChannels = channelsAfter;
   }
   if (!isSameStringArray(prev.ignoredAssociatedSubjects, now.ignoredAssociatedSubjects)) changes.ignoredAssociatedSubjects = now.ignoredAssociatedSubjects;

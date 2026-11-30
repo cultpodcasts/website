@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { Component, Inject, ChangeDetectionStrategy, computed, inject, signal, WritableSignal } from '@angular/core';
+import { afterNextRender, Component, ElementRef, Inject, Injector, ChangeDetectionStrategy, computed, inject, signal, WritableSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -62,6 +62,7 @@ import {
   normalizeHashTagControl,
   normalizePodcastSocialHandles,
   podcastAdditionalYouTubeChannelRows,
+  PODCAST_DETAILS_TAB_INDEX,
   PODCAST_REGEXS_TAB_INDEX,
   syncIndexAllEpisodesWithIncludeTitleRegex,
   youTubeChannelIgnoredHint,
@@ -138,6 +139,8 @@ export class EditPodcastDialogComponent {
   private indexAllIncludeTitleSync: { unsubscribe: () => void } | undefined;
   private highlightIncludeTitleTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly authRoles = toSignal(inject(AuthServiceWrapper).roles, { initialValue: [] as string[] });
   /** Index backlog now is admin only: a full walk spends provider quota and writes the whole back catalogue (#1433). */
   readonly isAdmin = computed(() => this.authRoles().includes('Admin'));
@@ -400,10 +403,18 @@ export class EditPodcastDialogComponent {
   }
 
   addAdditionalYouTubeChannel(): void {
+    const index = this.additionalYouTubeChannels().length;
     this.additionalYouTubeChannels.update((rows) => [
       ...rows,
       { youTubeChannelId: '', youTubePlaylistId: '' }
     ]);
+    // Zoneless: the new row exists only after the next render, so focus it then (a microtask runs too early).
+    afterNextRender(
+      () => {
+        this.host.nativeElement.querySelector<HTMLInputElement>(`input[name="additionalYouTubeChannelId${index}"]`)?.focus();
+      },
+      { injector: this.injector }
+    );
   }
 
   removeAdditionalYouTubeChannel(index: number): void {
@@ -434,6 +445,7 @@ export class EditPodcastDialogComponent {
     }
     normalizePodcastSocialHandles(form);
     if (this.additionalChannelsError()) {
+      this.selectedTabIndex.set(PODCAST_DETAILS_TAB_INDEX);
       return;
     }
     if (form.valid) {

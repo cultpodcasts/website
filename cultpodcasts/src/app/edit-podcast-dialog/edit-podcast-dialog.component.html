@@ -69,7 +69,7 @@
                     <div class="additional-channel-row">
                         <mat-form-field class="full-width">
                             <mat-label>Additional YouTube channel id</mat-label>
-                            <input type="text" placeholder="UC…" matInput
+                            <input type="text" [name]="'additionalYouTubeChannelId' + $index" placeholder="UC…" matInput
                                 [value]="channel.youTubeChannelId"
                                 (input)="setAdditionalYouTubeChannel($index, $any($event.target).value)">
                             <button type="button" matIconButton matSuffix
@@ -80,7 +80,7 @@
                         </mat-form-field>
                         <mat-form-field class="full-width">
                             <mat-label>YouTube Playlist Id (optional)</mat-label>
-                            <input type="text" placeholder="PL…" matInput
+                            <input type="text" [name]="'additionalYouTubePlaylistId' + $index" placeholder="PL…" matInput
                                 [value]="channel.youTubePlaylistId"
                                 (input)="setAdditionalYouTubePlaylist($index, $any($event.target).value)">
                         </mat-form-field>
