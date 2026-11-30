@@ -27,7 +27,13 @@ const disneyPlus = /^(?:https?:)?\/\/(?:www\.)?disneyplus\.com\/(?:[a-z]{2}(?:-[
 const bitchute = /^(?:https?:)?\/\/(?:www\.)?bitchute\.com\/(?:video|embed)\/[A-Za-z0-9]{6,}\/?(?:[?#]|$)/;
 const tubi = /^(?:https?:)?\/\/(?:www\.)?tubitv\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:movies|movie|tv-shows|tv|shows|series|video)\/\d+(?:\/[^/\s?#]+)?\/?(?:[?#]|$)/;
 const discoveryPlus = /^(?:https?:)?\/\/(?:www\.)?discoveryplus\.com\/(?:[a-z]{2}\/)?(?:show|video|movie)\/[^/\s]+/;
-const franceTv = /^(?:https?:)?\/\/(?:www\.)?france\.tv\/[^/\s.?#]+\/[^/\s.?#]+(?:\/\d+-[^/\s.?#]+\.html)?\/?(?:[?#]|$)/;
+/**
+ * France.tv — keep in sync with RPP `FranceTvUrlMatcher`:
+ * series hub `/{channel}/{show-slug}/`,
+ * show-scoped episode `/{channel}/{show-slug}/{digits}-{slug}.html`,
+ * channel-scoped episode `/{channel}/{digits}-{slug}.html` (#1627).
+ */
+const franceTv = /^(?:https?:)?\/\/(?:www\.)?france\.tv\/[^/\s.?#]+\/(?:\d+-[^/\s?#]+\.html|[^/\s.?#]+(?:\/\d+-[^/\s.?#]+\.html)?\/?)(?:[?#]|$)/;
 const arte = /^(?:https?:)?\/\/(?:www\.)?arte\.tv\/[a-z]{2}\/videos\/(?:RC-\d+|\d{6}-\d{3}-[A-Za-z])(?:\/[^/\s?#]+)?\/?(?:[?#]|$)/;
 const peacock = /^(?:https?:)?\/\/(?:www\.)?peacocktv\.com\/(?:watch-online\/(?:movies\/[^/\s?#]+\/(?:\d{6,}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})|tv\/[^/\s?#]+\/(?:\d{6,}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:\/seasons\/[^/\s?#]+\/episodes\/[^/\s?#]+\/(?:\d{6,}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}))?)|watch\/(?:asset\/[^/\s?#]+\/[^/\s?#]+\/(?:\d{6,}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:\/seasons\/[^/\s?#]+\/episodes\/[^/\s?#]+\/(?:\d{6,}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}))?|playback\/vod\/(?:_|[^/\s?#]+)(?:\/(?:\d{6,}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}))?))\/?(?:[?#]|$)/;
 const appleTvPlus = /^(?:https?:)?\/\/tv\.apple\.com\/[a-z]{2}\/(?:show|movie|episode)\/[^/\s?#]+\/umc\.cmc\.[a-z0-9]+\/?(?:[?#]|$)/;
