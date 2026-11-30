@@ -47,6 +47,11 @@ import {
   resolveBbcSoundsBrandPidFromField as resolveBbcSoundsBrandPidIntoControl
 } from '../bbc-sounds-brand-pid-ux';
 import {
+  AdditionalYouTubeChannelRow,
+  additionalYouTubeChannelsError,
+  normaliseAdditionalYouTubeChannels
+} from '../catalogue-parent-edit';
+import {
   buildPodcastFormControls,
   filterSubjectsByTerm,
   getPodcastChanges,
@@ -56,6 +61,7 @@ import {
   normalizeHandleControl,
   normalizeHashTagControl,
   normalizePodcastSocialHandles,
+  podcastAdditionalYouTubeChannelRows,
   PODCAST_REGEXS_TAB_INDEX,
   syncIndexAllEpisodesWithIncludeTitleRegex,
   youTubeChannelIgnoredHint,
@@ -99,6 +105,14 @@ export class EditPodcastDialogComponent {
 
   readonly form = signal<FormGroup<EditPodcastForm> | undefined>(undefined);
   originalPodcast: Podcast | undefined;
+  /** Editable additional YouTube channel rows (RPP #1615); not part of the reactive form. */
+  readonly additionalYouTubeChannels = signal<AdditionalYouTubeChannelRow[]>([]);
+  readonly additionalChannelsError = computed(() =>
+    additionalYouTubeChannelsError(
+      this.additionalYouTubeChannels(),
+      this.form()?.controls.youTubeChannelId.value
+    )
+  );
   readonly defaultSubjects = signal<string[]>([]);
   readonly ignoredSubjects = signal<string[]>([]);
   readonly defaultSubjectFilterTerm = signal<string>('');
@@ -258,6 +272,7 @@ export class EditPodcastDialogComponent {
     this.originalPodcast = podcast;
     this.indexingHints.set(podcast.youTubeIndexingHints ?? null);
     this.hasBbcSoundsEpisode.set(podcast.hasBbcSoundsEpisode === true);
+    this.additionalYouTubeChannels.set(podcastAdditionalYouTubeChannelRows(podcast));
     const form = new FormGroup<EditPodcastForm>(buildPodcastFormControls(podcast));
     this.form.set(form);
     this.syncIndexRemovedEnabled(form);
@@ -384,12 +399,43 @@ export class EditPodcastDialogComponent {
     );
   }
 
+  addAdditionalYouTubeChannel(): void {
+    this.additionalYouTubeChannels.update((rows) => [
+      ...rows,
+      { youTubeChannelId: '', youTubePlaylistId: '' }
+    ]);
+  }
+
+  removeAdditionalYouTubeChannel(index: number): void {
+    this.additionalYouTubeChannels.update((rows) => rows.filter((_, i) => i !== index));
+  }
+
+  setAdditionalYouTubeChannel(index: number, value: string): void {
+    this.updateAdditionalYouTubeChannelRow(index, { youTubeChannelId: value });
+  }
+
+  setAdditionalYouTubePlaylist(index: number, value: string): void {
+    this.updateAdditionalYouTubeChannelRow(index, { youTubePlaylistId: value });
+  }
+
+  private updateAdditionalYouTubeChannelRow(
+    index: number,
+    change: Partial<AdditionalYouTubeChannelRow>
+  ): void {
+    this.additionalYouTubeChannels.update((rows) =>
+      rows.map((row, i) => (i === index ? { ...row, ...change } : row))
+    );
+  }
+
   async onSubmit() {
     const form = this.form();
     if (!form) {
       return;
     }
     normalizePodcastSocialHandles(form);
+    if (this.additionalChannelsError()) {
+      return;
+    }
     if (form.valid) {
       const update: Podcast = {
         removed: form.controls.removed.value,
@@ -414,6 +460,7 @@ export class EditPodcastDialogComponent {
         ignoreAllEpisodes: form.controls.ignoreAllEpisodes.value,
         youTubeChannelId: form.controls.youTubeChannelId.value,
         youTubePlaylistId: form.controls.youTubePlaylistId.value,
+        additionalYouTubeChannels: normaliseAdditionalYouTubeChannels(this.additionalYouTubeChannels()),
         ignoredAssociatedSubjects: asStringArray(form.controls.ignoredAssociatedSubjects.value),
         ignoredSubjects: asStringArray(form.controls.ignoredSubjects.value),
         lang: form.controls.lang.value,

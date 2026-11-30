@@ -1,4 +1,9 @@
 import { AbstractControl, FormControl, ValidationErrors, ValidatorFn } from '@angular/forms';
+import {
+  additionalYouTubeChannelRows,
+  normaliseAdditionalYouTubeChannels,
+  type AdditionalYouTubeChannelRow
+} from './catalogue-parent-edit';
 import { EditPodcastForm } from './edit-podcast-form.interface';
 import { EditPodcastPost } from './edit-podcast-post.interface';
 import { Podcast } from './podcast.interface';
@@ -238,6 +243,28 @@ function isSameStringArray(a: string[] | null | undefined, b: string[] | null | 
   return JSON.stringify(a) == JSON.stringify(b);
 }
 
+/** Rows for a podcast's additional YouTube channels (RPP #1615); same helper as news. */
+export function podcastAdditionalYouTubeChannelRows(podcast: Podcast): AdditionalYouTubeChannelRow[] {
+  return additionalYouTubeChannelRows({
+    additionalYouTubeChannels: podcast.additionalYouTubeChannels,
+    additionalYouTubeChannelIds: podcast.additionalYouTubeChannelIds
+  });
+}
+
+function sameAdditionalYouTubeChannels(
+  before: { youTubeChannelId: string; youTubePlaylistId?: string | null }[],
+  after: { youTubeChannelId: string; youTubePlaylistId?: string | null }[]
+): boolean {
+  return (
+    before.length === after.length &&
+    before.every(
+      (channel, i) =>
+        channel.youTubeChannelId === after[i].youTubeChannelId &&
+        (channel.youTubePlaylistId ?? '') === (after[i].youTubePlaylistId ?? '')
+    )
+  );
+}
+
 function areEqualUrlValue(
   url1: URL | null | undefined | string,
   url2: URL | null | undefined | string
@@ -291,6 +318,11 @@ export function getPodcastChanges(prev: Podcast, now: Podcast): EditPodcastPost 
   if (prev.defaultSubject != now.defaultSubject) changes.defaultSubject = now.defaultSubject ?? '';
   if (prev.ignoreAllEpisodes != now.ignoreAllEpisodes) changes.ignoreAllEpisodes = now.ignoreAllEpisodes;
   if (prev.youTubePlaylistId != now.youTubePlaylistId) changes.youTubePlaylistId = now.youTubePlaylistId;
+  const channelsBefore = normaliseAdditionalYouTubeChannels(podcastAdditionalYouTubeChannelRows(prev));
+  const channelsAfter = normaliseAdditionalYouTubeChannels(podcastAdditionalYouTubeChannelRows(now));
+  if (!sameAdditionalYouTubeChannels(channelsBefore, channelsAfter)) {
+    changes.additionalYouTubeChannels = channelsAfter;
+  }
   if (!isSameStringArray(prev.ignoredAssociatedSubjects, now.ignoredAssociatedSubjects)) changes.ignoredAssociatedSubjects = now.ignoredAssociatedSubjects;
   if (!isSameStringArray(prev.ignoredSubjects, now.ignoredSubjects)) changes.ignoredSubjects = now.ignoredSubjects;
   if (!areEqualUrlValue(prev.lang ?? 'unset', now.lang ?? 'unset')) changes.lang = now.lang == 'unset' ? '' : now.lang ?? '';

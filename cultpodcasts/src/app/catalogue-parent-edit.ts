@@ -68,16 +68,16 @@ export const catalogueParentEditableServiceIdFields = ["youTubePlaylistId", "spo
 /** A YouTube channel id: `UC` followed by 22 characters (same rule as the RPP #1370 PATCH check). */
 const youTubeChannelIdPattern = /^UC[A-Za-z0-9_-]{22}$/;
 
-/** One editable additional YouTube channel row (news organisations, RPP #1370). Blank playlist = the whole channel. */
+/** One editable additional YouTube channel row (news #1370 / podcast #1615). Blank playlist = the whole channel. */
 export interface AdditionalYouTubeChannelRow {
   youTubeChannelId: string;
   youTubePlaylistId: string;
 }
 
 /**
- * Editable rows for the outlet's additional YouTube channels. Reads `additionalYouTubeChannels` (channel + optional
- * playlist); falls back to the older ids-only `additionalYouTubeChannelIds` (each channel-wide) when the API did not
- * return the newer field.
+ * Editable rows for additional YouTube channels. Reads `additionalYouTubeChannels` (channel + optional playlist);
+ * falls back to the older ids-only `additionalYouTubeChannelIds` (each channel-wide) when the API did not return the
+ * newer field. Same DTO shape for news organisations and podcasts.
  */
 export function additionalYouTubeChannelRows(dto: NewsOrganisationYouTubeChannelsDto): AdditionalYouTubeChannelRow[] {
   if (Array.isArray(dto.additionalYouTubeChannels)) {
@@ -90,8 +90,8 @@ export function additionalYouTubeChannelRows(dto: NewsOrganisationYouTubeChannel
 }
 
 /**
- * The additional YouTube channels as the PATCH sends them (RPP #1370): ids trimmed, rows without a channel id
- * dropped, repeats of a channel dropped (first kept), and `youTubePlaylistId` only when the row has one.
+ * The additional YouTube channels as the PATCH sends them (news #1370 / podcast #1615): ids trimmed, rows without a
+ * channel id dropped, repeats of a channel dropped (first kept), and `youTubePlaylistId` only when the row has one.
  */
 export function normaliseAdditionalYouTubeChannels(rows: readonly AdditionalYouTubeChannelRow[]): AdditionalYouTubeChannelDto[] {
   const seen = new Set<string>();
@@ -120,7 +120,7 @@ function sameAdditionalChannels(before: readonly AdditionalYouTubeChannelDto[], 
 }
 
 /**
- * Curator copy when the news outlet's additional YouTube channels cannot be saved, or null when they can. Mirrors
+ * Curator copy when additional YouTube channels cannot be saved (news or podcast), or null when they can. Mirrors
  * the API's 400s (`invalidAdditionalYouTubeChannelId`, `additionalYouTubeChannelIsMainChannel`) so Save is blocked
  * before the request. Fully blank rows are ignored (they are dropped on save). Whether a playlist exists and is on
  * that channel is checked by the API (the main-channel playlist codes).
