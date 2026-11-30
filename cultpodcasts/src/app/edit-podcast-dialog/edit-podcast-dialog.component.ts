@@ -43,6 +43,10 @@ import { effectiveYouTubeIndexingHints, formatIndexingHintInstant } from '../you
 import { confirmAndIndexPodcastBacklog } from '../podcast-index-from-dialog';
 import { confirmAndTransferPodcastKind } from '../podcast-transfer-from-dialog';
 import {
+  prepareBbcSoundsBrandPidChangesForSave,
+  resolveBbcSoundsBrandPidFromField as resolveBbcSoundsBrandPidIntoControl
+} from '../bbc-sounds-brand-pid-ux';
+import {
   buildPodcastFormControls,
   filterSubjectsByTerm,
   getPodcastChanges,
@@ -114,6 +118,8 @@ export class EditPodcastDialogComponent {
   protected readonly indexingHints = signal<YouTubeIndexingHints | null>(null);
   protected readonly clearingIndexingHints = signal(false);
   protected readonly formatHintInstant = formatIndexingHintInstant;
+  /** From GET `hasBbcSoundsEpisode` — gates URL→PID Resolve and the BBC confirm path (#734). */
+  readonly hasBbcSoundsEpisode = signal(false);
   readonly highlightIncludeTitleRegex = signal(false);
   private indexAllIncludeTitleSync: { unsubscribe: () => void } | undefined;
   private highlightIncludeTitleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -251,6 +257,7 @@ export class EditPodcastDialogComponent {
     this.podcastId = podcast.id;
     this.originalPodcast = podcast;
     this.indexingHints.set(podcast.youTubeIndexingHints ?? null);
+    this.hasBbcSoundsEpisode.set(podcast.hasBbcSoundsEpisode === true);
     const form = new FormGroup<EditPodcastForm>(buildPodcastFormControls(podcast));
     this.form.set(form);
     this.syncIndexRemovedEnabled(form);
@@ -369,7 +376,15 @@ export class EditPodcastDialogComponent {
     ctrl.disable({ emitEvent: false });
   }
 
-  onSubmit() {
+  resolveBbcSoundsBrandPidFromField(): void {
+    resolveBbcSoundsBrandPidIntoControl(
+      this.form()?.controls.bbcSoundsBrandPid,
+      this.snackBar,
+      this.hasBbcSoundsEpisode()
+    );
+  }
+
+  async onSubmit() {
     const form = this.form();
     if (!form) {
       return;
@@ -412,6 +427,16 @@ export class EditPodcastDialogComponent {
       if (Object.keys(changes).length == 0) {
         this.dialogRef.close({ noChange: true });
       } else {
+        const proceed = await prepareBbcSoundsBrandPidChangesForSave(
+          this.dialog,
+          this.snackBar,
+          form.controls.bbcSoundsBrandPid,
+          changes,
+          this.hasBbcSoundsEpisode()
+        );
+        if (!proceed) {
+          return;
+        }
         this.send(this.podcastId!, changes);
       }
     }
