@@ -24,6 +24,7 @@ import { EditPodcastSendComponent } from '../edit-podcast-send/edit-podcast-send
 import { IndexBacklogConfirmDialogComponent } from '../index-backlog-confirm-dialog/index-backlog-confirm-dialog.component';
 import { IndexDialogComponent } from '../index-dialog/index-dialog.component';
 import { Podcast } from '../podcast.interface';
+import { PODCAST_DETAILS_TAB_INDEX, PODCAST_META_TAB_INDEX } from '../podcast-form.util';
 import { EditPodcastDialogComponent } from './edit-podcast-dialog.component';
 
 type Internals = {
@@ -40,7 +41,13 @@ type Internals = {
   onSubmit(): void | Promise<void>;
   resolveBbcSoundsBrandPidFromField(): void;
   hasBbcSoundsEpisode(): boolean;
-  selectedTabIndex: { set(index: number): void };
+  selectedTabIndex: { (): number; set(index: number): void };
+  additionalYouTubeChannels: { (): { youTubeChannelId: string; youTubePlaylistId: string }[]; set(rows: { youTubeChannelId: string; youTubePlaylistId: string }[]): void };
+  additionalChannelsError(): string | null;
+  addAdditionalYouTubeChannel(): void;
+  setAdditionalYouTubeChannel(index: number, value: string): void;
+  setAdditionalYouTubePlaylist(index: number, value: string): void;
+  removeAdditionalYouTubeChannel(index: number): void;
 };
 
 /** Polls for one request to `url`; match() removes what it returns, so keep the first hit. */
@@ -337,6 +344,112 @@ describe('EditPodcastDialogComponent', () => {
       clearReq.flush(null, { status: 202, statusText: 'Accepted' });
     });
   });
+  describe('additional YouTube channels (RPP #1615)', () => {
+    const podcastId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const main = 'UCsyntheticChannel000001';
+    const extraA = 'UCsyntheticChannel000002';
+    const extraB = 'UCsyntheticChannel000003';
+    const playlistB = 'PLsyntheticPlaylist00000001';
+
+    async function open(overrides: Partial<Podcast> = {}): Promise<{
+      fixture: ReturnType<typeof TestBed.createComponent<EditPodcastDialogComponent>>;
+      host: HTMLElement;
+      sut: Internals;
+    }> {
+      const fixture = TestBed.createComponent(EditPodcastDialogComponent);
+      fixture.detectChanges();
+      (await expectSoon(getUrl)).flush(
+        syntheticPodcast({
+          id: podcastId,
+          name: podcastName,
+          youTubeChannelId: main,
+          ...overrides
+        })
+      );
+      (await expectSoon(subjectsUrl)).flush([{ name: 'Arts' }]);
+      (await expectSoon(languagesUrl)).flush({ en: 'English' });
+      await settle();
+      fixture.detectChanges();
+      await settle();
+      return {
+        fixture,
+        host: fixture.nativeElement as HTMLElement,
+        sut: fixture.componentInstance as unknown as Internals
+      };
+    }
+
+    function mockSendSubmit(): ReturnType<typeof vi.fn> {
+      const submit = vi.fn();
+      dialogOpen.mockReturnValue({
+        componentInstance: { submit },
+        afterClosed: () => of({ updated: true, response: {} })
+      });
+      return submit;
+    }
+
+    function channelInputs(host: HTMLElement): HTMLInputElement[] {
+      return Array.from(host.querySelectorAll<HTMLInputElement>('input[name^="additionalYouTubeChannelId"]'));
+    }
+
+    it('Add then Submit PATCHes the whole list as additionalYouTubeChannels (list replaces)', async () => {
+      const submit = mockSendSubmit();
+      const { fixture, host, sut } = await open({ additionalYouTubeChannelIds: [extraA] });
+      host.querySelector<HTMLButtonElement>('button.add-additional-channel')!.click();
+      fixture.detectChanges();
+      expect(sut.additionalYouTubeChannels()).toEqual([
+        { youTubeChannelId: extraA, youTubePlaylistId: '' },
+        { youTubeChannelId: '', youTubePlaylistId: '' }
+      ]);
+      sut.setAdditionalYouTubeChannel(1, ` ${extraB} `);
+      sut.setAdditionalYouTubePlaylist(1, ` ${playlistB} `);
+      await sut.onSubmit();
+      expect(dialogOpen.mock.calls.some((c) => c[0] === EditPodcastSendComponent)).toBe(true);
+      expect(submit).toHaveBeenCalledWith(podcastId, {
+        additionalYouTubeChannels: [
+          { youTubeChannelId: extraA },
+          { youTubeChannelId: extraB, youTubePlaylistId: playlistB }
+        ]
+      });
+    });
+
+    it('blocks Submit on an invalid additional channel and selects Details', async () => {
+      const submit = mockSendSubmit();
+      const { fixture, sut } = await open({ additionalYouTubeChannels: [] });
+      sut.selectedTabIndex.set(PODCAST_META_TAB_INDEX);
+      sut.addAdditionalYouTubeChannel();
+      sut.setAdditionalYouTubeChannel(0, '@deskarchive');
+      await sut.onSubmit();
+      expect(submit).not.toHaveBeenCalled();
+      expect(dialogOpen.mock.calls.some((c) => c[0] === EditPodcastSendComponent)).toBe(false);
+      expect(sut.additionalChannelsError()).toContain("'@deskarchive' is not a YouTube channel id");
+      expect(sut.selectedTabIndex()).toBe(PODCAST_DETAILS_TAB_INDEX);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('#additional-youtube-channels-error')?.textContent)
+        .toContain("'@deskarchive' is not a YouTube channel id");
+    });
+
+    it('removing every channel sends [] (clears)', async () => {
+      const submit = mockSendSubmit();
+      const { host, sut } = await open({ additionalYouTubeChannelIds: [extraA] });
+      host.querySelector<HTMLButtonElement>('[aria-label="Remove additional YouTube channel 1"]')!.click();
+      expect(sut.additionalYouTubeChannels()).toEqual([]);
+      await sut.onSubmit();
+      expect(submit).toHaveBeenCalledWith(podcastId, { additionalYouTubeChannels: [] });
+    });
+
+    it('Add YouTube channel focuses the new row once it renders', async () => {
+      const { fixture, host } = await open({ additionalYouTubeChannelIds: [extraA] });
+      host.querySelector<HTMLButtonElement>('button.add-additional-channel')!.click();
+      await fixture.whenStable();
+      await settle();
+      expect(channelInputs(host).map((input) => input.name)).toEqual([
+        'additionalYouTubeChannelId0',
+        'additionalYouTubeChannelId1'
+      ]);
+      expect((document.activeElement as HTMLInputElement | null)?.name).toBe('additionalYouTubeChannelId1');
+    });
+  });
+
   describe('BBC Sounds brand PID (#1605)', () => {
     async function openDetails(overrides: Partial<Podcast> = {}): Promise<{
       fixture: ReturnType<typeof TestBed.createComponent<EditPodcastDialogComponent>>;
