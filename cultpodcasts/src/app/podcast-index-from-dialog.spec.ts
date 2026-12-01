@@ -88,7 +88,11 @@ describe('podcast-index-from-dialog', () => {
 });
 
 describe('confirmAndIndexPodcastBacklog', () => {
-  function setup(confirm: boolean | undefined, indexResult?: unknown) {
+  function setup(
+    confirm: boolean | undefined,
+    indexResult?: unknown,
+    options?: { onBeforeReviewNavigate?: () => void }
+  ) {
     const action = new Subject<void>();
     const snackOpen = vi.fn(() => ({ onAction: () => action.asObservable() }));
     const dialogOpen = vi
@@ -100,7 +104,8 @@ describe('confirmAndIndexPodcastBacklog', () => {
       { open: dialogOpen } as never,
       { open: snackOpen } as never,
       { navigate } as never,
-      'Clothesline Desk'
+      'Clothesline Desk',
+      options
     );
     return { action, snackOpen, dialogOpen, navigate };
   }
@@ -130,6 +135,20 @@ describe('confirmAndIndexPodcastBacklog', () => {
     expect(snackOpen).toHaveBeenCalledWith('Podcast Indexed. 2 episodes updated', 'Review', { duration: 10000 });
     action.next();
     expect(navigate).toHaveBeenCalledWith(['/episodes', JSON.stringify(['p/e1', 'p/e2'])]);
+  });
+
+  it('closes the parent Edit/Add dialog before navigating when Review is clicked (#738 A1)', () => {
+    const onBeforeReviewNavigate = vi.fn();
+    const { action, navigate } = setup(
+      true,
+      { updated: true, episodeIds: ['p/e1'] },
+      { onBeforeReviewNavigate }
+    );
+
+    expect(onBeforeReviewNavigate).not.toHaveBeenCalled();
+    action.next();
+    expect(onBeforeReviewNavigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/episodes', JSON.stringify(['p/e1'])]);
   });
 
   it('reports a timed-out index with Ok and does not open a review', () => {

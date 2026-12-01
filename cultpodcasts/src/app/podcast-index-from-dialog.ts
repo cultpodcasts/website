@@ -30,16 +30,27 @@ export function openPodcastIndexDialog(
   );
 }
 
+export type ConfirmAndIndexPodcastBacklogOptions = {
+  /**
+   * Called when the curator clicks Review on the success snackbar, before navigating to episodes
+   * (website#738 A1): close Edit/Add Podcast so the modal is not left under the episodes route.
+   */
+  onBeforeReviewNavigate?: () => void;
+};
+
 /**
  * Admin backlog index: first shows how many episodes the full walk would ingest (a dry run, nothing is saved),
  * and only on Confirm runs the backlog Index. Cancel (or closing the confirmation) does nothing.
  * When the index finishes, the snackbar offers Review, which opens the updated episodes (#1433).
+ * Review closes the parent Edit/Add dialog first when {@link ConfirmAndIndexPodcastBacklogOptions.onBeforeReviewNavigate}
+ * is set (#738 A1 + B1 snackbar).
  */
 export function confirmAndIndexPodcastBacklog(
   dialog: MatDialog,
   snackBar: MatSnackBar,
   router: Router,
-  podcastName: string
+  podcastName: string,
+  options?: ConfirmAndIndexPodcastBacklogOptions
 ): void {
   dialog
     .open<IndexBacklogConfirmDialogComponent, IndexBacklogConfirmDialogData, boolean>(
@@ -55,6 +66,7 @@ export function confirmAndIndexPodcastBacklog(
         .afterClosed()
         .subscribe(result => {
           notifyPodcastIndexDialogResult(snackBar, result, episodeIds => {
+            options?.onBeforeReviewNavigate?.();
             void router.navigate(['/episodes', JSON.stringify(episodeIds)]);
           });
         });
