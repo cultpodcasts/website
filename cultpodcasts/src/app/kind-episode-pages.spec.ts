@@ -49,10 +49,12 @@ describe('kind episode pages', () => {
     fixture: ComponentFixture<T>;
     lookedUp: Array<{ episodeId: string; name: string; kind?: string }>;
     idFallbacks: string[];
+    kvLookups: Array<{ episodeId: string; name: string; show?: string }>;
     nav: ReturnType<typeof vi.spyOn>;
   }> {
     const lookedUp: Array<{ episodeId: string; name: string; kind?: string }> = [];
     const idFallbacks: string[] = [];
+    const kvLookups: Array<{ episodeId: string; name: string; show?: string }> = [];
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [component],
@@ -103,7 +105,10 @@ describe('kind episode pages', () => {
         {
           provide: EpisodeService,
           useValue: {
-            getEpisodeDetailsFromKvViaApi: async () => undefined,
+            getEpisodeDetailsFromKvViaApi: async (episodeId: string, name: string, show?: string) => {
+              kvLookups.push({ episodeId, name, show });
+              return undefined;
+            },
             GetEpisodeDetailsFromApi: async (episodeId: string, name: string, kind?: string) => {
               lookedUp.push({ episodeId, name, kind });
               return options.episode;
@@ -126,7 +131,7 @@ describe('kind episode pages', () => {
     await fixture.whenStable();
     await new Promise((resolve) => setTimeout(resolve, 0));
     fixture.detectChanges();
-    return { fixture, lookedUp, idFallbacks, nav };
+    return { fixture, lookedUp, idFallbacks, kvLookups, nav };
   }
 
   it('keeps the loading shell up while an old unprefixed id leaves for its film', async () => {
@@ -292,7 +297,7 @@ describe('kind episode pages', () => {
     expect(fixture.nativeElement.textContent).toContain('Bulletin');
   });
 
-  describe('a news report under a NewsShow (RPP #1616)', () => {
+  describe('a news report under a NewsShow (RPP #1652, nested)', () => {
     const underShow = (): SearchResult => hit({
       contentKind: 'NewsReport',
       podcastName: 'Desk News',
@@ -300,36 +305,53 @@ describe('kind episode pages', () => {
       newsShowId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       newsShowName: 'Night Brief',
     });
+    const shortId = guids.toCatalogueShortId(id, 'NewsReport');
 
-    it('opens /news/{show}/{id}: the show slug misses the organisation name lookup and the id fallback finds it, with no redirect', async () => {
-      const shortId = guids.toCatalogueShortId(id, 'NewsReport');
+    it('opens /news/{org}/{show}/{id}: the organisation-scoped lookup finds it, with no redirect and a link back to the show hub', async () => {
       const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
       const { fixture, lookedUp, idFallbacks, nav } = await render(NewsReportComponent, {
-        path: `/news/Night%20Brief/${shortId}`,
-        params: { slug: 'Night Brief', query: shortId },
-        idHit: underShow(),
+        path: `/news/Desk%20News/Night%20Brief/${shortId}`,
+        params: { slug: 'Desk News', show: 'Night Brief', query: shortId },
+        episode: underShow(),
         responseInit,
       });
-      expect(lookedUp).toEqual([{ episodeId: id, name: 'Night Brief', kind: 'NewsReport' }]);
-      expect(idFallbacks).toEqual([id]);
+      expect(lookedUp).toEqual([{ episodeId: id, name: 'Desk News', kind: 'NewsReport' }]);
+      expect(idFallbacks).toEqual([]);
       expect(nav).not.toHaveBeenCalled();
       expect(responseInit.status).toBeUndefined();
       expect(fixture.nativeElement.textContent).toContain('Bulletin');
       expect(fixture.nativeElement.textContent).not.toContain('News report not found');
     });
 
-    it('moves an organisation-path link to the show path (browser replace)', async () => {
-      const shortId = guids.toCatalogueShortId(id, 'NewsReport');
+    it('asks the Api for the nested show item page details on the server, and the plain item for a desk report', async () => {
+      const server = await render(NewsReportComponent, {
+        path: `/news/Desk%20News/Night%20Brief/${shortId}`,
+        params: { slug: 'Desk News', show: 'Night Brief', query: shortId },
+        episode: underShow(),
+        platform: 'server',
+        responseInit: { headers: new Headers() },
+      });
+      expect(server.kvLookups).toEqual([{ episodeId: id, name: 'Desk News', show: 'Night Brief' }]);
+      const desk = await render(NewsReportComponent, {
+        path: `/news/Desk%20News/${shortId}`,
+        params: { slug: 'Desk News', query: shortId },
+        episode: hit({ contentKind: 'NewsReport', podcastName: 'Desk News', episodeTitle: 'Bulletin' }),
+        platform: 'server',
+        responseInit: { headers: new Headers() },
+      });
+      expect(desk.kvLookups).toEqual([{ episodeId: id, name: 'Desk News', show: undefined }]);
+    });
+
+    it('moves a desk-path link of a show report to the nested show path (browser replace)', async () => {
       const { nav } = await render(NewsReportComponent, {
         path: `/news/Desk%20News/${shortId}`,
         params: { slug: 'Desk News', query: shortId },
         episode: underShow(),
       });
-      expect(String(nav.mock.calls[0][0])).toBe(`/news/Night%20Brief/${shortId}`);
+      expect(String(nav.mock.calls[0][0])).toBe(`/news/Desk%20News/Night%20Brief/${shortId}`);
     });
 
-    it('moves an organisation-path link to the show path with an SSR 301', async () => {
-      const shortId = guids.toCatalogueShortId(id, 'NewsReport');
+    it('moves a desk-path link of a show report to the nested show path with an SSR 301', async () => {
       const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
       await render(NewsReportComponent, {
         path: `/news/Desk%20News/${shortId}`,
@@ -339,11 +361,19 @@ describe('kind episode pages', () => {
         responseInit,
       });
       expect(responseInit.status).toBe(301);
-      expect(responseInit.headers.get('Location')).toBe(`/news/Night%20Brief/${shortId}`);
+      expect(responseInit.headers.get('Location')).toBe(`/news/Desk%20News/Night%20Brief/${shortId}`);
+    });
+
+    it('moves a link under the wrong show to the report\'s own show path', async () => {
+      const { nav } = await render(NewsReportComponent, {
+        path: `/news/Desk%20News/Other%20Show/${shortId}`,
+        params: { slug: 'Desk News', show: 'Other Show', query: shortId },
+        episode: underShow(),
+      });
+      expect(String(nav.mock.calls[0][0])).toBe(`/news/Desk%20News/Night%20Brief/${shortId}`);
     });
 
     it('keeps a desk report on /news/{org}/{id} with no redirect', async () => {
-      const shortId = guids.toCatalogueShortId(id, 'NewsReport');
       const { nav, fixture } = await render(NewsReportComponent, {
         path: `/news/Desk%20News/${shortId}`,
         params: { slug: 'Desk News', query: shortId },
@@ -352,4 +382,29 @@ describe('kind episode pages', () => {
       expect(nav).not.toHaveBeenCalled();
       expect(fixture.nativeElement.textContent).toContain('Bulletin');
     });
-  });});
+
+    it('treats a flat /news/{show}/{id} link as an organisation lookup that misses, then the existing id fallback canonicalises it to the nested path', async () => {
+      const { lookedUp, idFallbacks, nav } = await render(NewsReportComponent, {
+        path: `/news/Night%20Brief/${shortId}`,
+        params: { slug: 'Night Brief', query: shortId },
+        idHit: underShow(),
+      });
+      expect(lookedUp).toEqual([{ episodeId: id, name: 'Night Brief', kind: 'NewsReport' }]);
+      expect(idFallbacks).toEqual([id]);
+      expect(String(nav.mock.calls[0][0])).toBe(`/news/Desk%20News/Night%20Brief/${shortId}`);
+    });
+
+    it('points the not-found link of a show report at that show\'s hub, and a desk report at the organisation hub', async () => {
+      const show = await render(NewsReportComponent, {
+        path: `/news/Desk%20News/Night%20Brief/${shortId}`,
+        params: { slug: 'Desk News', show: 'Night Brief', query: shortId },
+      });
+      expect(show.fixture.nativeElement.querySelector('#cta-button a').getAttribute('href')).toBe('/news/Desk%20News/Night%20Brief');
+      const desk = await render(NewsReportComponent, {
+        path: `/news/Desk%20News/${shortId}`,
+        params: { slug: 'Desk News', query: shortId },
+      });
+      expect(desk.fixture.nativeElement.querySelector('#cta-button a').getAttribute('href')).toBe('/news/Desk%20News');
+    });
+  });
+});

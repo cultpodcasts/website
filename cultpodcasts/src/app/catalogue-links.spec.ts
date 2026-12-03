@@ -15,7 +15,8 @@ import {
   movedKindRedirect,
   movedSeriesHubPath,
   newsReportPageCommands,
-  newsReportSlug,
+  newsReportItemCommands,
+  newsShowHubCommands,
   podcastEpisodePageCommands,
   podcastEpisodeShortIdRedirect,
   podcastEpisodeShortPageId,
@@ -490,7 +491,7 @@ describe('review page row links', () => {
   });
 });
 
-describe('news report under a NewsShow (RPP #1616)', () => {
+describe('news report under a NewsShow (RPP #1652, nested)', () => {
   const guids = new GuidService();
   const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const desk = {
@@ -504,42 +505,50 @@ describe('news report under a NewsShow (RPP #1616)', () => {
   };
   const underShow = { ...desk, newsShowId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', newsShowName: 'Night Brief' };
 
-  it('uses the show name as the page slug and the organisation for a desk report', () => {
-    expect(newsReportSlug(underShow)).toBe('Night Brief');
-    expect(newsReportSlug({ podcastName: 'Desk News', newsShowName: '  Night Brief  ' })).toBe('Night Brief');
-    expect(newsReportSlug(desk)).toBe('Desk News');
-    expect(newsReportSlug({ podcastName: 'Desk News', newsShowName: null })).toBe('Desk News');
-    expect(newsReportSlug({ podcastName: 'Desk News', newsShowName: '   ' })).toBe('Desk News');
+  it('nests a report under its show: /news/{org}/{show}/{n-id}; a desk report stays /news/{org}/{n-id}', () => {
+    expect(newsReportItemCommands(underShow)).toEqual(['/news', 'Desk News', 'Night Brief', guids.toCatalogueShortId(id, 'NewsReport')]);
+    expect(newsReportItemCommands({ ...desk, newsShowName: '  Night Brief  ' })).toEqual(['/news', 'Desk News', 'Night Brief', guids.toCatalogueShortId(id, 'NewsReport')]);
+    for (const newsShowName of [null, undefined, '   ']) {
+      expect(newsReportItemCommands({ ...desk, newsShowName })).toEqual(['/news', 'Desk News', guids.toCatalogueShortId(id, 'NewsReport')]);
+    }
   });
 
-  it('links a report under a show to /news/{show}/{n-prefixed id}, and a desk report to /news/{org}/{id}', () => {
-    expect(cataloguePlayableLink(underShow)).toEqual(['/news', 'Night Brief', guids.toCatalogueShortId(id, 'NewsReport')]);
+  it('links cards and alternates through the nested path, never the flat /news/{show}/{id}', () => {
+    expect(cataloguePlayableLink(underShow)).toEqual(['/news', 'Desk News', 'Night Brief', guids.toCatalogueShortId(id, 'NewsReport')]);
     expect(cataloguePlayableLink(desk)).toEqual(['/news', 'Desk News', guids.toCatalogueShortId(id, 'NewsReport')]);
+    expect(newsShowHubCommands('Desk News', 'Night Brief')).toEqual(['/news', 'Desk News', 'Night Brief']);
   });
 
-  it('shares a report under a show on the show path', () => {
+  it('shares a report under a show on the nested show path, encoding each segment', () => {
     expect(catalogueShareUrl(underShow, 'https://cultpodcasts.com', 'https://s.cultpodcasts.com'))
-      .toBe(`https://cultpodcasts.com/news/Night%20Brief/${guids.toCatalogueShortId(id, 'NewsReport')}`);
+      .toBe(`https://cultpodcasts.com/news/Desk%20News/Night%20Brief/${guids.toCatalogueShortId(id, 'NewsReport')}`);
+    expect(catalogueShareUrl({ ...underShow, podcastName: 'A & B', newsShowName: 'C/D' }, 'https://cultpodcasts.com', 'https://s.cultpodcasts.com'))
+      .toBe(`https://cultpodcasts.com/news/A%20%26%20B/C%2FD/${guids.toCatalogueShortId(id, 'NewsReport')}`);
+    expect(catalogueShareUrl(desk, 'https://cultpodcasts.com', 'https://s.cultpodcasts.com'))
+      .toBe(`https://cultpodcasts.com/news/Desk%20News/${guids.toCatalogueShortId(id, 'NewsReport')}`);
   });
 
   it('keeps the parent link on the organisation, which is what the card and page label say', () => {
     expect(catalogueParentLink(underShow)).toEqual(['/news', 'Desk News']);
   });
 
-  it('does not move a report already on its show path, and moves an organisation path to the show path', () => {
+  it('does not move a report already on its nested path, and moves the desk path or a wrong show to the nested path', () => {
     const short = guids.toCatalogueShortId(id, 'NewsReport');
-    expect(movedKindRedirect(`/news/Night%20Brief/${short}`, underShow, guids)).toBeNull();
+    expect(movedKindRedirect(`/news/Desk%20News/Night%20Brief/${short}`, underShow, guids)).toBeNull();
     expect(movedKindRedirect(`/news/Desk%20News/${short}`, underShow, guids))
-      .toBe(`/news/Night%20Brief/${short}`);
+      .toBe(`/news/Desk%20News/Night%20Brief/${short}`);
+    expect(movedKindRedirect(`/news/Desk%20News/Other%20Show/${short}`, underShow, guids))
+      .toBe(`/news/Desk%20News/Night%20Brief/${short}`);
+    expect(movedKindRedirect(`/podcast/Desk%20News/${short}`, underShow, guids))
+      .toBe(`/news/Desk%20News/Night%20Brief/${short}`);
   });
-
   it('does not move a desk report on its organisation path', () => {
     const short = guids.toCatalogueShortId(id, 'NewsReport');
     expect(movedKindRedirect(`/news/Desk%20News/${short}`, desk, guids)).toBeNull();
   });
 
-  it('sends an old podcast guid that is a report under a show straight to the show path', () => {
+  it('sends an old podcast guid that is a report under a show straight to the nested show path', () => {
     expect(movedKindRedirect(`/podcast/Old%20Show/${id}`, underShow, guids))
-      .toBe(`/news/Night%20Brief/${guids.toCatalogueShortId(id, 'NewsReport')}`);
+      .toBe(`/news/Desk%20News/Night%20Brief/${guids.toCatalogueShortId(id, 'NewsReport')}`);
   });
 });

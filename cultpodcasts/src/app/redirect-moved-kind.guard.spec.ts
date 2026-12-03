@@ -133,6 +133,20 @@ describe("redirectMovedKind", () => {
     expect(stayed.lookedUp).toEqual([id]);
   });
 
+  it("sends a moved news report under a show to its nested page /news/{org}/{show}/{id} in one hop (RPP #1652)", async () => {
+    const shortId = guids.toBase64(id);
+    const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
+    const moved = await run(
+      hit({ contentKind: "NewsReport", podcastName: "Desk", episodeTitle: "Bulletin", newsShowName: "Night Brief" }),
+      `/podcast/Old%20Show/${shortId}`,
+      responseInit
+    );
+    const target = `/news/Desk/${encodeURIComponent("Night Brief")}/${guids.toCatalogueShortId(id, "NewsReport")}`;
+    expect((moved.result as UrlTree).toString()).toBe(target);
+    expect(responseInit.status).toBe(301);
+    expect(responseInit.headers.get("Location")).toBe(target);
+  });
+
   it("sends a transferred news series from /podcast/Name to /news/Name with a 301", async () => {
     const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
     const { result, lookedUp, seriesCalls } = await run(

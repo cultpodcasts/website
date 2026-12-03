@@ -9,6 +9,7 @@ import { PlayableDetailNewsComponent } from "../playable-detail-news/playable-de
 import { connectKindEpisode } from "../kind-episode-page";
 import { editCataloguePlayableFromPage } from "../catalogue-playable-edit";
 import { CataloguePlayableKind } from "../catalogue-playable-kind.enum";
+import { newsShowHubCommands } from "../catalogue-links";
 
 @Component({
   selector: "app-news-report",
@@ -27,7 +28,8 @@ export class NewsReportComponent {
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
   private readonly page = connectKindEpisode({
-    parentHub: (slug) => slug ? ["/news", slug] : null,
+    // `slug` is the outlet; a report under a show (`/news/{outlet}/{show}/{id}`) points back at that show's hub.
+    parentHub: (slug, show) => slug ? (show ? newsShowHubCommands(slug, show) : ["/news", slug]) : null,
     seoName: (_episode, slug) => slug,
     contentKind: "NewsReport",
   });

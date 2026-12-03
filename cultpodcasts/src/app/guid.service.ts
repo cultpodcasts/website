@@ -37,13 +37,20 @@ export class GuidService {
     return null;
   }
 
-  /** Old unprefixed links stay valid. A moved Film, TV, or News id uses the new path. */
-  public movedPlayablePath(slug: string, id: string, resolvedKind?: string | null): string | null {
+  /**
+   * Old unprefixed links stay valid. A moved Film, TV, or News id uses the new path. A news report under a
+   * NewsShow (`show`) is nested: `/news/{slug}/{show}/{id}` (RPP #1652); `show` is ignored for other kinds.
+   */
+  public movedPlayablePath(slug: string, id: string, resolvedKind?: string | null, show?: string | null): string | null {
     if (resolvedKind !== "Film" && resolvedKind !== "TvShowEpisode" && resolvedKind !== "NewsReport") {
       return null;
     }
     const root = resolvedKind === "Film" ? "film" : resolvedKind === "TvShowEpisode" ? "tv" : "news";
-    return `/${root}/${encodeURIComponent(slug)}/${this.toCatalogueShortId(id, resolvedKind)}`;
+    const showName = resolvedKind === "NewsReport" ? show?.trim() : undefined;
+    const parent = showName
+      ? `${encodeURIComponent(slug)}/${encodeURIComponent(showName)}`
+      : encodeURIComponent(slug);
+    return `/${root}/${parent}/${this.toCatalogueShortId(id, resolvedKind)}`;
   }
 
   private toUrlBase64(bytes: number[]): string {

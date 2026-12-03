@@ -7,16 +7,25 @@ import { SearchResult } from "./search-result.interface";
 import { SearchRequest } from "./search-request.interface";
 import { SearchEngine } from "./search-engine.enum";
 import {
+  isUnknownSearchFieldError,
   isUnknownSeriesNameField,
   newsOrganisationShowReportsFilter,
   newsShowByNameFilter,
-  newsShowReportsFilter,
 } from "./playable-search-hit";
 
-/** What a `/news/{slug}` hub is: a news organisation (shows + desk reports) or one NewsShow. */
+/** A resolved `/news/{outlet}` or `/news/{outlet}/{show}` hub. */
+export type NewsShowHub = { kind: "show"; showId: string; showName: string };
+
+/**
+ * What a news hub URL is: the organisation (`/news/{outlet}`: its shows and desk reports), one of its shows
+ * (`/news/{outlet}/{show}`), a show the organisation does not have, or a lookup that could not be answered.
+ * A show that is not in the organisation is never the organisation's hub: the nested URL names a show or nothing.
+ */
 export type NewsHub =
   | { kind: "organisation" }
-  | { kind: "show"; showId: string; showName: string };
+  | NewsShowHub
+  | { kind: "unknown-show" }
+  | { kind: "unavailable" };
 
 export interface NewsOrganisationShow {
   id: string;
@@ -63,7 +72,7 @@ export function newsShowSearchTerms(input: string): string {
 
 /**
  * Port of RPP `FileKeyFactory.GetFileKey(name)` (Api `newsShowNameSlug`): ASCII letters, digits and spaces survive,
- * a double space is dropped, the rest of the spaces become `_`, lower-cased. The `/news/{slug}` of a show is this
+ * a double space is dropped, the rest of the spaces become `_`, lower-cased. The slug segment of a show (`/news/{outlet}/{slug}`) is this
  * unless RPP stored another key (a `_2` collision suffix, a key kept after a rename), which this copy cannot know:
  * RPP #1651 (a filterable `newsShowSlug` on the search document) retires it here and in the Api.
  */
@@ -77,7 +86,7 @@ export function newsShowSlug(name: string, id: string): string {
   return /[a-zA-Z0-9]/.test(slug.replace(/(_\d+)+$/, "")) ? slug : `id_${id.replaceAll("-", "").slice(0, 12).toLowerCase()}`;
 }
 
-/** What a `/news/{slug}` segment may mean as a show slug: the segment itself, or its words re-joined RPP-style. */
+/** What a `/news/{outlet}/{show}` segment may mean as a show slug: the segment itself, or its words re-joined RPP-style. */
 function newsShowSlugInputs(input: string): string[] {
   return [
     ...new Set([input.trim().toLowerCase(), newsShowNameSlug(input), newsShowNameSlug(input.replace(/[-_]+/g, " "))]),
@@ -89,7 +98,7 @@ function newsShowSlugInputs(input: string): string[] {
  * (trimmed, case-insensitive) wins, because RPP keeps show names unique case-insensitively; otherwise a show whose
  * RPP slug is one of the slug's forms. Null when none matches, or when several different shows tie.
  */
-function showNamed(hits: SearchResult[], slug: string): NewsHub | null {
+function showNamed(hits: SearchResult[], slug: string): NewsShowHub | null {
   const wantedName = slug.trim().toLowerCase();
   const wantedSlugs = newsShowSlugInputs(slug);
   const byName = new Map<string, string>();
@@ -116,8 +125,11 @@ function showNamed(hits: SearchResult[], slug: string): NewsHub | null {
 
 /**
  * Reads the NewsShow side of the news hubs from search (RPP #1616 slice 4 fields on `NewsReport` documents).
- * `/news/{slug}` is one route for both hubs. A show wins over an organisation of the same name (as in the Api's
- * `/pagedetails/news/{name}`); anything that is not a show is an organisation, exactly as before shows existed.
+ * Routes are nested (RPP #1652): `/news/{outlet}` is the organisation hub and `/news/{outlet}/{show}` one of its
+ * shows. A show is only ever looked up inside its organisation; the flat `/news/{show}` form is dropped, so a
+ * show's name in the outlet position is an organisation lookup like any other name.
+ * The outlet is the organisation's display name, matched exactly and case-sensitively (parity with org hubs; Jon,
+ * 2026-12-03: no outlet canonicalisation resolver). Only the show segment is case- and separator-insensitive.
  */
 @Injectable({ providedIn: "root" })
 export class NewsHubService {
@@ -126,47 +138,79 @@ export class NewsHubService {
   private exactNameFilter = true;
 
   /**
-   * Organisation or show. Never throws: search without the show fields (an index that predates them) or any
-   * failure resolves to the organisation hub, which is what `/news/{slug}` always was.
+   * The hub a news URL names. Never throws.
    *
-   * Mirrors the Api's `resolveNewsShow`: a full-text probe of `newsShowName` (searchable-only on Azure) in
-   * relevance order, then the name or RPP-slug gate ({@link showNamed}). D1 holds `newsShowName` filterable, so
-   * when the probe was served by D1 (or failed, engine unknown) an exact `newsShowName eq` lookup is the second
-   * chance; Azure responses never get it (it would be a guaranteed 400). Durable fix: RPP #1651.
+   * - No `show` (`/news/{outlet}`): the organisation hub, which is `seriesName eq outlet` exactly as before shows
+   *   existed. No lookup is made.
+   * - A `show` (`/news/{outlet}/{show}`): the show of that organisation the segment names, else
+   *   `unknown-show`. Never the organisation hub, and never a show of another organisation
+   *   (`/news/ABC/Panorama` is not BBC's Panorama). `unavailable` when search failed and nothing was found.
+   *
+   * Show resolution mirrors the Api's `resolveNewsShow`, narrowed to the organisation: a full-text probe of
+   * `newsShowName` (searchable-only on Azure) in relevance order, then the name or RPP-slug gate
+   * ({@link showNamed}; the exact name beats a slug, several different winners are no winner). D1 holds
+   * `newsShowName` filterable, so when the probe was served by D1 (or failed, engine unknown) an exact
+   * `newsShowName eq` lookup is the second chance; Azure responses never get it (it would be a guaranteed 400).
+   * Durable fix: RPP #1651.
    */
-  async resolve(slug: string): Promise<NewsHub> {
-    const words = newsShowSearchTerms(slug);
-    if (!words) {
+  async resolve(organisation: string, show?: string | null): Promise<NewsHub> {
+    if (show === undefined || show === null) {
       return { kind: "organisation" };
     }
+    const words = newsShowSearchTerms(show);
+    if (!organisation || !words) {
+      return { kind: "unknown-show" };
+    }
     let engine: SearchEngine | undefined;
+    let failed = false;
     try {
-      const probe = await this.search(request(newsShowReportsFilter(), showNameProbeSize, {
-        orderby: "",
-        text: { search: words, searchFields: "newsShowName" },
-      }));
+      const probe = await this.inOrganisation((legacyNames) => this.search(
+        request(newsOrganisationShowReportsFilter(organisation, legacyNames), showNameProbeSize, {
+          orderby: "",
+          text: { search: words, searchFields: "newsShowName" },
+        })
+      ));
       engine = probe.engine;
-      const byText = showNamed(probe.entities, slug);
+      const byText = showNamed(probe.entities, show);
       if (byText) {
         return byText;
       }
-    } catch {
+    } catch (error) {
       // The full-text lookup is best effort; engine stays unknown.
+      failed = !isUnknownSearchFieldError(error);
     }
     if (this.exactNameFilter && engine !== SearchEngine.Azure) {
       try {
-        const byName = showNamed((await this.search(request(newsShowByNameFilter(slug.trim()), 1))).entities, slug);
+        const exact = await this.inOrganisation((legacyNames) => this.search(
+          request(newsShowByNameFilter(organisation, show.trim(), legacyNames), 1)
+        ));
+        const byName = showNamed(exact.entities, show);
         if (byName) {
           return byName;
         }
+        failed = false;
       } catch (error) {
         // Only a 400 is the engine refusing the filter; a 5xx or a dropped connection says nothing about it.
         if (error instanceof HttpErrorResponse && error.status === 400) {
           this.exactNameFilter = false;
+        } else {
+          failed ||= true;
         }
       }
     }
-    return { kind: "organisation" };
+    return failed ? { kind: "unavailable" } : { kind: "unknown-show" };
+  }
+
+  /** Runs a search over an organisation's reports on `seriesName`, once more on `podcastName` when the index has no `seriesName`. */
+  private async inOrganisation<T>(run: (legacyNames: boolean) => Promise<T>): Promise<T> {
+    try {
+      return await run(false);
+    } catch (error) {
+      if (!isUnknownSeriesNameField(error)) {
+        throw error;
+      }
+      return run(true);
+    }
   }
   /**
    * The shows under an organisation, newest report first, read from the newest

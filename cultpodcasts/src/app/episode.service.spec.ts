@@ -153,7 +153,38 @@ describe("EpisodeService", () => {
 });
 
 describe("EpisodeService hub page details", () => {
-  it("asks /pagedetails/news/{name} with the show name encoded the way an organisation name is", async () => {
+  function recorder() {
+    const urls: string[] = [];
+    const episode = new EpisodeService({} as never, {
+      get: (url: string) => {
+        urls.push(url);
+        return of({ title: "x" });
+      },
+    } as never);
+    return { urls, episode };
+  }
+
+  it("asks the nested /pagedetails/news/{outlet}/{show} for a show hub, encoding each name the same way", async () => {
+    const { urls, episode } = recorder();
+    await episode.getHubPageDetailsViaApi("news", "BBC News", "Night Brief");
+    await episode.getHubPageDetailsViaApi("news", "O'Desk", "O'Hara Live");
+    expect(urls.map((url) => new URL(url).pathname)).toEqual([
+      "/pagedetails/news/BBC%20News/Night%20Brief",
+      "/pagedetails/news/O%2527Desk/O%2527Hara%20Live",
+    ]);
+  });
+
+  it("asks /pagedetails/news/{outlet}/{show}/{id} for a report under a show, and /pagedetails/{outlet}/{id} for a desk report", async () => {
+    const { urls, episode } = recorder();
+    await episode.getEpisodeDetailsFromKvViaApi("ep-1", "BBC News", "Night Brief");
+    await episode.getEpisodeDetailsFromKvViaApi("ep-2", "BBC News");
+    expect(urls.map((url) => new URL(url).pathname)).toEqual([
+      "/pagedetails/news/BBC%20News/Night%20Brief/ep-1",
+      "/pagedetails/BBC%20News/ep-2",
+    ]);
+  });
+
+  it("asks /pagedetails/news/{name} for an organisation hub", async () => {
     const urls: string[] = [];
     const episode = new EpisodeService({} as never, {
       get: (url: string) => {

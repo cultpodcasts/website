@@ -494,6 +494,14 @@ describe("SeriesHubComponent", () => {
       expect(oData.getEntities).not.toHaveBeenCalled();
     });
 
+    it("links back to the nested route's outlet when the hub is given one, ahead of the reports' series name", async () => {
+      oData = { getEntitiesWithFacets: vi.fn().mockReturnValue(of(page({ entities: [underShow("1")] }))) };
+      const fixture = await createHub("news", [], showId);
+      fixture.componentRef.setInput("organisation", "Route Desk");
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector(".browse-parent a")?.getAttribute("href")).toBe("/news/Route%20Desk");
+    });
+
     it("offers sorting only on a show hub, even to a curator and an admin", async () => {
       oData = { getEntitiesWithFacets: vi.fn().mockReturnValue(of(page({ entities: [underShow("1")] }))) };
       const fixture = await createHub("news", ["Curator", "Admin"], showId);
@@ -522,8 +530,8 @@ describe("SeriesHubComponent", () => {
       );
       const pills = [...fixture.nativeElement.querySelectorAll("app-news-organisation-shows a.browse-pill")] as HTMLAnchorElement[];
       expect(pills.map((a) => [a.textContent?.trim(), a.getAttribute("href")])).toEqual([
-        ["Night Brief", "/news/Night%20Brief"],
-        ["Late Brief", "/news/Late%20Brief"],
+        ["Night Brief", "/news/Nightly/Night%20Brief"],
+        ["Late Brief", "/news/Nightly/Late%20Brief"],
       ]);
       expect(fixture.nativeElement.querySelector(".browse-parent")).toBeNull();
       const menu = fixture.debugElement.query((el) => el.name === "app-series-hub-menu").componentInstance as { showEdit(): boolean };

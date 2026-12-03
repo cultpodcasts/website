@@ -4,9 +4,10 @@ import { connectCatalogueHubSeo } from "../catalogue-hub-seo";
 import { NewsHubListComponent } from "./news-hub-list.component";
 
 /**
- * `/news/:slug`: one route for both news hubs. The slug is a news organisation (its shows and desk reports)
- * or a NewsShow (only that show's reports); {@link NewsHubListComponent} tells them apart.
- * SEO asks Api `/pagedetails/news/{slug}` for either: the Api resolves organisation vs show from the name.
+ * `/news/:slug` (the organisation: its shows and desk reports) or `/news/:slug/:show` (one of its NewsShows:
+ * only that show's reports), RPP #1652. `slug` is always the outlet; the flat `/news/{show}` is dropped, so a
+ * show name never resolves on its own. {@link NewsHubListComponent} looks the show up inside the organisation.
+ * SEO asks Api `/pagedetails/news/{outlet}` for the organisation, `/pagedetails/news/{outlet}/{show}` for a show.
  */
 @Component({
   selector: "app-news-hub",
@@ -17,6 +18,7 @@ import { NewsHubListComponent } from "./news-hub-list.component";
 export class NewsHubComponent {
   private readonly hubSeo = connectCatalogueHubSeo("news");
   protected readonly slug = this.hubSeo.slug;
+  protected readonly show = this.hubSeo.show;
 
   ngOnInit(): void {
     this.hubSeo.start();

@@ -1,5 +1,5 @@
 @defer {
-  <app-news-hub-list [slug]="slug()" />
+  <app-news-hub-list [slug]="slug()" [show]="show()" />
 } @placeholder {
   <app-site-loading [active]="true" label="Loading news hub" />
 } @error {

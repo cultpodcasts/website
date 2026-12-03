@@ -31,7 +31,7 @@ export interface SearchResult {
    * news organisation; the show hub filters on this id. Absent on desk reports and every other kind.
    */
   newsShowId?: string | null;
-  /** News report only: the NewsShow name, which is the report's page slug (`/news/{newsShowName}/{id}`). */
+  /** News report only: the NewsShow name, the report's show segment (`/news/{seriesName}/{newsShowName}/{id}`, RPP #1652). */
   newsShowName?: string | null;
   /**
    * Owning playable kind for an "Also on YouTube" rail card (`YouTubeAlternate`). Used so
