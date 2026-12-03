@@ -10,8 +10,19 @@ const podcastPrefix = "/podcast/";
 const hubPath = /^\/(news|tv)\/([^/]+)\/?$/;
 /** A TV item path: /tv/{name}/{id}, optional trailing slash. Only a TV show moved to news redirects these. */
 const tvItemPath = /^\/tv\/([^/]+)\/([^/]+)\/?$/;
-/** KV value of a TV show that became a NewsShow (RPP #1616): `news/{new-slug}`. */
-const movedToNews = /^news\/([^/]+)$/;
+/**
+ * KV value of a TV show that became a NewsShow (RPP #1616 / #1652): `news/{org}/{show}`, the show nested under its
+ * organisation. The flat `news/{show}` value written before the nested routes landed is still read during the
+ * transition ({@link movedToNewsFlat}).
+ */
+const movedToNews = /^news\/([^/]+)\/([^/]+)$/;
+/**
+ * Legacy flat value `news/{show}`. Its target `/news/{show}` is a dead end once the flat show route is dropped
+ * (the segment is looked up as an organisation), and the organisation is not in the value, so it cannot be
+ * rewritten to the nested hub. It is kept only so the redirect does not vanish before RPP rewrites the KV value
+ * to `news/{org}/{show}`, which lands right after the nested-routes website PR merges. Remove with that window.
+ */
+const movedToNewsFlat = /^news\/([^/]+)$/;
 
 const guids = new GuidService();
 
@@ -19,9 +30,10 @@ const guids = new GuidService();
  * 301 target for a renamed series, or null.
  * - /podcast/{old}[/…] uses KV key `{old}` and keeps the rest of the path (unchanged behaviour).
  * - /news/{old} and /tv/{old} use KV keys `news/{old}` and `tv/{old}`, written by the admin rename (RPP #1053).
- * - A TV show that became a NewsShow (Panorama, #1616) has KV key `tv/{old}` with value `news/{new}`:
- *   /tv/{old} goes to /news/{new}, and /tv/{old}/{id} to /news/{new}/{id}. The TV episode short id is
- *   re-prefixed as a news report id (the playable GUID is preserved by the migration), so the move is one hop.
+ * - A TV show that became a NewsShow (Panorama, #1616 / #1652) has KV key `tv/{old}` with value `news/{org}/{show}`:
+ *   /tv/{old} goes to /news/{org}/{show}, and /tv/{old}/{id} to /news/{org}/{show}/{id}. The TV episode short id
+ *   is re-prefixed as a news report id (the playable GUID is preserved by the migration), so the move is one hop.
+ *   The legacy flat value `news/{show}` still redirects to the flat `/news/{show}[/{id}]` (see {@link movedToNewsFlat}).
  *   A same-kind rename value (no "/") never redirects item paths, as before.
  */
 export async function renamedSeriesRedirect(url: URL, redirects: RedirectLookup): Promise<URL | null> {
@@ -84,14 +96,21 @@ function decodeName(encoded: string): string | null {
   }
 }
 
-/** `/tv/{old}[/{id}]` to `/news/{new}[/{id}]` when the KV value is `news/{new}`; otherwise null. */
+/**
+ * `/tv/{old}[/{id}]` to `/news/{org}/{show}[/{id}]` when the KV value is `news/{org}/{show}`; the legacy flat value
+ * `news/{show}` gives `/news/{show}[/{id}]`; otherwise null.
+ */
 function movedToNewsTarget(url: URL, value: string | null, encodedId: string | null): URL | null {
-  const newName = value ? movedToNews.exec(value)?.[1] : undefined;
-  if (!newName) {
+  const nested = value ? movedToNews.exec(value) : null;
+  const flat = !nested && value ? movedToNewsFlat.exec(value) : null;
+  const parent = nested
+    ? `${encodeURIComponent(nested[1])}/${encodeURIComponent(nested[2])}`
+    : flat ? encodeURIComponent(flat[1]) : null;
+  if (!parent) {
     return null;
   }
   const id = encodedId === null ? "" : `/${newsReportSegment(encodedId)}`;
-  const target = new URL(`/news/${encodeURIComponent(newName)}${id}`, new URL("/", url));
+  const target = new URL(`/news/${parent}${id}`, new URL("/", url));
   target.search = url.search;
   return target;
 }

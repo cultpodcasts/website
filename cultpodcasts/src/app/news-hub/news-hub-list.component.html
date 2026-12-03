@@ -1,5 +1,20 @@
-@if (resolved()) {
-<app-series-hub [seriesName]="name()" hub="news" [newsShowId]="showId()" />
+@if (hub(); as resolvedHub) {
+@switch (resolvedHub.kind) {
+@case ("unknown-show") {
+<section class="browse-empty">
+  <h2>{{ displayCatalogName(slug()) }} has no show named "{{ displayCatalogName(show()) }}"</h2>
+  <p><a [routerLink]="['/news', slug()]">All of {{ displayCatalogName(slug()) }}</a></p>
+</section>
+}
+@case ("unavailable") {
+<section class="browse-error">
+  <h2>Failed to load this news hub.</h2>
+</section>
+}
+@default {
+<app-series-hub [seriesName]="name()" hub="news" [organisation]="slug()" [newsShowId]="showId()" />
+}
+}
 } @else {
 <app-site-loading [active]="true" label="Loading news hub" />
 }

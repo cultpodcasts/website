@@ -26,7 +26,7 @@ export interface KindEpisodePageState {
 }
 
 export function connectKindEpisode(options: {
-  parentHub: (slug: string) => string[] | null;
+  parentHub: (slug: string, show?: string) => string[] | null;
   seoName: (episode: SearchResult, slug: string) => string;
   contentKind?: string;
 }): KindEpisodePageState {
@@ -48,6 +48,8 @@ export function connectKindEpisode(options: {
   const isEpisode = signal(false);
   const showEpisodeSkeleton = signal(false);
   const parentHub = signal<string[] | null>(null);
+  /** News only (RPP #1652): the `:show` segment of `/news/{outlet}/{show}/{id}`; `slug` stays the outlet. */
+  let show: string | undefined;
 
   if (!isServer) {
     afterNextRender(() => showEpisodeSkeleton.set(true), { injector });
@@ -56,7 +58,8 @@ export function connectKindEpisode(options: {
   const readParams = (params: Record<string, string | undefined>) => {
     const name = params["slug"] ?? "";
     slug.set(name);
-    parentHub.set(options.parentHub(name));
+    show = params["show"] || undefined;
+    parentHub.set(options.parentHub(name, show));
     const episodeId = episodeIdFromRouteQuery(guids, params["query"] ?? "");
     isEpisode.set(episodeId !== "");
     episode.set(undefined);
@@ -96,7 +99,7 @@ export function connectKindEpisode(options: {
         pendingTasks.run(async () => {
           let hadKv = false;
           try {
-            const kv = await episodes.getEpisodeDetailsFromKvViaApi(episodeId, slug());
+            const kv = await episodes.getEpisodeDetailsFromKvViaApi(episodeId, slug(), show);
             if (kv) {
               pageDetails = kv;
               hadKv = true;

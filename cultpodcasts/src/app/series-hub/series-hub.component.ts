@@ -46,15 +46,17 @@ export class SeriesHubComponent {
   readonly seriesName = input.required<string>();
   readonly hub = input.required<"tv" | "news">();
   /**
-   * `/news/{show-slug}` (RPP #1616): the NewsShow whose reports this hub lists, filtered by `newsShowId`
+   * `/news/{outlet}/{show}` (RPP #1616 / #1652): the NewsShow whose reports this hub lists, filtered by `newsShowId`
    * (`seriesName` is the organisation, so `seriesName` cannot pick a show). Unset for an organisation or TV hub.
    */
   readonly newsShowId = input<string | undefined>(undefined);
+  /** The outlet of a nested show hub (its route segment); the reports' `seriesName` is the fallback. */
+  readonly organisation = input<string | undefined>(undefined);
   protected readonly isShowHub = computed(() => this.hub() === "news" && !!this.newsShowId());
   protected readonly isOrganisationHub = computed(() => this.hub() === "news" && !this.newsShowId());
-  /** The organisation a show hub belongs to, from its reports' `seriesName`. */
+  /** The organisation a show hub belongs to: the nested route's outlet, else from its reports' `seriesName`. */
   protected readonly showOrganisation = computed(() =>
-    this.isShowHub() ? this.results().find((hit) => hit.podcastName)?.podcastName ?? "" : "");
+    this.isShowHub() ? this.organisation() || this.results().find((hit) => hit.podcastName)?.podcastName || "" : "");
   protected readonly results = signal<SearchResult[]>([]);
   protected readonly count = signal(0);
   protected readonly isLoading = signal(true);

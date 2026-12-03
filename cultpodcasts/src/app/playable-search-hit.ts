@@ -58,7 +58,7 @@ export function newsShowIdEquals(showId: string): string {
 }
 
 /**
- * `/news/{show-slug}` list: only the reports under one NewsShow. `seriesName` stays the organisation,
+ * `/news/{outlet}/{show}` list: only the reports under one NewsShow. `seriesName` stays the organisation,
  * so the show is identified by `newsShowId`, never by series name.
  */
 export function newsShowHubFilter(showId: string): string {
@@ -66,20 +66,17 @@ export function newsShowHubFilter(showId: string): string {
 }
 
 /**
- * Exact-name probe that tells a show slug from an organisation slug: a report whose `newsShowName` is the slug.
- * `newsShowName` is filterable on D1 but only searchable on Azure, where this filter is a 400.
+ * Exact-name probe for the show a `/news/{outlet}/{show}` segment names, inside that organisation: a report of the
+ * organisation whose `newsShowName` is the segment. `newsShowName` is filterable on D1 but only searchable on
+ * Azure, where this filter is a 400.
  */
-export function newsShowByNameFilter(slug: string): string {
-  return `${contentKindEquals("NewsReport")} and (newsShowName eq '${escapedOData(slug)}')`;
-}
-
-/** Reports that sit under any show: the filter for the full-text show-name probe (Azure `newsShowId` is filterable). */
-export function newsShowReportsFilter(): string {
-  return `${contentKindEquals("NewsReport")} and (newsShowId ne null)`;
+export function newsShowByNameFilter(organisation: string, show: string, legacyNames: boolean): string {
+  return `${newsOrganisationShowReportsFilter(organisation, legacyNames)} and (newsShowName eq '${escapedOData(show)}')`;
 }
 
 /**
- * An organisation's reports that sit under a show: the source of the org hub's list of shows.
+ * An organisation's reports that sit under a show: the source of the org hub's list of shows, and the
+ * candidate set for resolving `/news/{outlet}/{show}` (a show is only ever looked up inside its organisation).
  * Filters on `newsShowId`, which is filterable on both engines (Azure holds `newsShowName` searchable-only).
  */
 export function newsOrganisationShowReportsFilter(organisation: string, legacyNames: boolean): string {

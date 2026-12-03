@@ -22,7 +22,7 @@ describe('connectCatalogueHubSeo', () => {
   let meta: IPageDetails[];
   let pageDetails: ReturnType<typeof vi.fn>;
 
-  function setup(platform: 'server' | 'browser', hub: CatalogueHub, slug: string) {
+  function setup(platform: 'server' | 'browser', hub: CatalogueHub, slug: string, show?: string) {
     hubUnderTest = hub;
     meta = [];
     TestBed.configureTestingModule({
@@ -30,7 +30,7 @@ describe('connectCatalogueHubSeo', () => {
       providers: [
         provideZonelessChangeDetection(),
         { provide: PLATFORM_ID, useValue: platform },
-        { provide: ActivatedRoute, useValue: { params: of({ slug }) } },
+        { provide: ActivatedRoute, useValue: { params: of(show ? { slug, show } : { slug }) } },
         { provide: SeoService, useValue: { AddMetaTags: (d: IPageDetails) => meta.push(d) } },
         { provide: EpisodeService, useValue: { getHubPageDetailsViaApi: pageDetails } }
       ]
@@ -55,7 +55,7 @@ describe('connectCatalogueHubSeo', () => {
     pageDetails.mockResolvedValue(details);
     const host = setup('server', 'news', 'Desk');
     await settle();
-    expect(pageDetails).toHaveBeenCalledWith('news', 'Desk');
+    expect(pageDetails).toHaveBeenCalledWith('news', 'Desk', undefined);
     expect(meta).toEqual([details]);
     expect(host.hubSeo.slug()).toBe('Desk');
   });
@@ -65,7 +65,7 @@ describe('connectCatalogueHubSeo', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     setup('server', 'tv', 'Nightly');
     await settle();
-    expect(pageDetails).toHaveBeenCalledWith('tv', 'Nightly');
+    expect(pageDetails).toHaveBeenCalledWith('tv', 'Nightly', undefined);
     expect(meta).toEqual([{ title: 'Nightly' }]);
   });
 
@@ -76,13 +76,37 @@ describe('connectCatalogueHubSeo', () => {
     expect(meta).toEqual([{ title: 'Desk' }]);
   });
 
-  it('server: a show hub passes the show name to /pagedetails/news/{name} exactly as an organisation hub passes its name', async () => {
+  it('server: a nested show hub asks /pagedetails/news/{outlet}/{show} with the outlet and the show', async () => {
     const details = { title: 'Night Brief', description: 'Night Brief has 4 reports found by CultPodcasts.com' };
     pageDetails.mockResolvedValue(details);
-    const host = setup('server', 'news', 'Night Brief');
+    const host = setup('server', 'news', 'Desk', 'Night Brief');
     await settle();
     expect(pageDetails).toHaveBeenCalledTimes(1);
-    expect(pageDetails).toHaveBeenCalledWith('news', 'Night Brief');
+    expect(pageDetails).toHaveBeenCalledWith('news', 'Desk', 'Night Brief');
     expect(meta).toEqual([details]);
-    expect(host.hubSeo.slug()).toBe('Night Brief');
-  });});
+    expect(host.hubSeo.slug()).toBe('Desk');
+    expect(host.hubSeo.show()).toBe('Night Brief');
+  });
+
+  it('server: a nested show hub the Api refuses (a show the outlet does not have) is titled with the show name, not the outlet', async () => {
+    pageDetails.mockRejectedValue({ status: 400 });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    setup('server', 'news', 'Desk', 'Night Brief');
+    await settle();
+    expect(meta).toEqual([{ title: 'Night Brief' }]);
+  });
+
+  it('browser: a nested show hub sets the show title only and makes no page-details call', async () => {
+    setup('browser', 'news', 'Desk', 'Night Brief');
+    await settle();
+    expect(pageDetails).not.toHaveBeenCalled();
+    expect(meta).toEqual([{ title: 'Night Brief' }]);
+  });
+
+  it('an organisation hub has no show segment', async () => {
+    pageDetails.mockResolvedValue({ title: 'Desk' });
+    const host = setup('server', 'news', 'Desk');
+    await settle();
+    expect(host.hubSeo.show()).toBe('');
+  });
+});

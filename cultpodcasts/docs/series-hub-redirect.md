@@ -89,24 +89,46 @@ An admin rename makes RPP write KV `news/{old}` or `tv/{old}` → `{new}` in the
 - `/news/{old}` and `/tv/{old}` (optional trailing slash, query kept) to `/news/{new}` / `/tv/{new}`.
 - A rename redirects exact hub paths only. `/news/{old}/{id}`, `/tv/{old}/{id}` and `/film/…` are not redirected by a rename (a TV show that moved to news is the exception below).
 - Podcast redirects are unchanged: KV key `{old}`, the rest of the path kept.
-- **A TV show that became a NewsShow** (Panorama, RPP #1616): KV `tv/{old}` = `news/{new}` (the value carries the hub). `/tv/{old}` goes to `/news/{new}`, and `/tv/{old}/{id}` to `/news/{new}/{id}` (query kept). A TV episode short id (`t` prefix) is rewritten as the same playable's news report short id (`n` prefix) so the prefix needs no second 301 (the report page would otherwise 301 the prefix itself). The item redirect is a single hop only when `{new}` is the show's display name, which is the slug the report page canonicalises to (`newsReportSlug`, `movedKindRedirect`, compared case-sensitively): `news/Panorama` lands directly on `/news/Panorama/{n-id}`, while a lowercase value such as `news/panorama` is followed by a second 301 to `/news/Panorama/{n-id}`. Values that are not `news/{name}` never redirect item paths. Example: `tv/bbc-panorama` = `news/Panorama`; the slice 6 migration (RPP #1646) writes the key, this repo only reads it.
+- **A TV show that became a NewsShow** (Panorama, RPP #1616 / #1652): KV 	v/{old} = 
+ews/{org}/{show} (the value carries the nested hub; segments are names, not slugs). /tv/{old} goes to /news/{org}/{show}, and /tv/{old}/{id} to /news/{org}/{show}/{id} (query kept). A TV episode short id (	 prefix) is rewritten as the same playable's news report short id (
+ prefix) so the prefix needs no second 301 (the report page would otherwise 301 the prefix itself). The item redirect is a single hop only when {org} and {show} are the display names the report page canonicalises to (
+ewsReportItemCommands, movedKindRedirect, compared case-sensitively): 
+ews/BBC News/Panorama lands directly on /news/BBC%20News/Panorama/{n-id}, while other casing is followed by a second 301. Values that are not 
+ews/{org}/{show} (or the legacy flat value below) never redirect item paths. Example: 	v/bbc-panorama = 
+ews/BBC News/Panorama; the slice 6 migration (RPP #1646) wrote the flat key and RPP #1652 rewrites it to the nested value, this repo only reads it.
+- **Transition window (flat value):** before RPP rewrites the key, the value is still the flat 
+ews/{show} written by slice 6. kv-redirect.ts still reads it and redirects to the flat /news/{show}[/{id}], because the organisation is not in that value. Since the flat show route is dropped, that target is a dead end (the segment is looked up as an organisation): /tv/{old} lands on an empty hub; /tv/{old}/{id} lands on the report page, whose id lookup then 301s to the nested path. The window closes when RPP flips the KV value right after the nested-routes website PR merges. Remove the flat reading afterwards.
 
 `_routes.json` sends `/news/*` and `/tv/*` to the Worker. Before this they fell through to the prerendered homepage (wrong meta, homepage `ng-state`).
 
-## News show hubs (RPP #1616 slice 5)
+## News routes (RPP #1652: nested outlet / show)
 
-`/news/{slug}` is one route for two hubs. `NewsHubComponent` keeps the server-rendered SEO on the shell (`connectCatalogueHubSeo("news")` asks Api `/pagedetails/news/{slug}`; the Api resolves organisation vs show from the name, so the call is the same for both). The deferred `NewsHubListComponent` then asks `NewsHubService.resolve(slug)`:
+The slice 5 flat `/news/{show}` is replaced by routes nested under the outlet (Jon, 2026-12-03, amending #1616). The outlet segment is the organisation's display name (as org hubs always were); the show segment is a show name or its RPP slug, case- and separator-insensitive.
 
-| Slug is | Probe | List filter |
+| URL | Page |
+|---|---|
+| `/news/{outlet}` | Organisation hub: its shows (strip) and desk reports |
+| `/news/{outlet}/{show}` | Show hub: only that show's reports |
+| `/news/{outlet}/{show}/{id}` | Report under a show |
+| `/news/{outlet}/{id}` | Desk report (a report with no show), unchanged |
+| `/news/{show}` and `/news/{show}/{show-report-id}` | **Dropped.** No alias: `{show}` is looked up as an organisation, so it is an empty organisation hub unless an organisation has that name |
+
+**The 2-segment rule** (`src/app/news-routes.ts`). `/news/{outlet}/{x}` is a desk report or a show hub. The second segment decides: if `isNewsItemId(x)` (it parses as a full GUID, an unprefixed short id or a kind-prefixed short id, exactly the ids the report page accepts) it is a **desk report**; any other segment is a **show hub**. Two URL matchers in `app.routes.ts` (`newsDeskItemMatcher`, `newsShowHubMatcher`) apply the rule before the plain `news/:slug/:show/:query` and `news/:slug` routes; params are always `slug` = outlet, `show`, `query`. The Api's `/pagedetails/news/{outlet}/{second}` applies the same rule. A show named like a 22/23-character base64url string with no spaces would read as an id; real names contain spaces or are shorter.
+
+`NewsHubComponent` keeps the server-rendered SEO on the shell (`connectCatalogueHubSeo("news")` asks Api `/pagedetails/news/{outlet}` for the organisation, `/pagedetails/news/{outlet}/{show}` for a show; an unknown show is a 400 and the title falls back to the show name). The deferred `NewsHubListComponent` then asks `NewsHubService.resolve(outlet, show)`:
+
+| URL is | Lookup | List filter |
 |---|---|---|
-| A NewsShow | the Api's `resolveNewsShow` rules (Api#339): full-text search of `newsShowName` (`searchFields`, relevance order, top 100; Azure holds it searchable-only) using sanitised words of the slug, then a show whose name equals the slug (trimmed, case-insensitive) wins, else the one show whose RPP slug (`FileKeyFactory` port: `todays_brief` finds `Today's Brief`) is a form of the slug. When D1 served the probe, or it failed, an exact `newsShowName eq '{slug}'` filter is the second chance (never sent after an Azure answer; latched off only by a 400). Exactly one match, else the organisation | `contentKind eq 'NewsReport' and newsShowId eq '{id}'` (only that show's reports; `seriesName` is the organisation) |
-| An organisation | no such report (or no show fields, or a search error) | `contentKind eq 'NewsReport' and seriesName eq '{org}'` (shows and desk reports), as before |
+| `/news/{outlet}` | none (anything that is not nested is an organisation, exactly as before shows existed) | `contentKind eq 'NewsReport' and seriesName eq '{outlet}'` (shows and desk reports) |
+| `/news/{outlet}/{show}`, the organisation has that show | the Api's `resolveNewsShow` rules (Api#339) **inside the organisation**: full-text search of `newsShowName` (`searchFields`, relevance order, top 100; Azure holds it searchable-only) over the organisation's show reports (`seriesName eq '{outlet}' and newsShowId ne null`), using sanitised words of the segment; a show whose name equals the segment (trimmed, case-insensitive) wins, else the one show whose RPP slug (`FileKeyFactory` port: `todays_brief` finds `Today's Brief`) is a form of the segment. When D1 served the probe, or it failed, an exact `newsShowName eq '{show}'` filter (same organisation) is the second chance (never sent after an Azure answer; latched off only by a 400). Exactly one match | `contentKind eq 'NewsReport' and newsShowId eq '{id}'` |
+| `/news/{outlet}/{show}`, no such show in the organisation (unknown, another organisation's show, two shows tie) | none matched | **no list**: an empty "has no show named" hub with a link to the organisation. Never the organisation's own list (`unknown-show`) |
+| the lookup itself failed | search error with no match | "Failed to load this news hub" (`unavailable`) |
 
-RPP claims `news-` (organisation) and `newsshow-` (show) file keys separately in `FileKeyClaims`, so a show and an organisation can share a name or slug. The show wins on `/news/{slug}` (as in the Api's `/pagedetails/news/{name}`), shadowing the organisation hub; cross-kind uniqueness and a filterable `newsShowSlug` on the search document (which retires the slug port here and in the Api) are RPP #1651. The slug port cannot know a `_2` collision suffix or a key kept after a rename. The list loads once, after the probe, with the right filter. The show hub is headed with the show's own name, and the tab title is set to it (the shell had set the raw slug).
+RPP claims `news-` (organisation) and `newsshow-` (show) file keys separately in `FileKeyClaims`; because a show is only ever looked up inside its organisation, the cross-kind name collision of the flat route is gone. A filterable `newsShowSlug` on the search document (RPP #1651) retires the slug port here and in the Api. The slug port cannot know a `_2` collision suffix or a key kept after a rename. The list loads once, after the lookup, with the right filter. The show hub is headed with the show's own name, and the tab title is set to it (the shell had set the raw segment).
 
-- **Org hub** shows a **Shows** strip (`NewsOrganisationShowsComponent`) linking to each show's hub. It is read from the newest 100 of the organisation's reports that sit under a show (`newsShowId ne null`, filterable on both engines), so an organisation with more show reports than that can omit a show whose reports are all older; a curator list endpoint would remove that limit.
-- **Show hub** shows **Part of {organisation}** (from the reports' `seriesName`) and the sort menu only. Index / Edit / Submit / Rename call the news-organisation endpoints, so they are hidden (`parentCuration = false`); an Edit NewsShow UI is a follow-up.
-- **Report pages:** a report under a show lives at `/news/{show}/{n-id}` (`newsReportSlug`: show name, else the organisation). Cards, shares and the moved-kind 301 (`movedKindRedirect`) use that slug, so `/news/{org}/{id}` for a show report 301s once to the show path. The id is resolved by the existing report path (name lookup, then id fallback). Desk reports keep `/news/{org}/{id}`.
+- **Org hub** shows a **Shows** strip (`NewsOrganisationShowsComponent`) linking to `/news/{org}/{show}` (`newsShowHubCommands`). It is read from the newest 100 of the organisation's reports that sit under a show (`newsShowId ne null`, filterable on both engines), so an organisation with more show reports than that can omit a show whose reports are all older; a curator list endpoint would remove that limit.
+- **Show hub** shows **Part of {organisation}** (the route's outlet) linking to the organisation hub `/news/{org}`, and the sort menu only. Index / Edit / Submit / Rename call the news-organisation endpoints, so they are hidden (`parentCuration = false`); an Edit NewsShow UI is a follow-up.
+- **Report pages:** a report under a show lives at `/news/{org}/{show}/{n-id}` (`newsReportPageCommands(org, id, show)` / `newsReportItemCommands(hit)`). Cards, shares and the moved-kind 301 (`movedKindRedirect`, `GuidService.movedPlayablePath`) use it, so `/news/{org}/{id}` for a show report, or a report under the wrong show, 301s once to the nested path. SSR meta asks `GET /pagedetails/news/{org}/{show}/{id}` for a show report (the Api refuses a report not under that show and the page canonicalises), `/pagedetails/{org}/{id}` for a desk report. The report page's back link goes to the show hub (`/news/{org}/{show}`) for a show report. The id is resolved by the existing report path (organisation-scoped lookup, then id fallback). Old flat `/news/{show}/{id}` links are not aliased on purpose, but the report page's existing id fallback (it always tolerated a wrong parent name, e.g. after an organisation rename) still canonicalises them to the nested path; that is incidental, not a promised route.
 - The show fields are read from search, not from the `newsshow-{slug}.json` public file: the website has no public-file read path, only `/search` and `/pagedetails`.
 ## Server render and meta
 
@@ -114,13 +136,13 @@ RPP claims `news-` (organisation) and `newsshow-` (show) file keys separately in
 
 ```mermaid
 flowchart TD
-  R["/news/{name} or /tv/{name}"] --> K{"KV news/{name} or tv/{name}?"}
+  R["/news/{outlet}, /news/{outlet}/{show} or /tv/{name}"] --> K{"KV news/{name} or tv/{name}?"}
   K -->|yes| M[301 to the new name]
   K -->|no| S["SSR: connectCatalogueHubSeo"]
-  S --> P["GET Api /pagedetails/{news|tv}/{name}"]
+  S --> P["GET Api /pagedetails/{news|tv}/{name} or /pagedetails/news/{outlet}/{show}"]
   P -->|200| T["title, description, og/twitter image"]
   P -->|400 / error| F["title = name"]
-  I["/news/{name}/{id} or /tv/{name}/{id}"] --> E["SSR: kind-episode-page, /pagedetails/{name}/{id}"]
+  I["/news/{outlet}/{id}, /news/{outlet}/{show}/{id} or /tv/{name}/{id}"] --> E["SSR: kind-episode-page, /pagedetails/{name}/{id} or /pagedetails/news/{outlet}/{show}/{id}"]
 ```
 
 - Hubs: `connectCatalogueHubSeo` (`src/app/catalogue-hub-seo.ts`) calls Api #175's `/pagedetails/{news|tv}/{name}` on the server. The list itself stays in the client `@defer`, so the server renders the loading placeholder.
