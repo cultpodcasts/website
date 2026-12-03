@@ -214,7 +214,9 @@ describe("NewsHubService", () => {
       getEntities.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
       await expect(hub.resolve("Desk News", "Night Brief")).resolves.toEqual({ kind: "unavailable" });
     });
-  });  describe("organisationShows", () => {
+  });
+
+  describe("organisationShows", () => {
     it("lists each show once, newest report first, from the organisation's show reports", async () => {
       const other = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
       getEntities.mockReturnValue(respond(

@@ -128,6 +128,8 @@ function showNamed(hits: SearchResult[], slug: string): NewsShowHub | null {
  * Routes are nested (RPP #1652): `/news/{outlet}` is the organisation hub and `/news/{outlet}/{show}` one of its
  * shows. A show is only ever looked up inside its organisation; the flat `/news/{show}` form is dropped, so a
  * show's name in the outlet position is an organisation lookup like any other name.
+ * The outlet is the organisation's display name, matched exactly and case-sensitively (parity with org hubs; Jon,
+ * 2026-12-03: no outlet canonicalisation resolver). Only the show segment is case- and separator-insensitive.
  */
 @Injectable({ providedIn: "root" })
 export class NewsHubService {

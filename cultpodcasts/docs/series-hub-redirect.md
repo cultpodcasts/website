@@ -89,21 +89,14 @@ An admin rename makes RPP write KV `news/{old}` or `tv/{old}` → `{new}` in the
 - `/news/{old}` and `/tv/{old}` (optional trailing slash, query kept) to `/news/{new}` / `/tv/{new}`.
 - A rename redirects exact hub paths only. `/news/{old}/{id}`, `/tv/{old}/{id}` and `/film/…` are not redirected by a rename (a TV show that moved to news is the exception below).
 - Podcast redirects are unchanged: KV key `{old}`, the rest of the path kept.
-- **A TV show that became a NewsShow** (Panorama, RPP #1616 / #1652): KV 	v/{old} = 
-ews/{org}/{show} (the value carries the nested hub; segments are names, not slugs). /tv/{old} goes to /news/{org}/{show}, and /tv/{old}/{id} to /news/{org}/{show}/{id} (query kept). A TV episode short id (	 prefix) is rewritten as the same playable's news report short id (
- prefix) so the prefix needs no second 301 (the report page would otherwise 301 the prefix itself). The item redirect is a single hop only when {org} and {show} are the display names the report page canonicalises to (
-ewsReportItemCommands, movedKindRedirect, compared case-sensitively): 
-ews/BBC News/Panorama lands directly on /news/BBC%20News/Panorama/{n-id}, while other casing is followed by a second 301. Values that are not 
-ews/{org}/{show} (or the legacy flat value below) never redirect item paths. Example: 	v/bbc-panorama = 
-ews/BBC News/Panorama; the slice 6 migration (RPP #1646) wrote the flat key and RPP #1652 rewrites it to the nested value, this repo only reads it.
-- **Transition window (flat value):** before RPP rewrites the key, the value is still the flat 
-ews/{show} written by slice 6. kv-redirect.ts still reads it and redirects to the flat /news/{show}[/{id}], because the organisation is not in that value. Since the flat show route is dropped, that target is a dead end (the segment is looked up as an organisation): /tv/{old} lands on an empty hub; /tv/{old}/{id} lands on the report page, whose id lookup then 301s to the nested path. The window closes when RPP flips the KV value right after the nested-routes website PR merges. Remove the flat reading afterwards.
+- **A TV show that became a NewsShow** (Panorama, RPP #1616 / #1652): KV `tv/{old}` = `news/{org}/{show}` (the value carries the nested hub; segments are names, not slugs). `/tv/{old}` goes to `/news/{org}/{show}`, and `/tv/{old}/{id}` to `/news/{org}/{show}/{id}` (query kept). A TV episode short id (`t` prefix) is rewritten as the same playable's news report short id (`n` prefix) so the prefix needs no second 301 (the report page would otherwise 301 the prefix itself). The item redirect is a single hop only when `{org}` and `{show}` are the display names the report page canonicalises to (`newsReportItemCommands`, `movedKindRedirect`, compared case-sensitively): `news/BBC News/Panorama` lands directly on `/news/BBC%20News/Panorama/{n-id}`, while other casing is followed by a second 301. Values that are not `news/{org}/{show}` (or the legacy flat value below) never redirect item paths. Example: `tv/bbc-panorama` = `news/BBC News/Panorama`; the slice 6 migration (RPP #1646) wrote the flat key and RPP #1652 rewrites it to the nested value, this repo only reads it.
+- **Transition window (flat value):** before RPP rewrites the key, the value is still the flat `news/{show}` written by slice 6. `kv-redirect.ts` still reads it and redirects to the flat `/news/{show}[/{id}]`, because the organisation is not in that value. Since the flat show route is dropped, that target is a dead end (the segment is looked up as an organisation): `/tv/{old}` lands on an empty hub; `/tv/{old}/{id}` lands on the report page, whose id lookup then 301s to the nested path. The window closes when RPP flips the KV value, which runs immediately after the nested-routes website deploy (Jon, 2026-12-03: accepted, no flat-to-nested lookup mapping in the edge redirect). Remove the flat reading afterwards.
 
 `_routes.json` sends `/news/*` and `/tv/*` to the Worker. Before this they fell through to the prerendered homepage (wrong meta, homepage `ng-state`).
 
 ## News routes (RPP #1652: nested outlet / show)
 
-The slice 5 flat `/news/{show}` is replaced by routes nested under the outlet (Jon, 2026-12-03, amending #1616). The outlet segment is the organisation's display name (as org hubs always were); the show segment is a show name or its RPP slug, case- and separator-insensitive.
+The slice 5 flat `/news/{show}` is replaced by routes nested under the outlet (Jon, 2026-12-03, amending #1616). The outlet segment is the organisation's display name, matched exactly and case-sensitively, as org hubs always were (Jon, 2026-12-03: parity accepted, not a regression; /news/bbc%20news is an empty hub today, so /news/bbc%20news/panorama behaves the same and there is no outlet canonicalisation resolver). The show segment is a show name or its RPP slug, case- and separator-insensitive.
 
 | URL | Page |
 |---|---|
