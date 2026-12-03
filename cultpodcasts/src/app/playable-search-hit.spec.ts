@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from "@angular/common/http";
-import { escapedOData, isUnknownContentKindField, isUnknownSearchFieldError, isUnknownSeriesNameField, nextLegacyNameLatch, normalizePlayableHit, playableSeriesField, podcastNameEquals, rewritePlayableSeriesField, seriesNameEquals, unknownSearchFieldName, contentKindEquals, catalogueHubFilter, subjectsAnySearchIn, transferredSeriesHubFilter, newsShowHubFilter, newsShowByNameFilter, newsOrganisationShowReportsFilter, newsShowIdEquals } from "./playable-search-hit";
+import { escapedOData, isUnknownContentKindField, isUnknownSearchFieldError, isUnknownSeriesNameField, nextLegacyNameLatch, normalizePlayableHit, playableSeriesField, podcastNameEquals, rewritePlayableSeriesField, seriesNameEquals, unknownSearchFieldName, contentKindEquals, catalogueHubFilter, subjectsAnySearchIn, transferredSeriesHubFilter, newsShowHubFilter, newsShowByNameFilter, newsShowReportsFilter, newsOrganisationShowReportsFilter, newsShowIdEquals } from "./playable-search-hit";
 import { SearchResult } from "./search-result.interface";
 
 describe("playable search hits", () => {
@@ -141,17 +141,21 @@ describe("news show filters (RPP #1616)", () => {
     expect(newsShowHubFilter("abc")).not.toContain("seriesName");
   });
 
-  it("probes a slug as a show name and escapes quotes", () => {
+  it("probes a slug as an exact show name and escapes quotes", () => {
     expect(newsShowByNameFilter("Night Brief")).toBe("(contentKind eq 'NewsReport') and (newsShowName eq 'Night Brief')");
     expect(newsShowByNameFilter("O'Hara")).toBe("(contentKind eq 'NewsReport') and (newsShowName eq 'O''Hara')");
   });
 
+  it("selects reports under any show by the filterable newsShowId", () => {
+    expect(newsShowReportsFilter()).toBe("(contentKind eq 'NewsReport') and (newsShowId ne null)");
+  });
+
   it("finds an organisation's reports that sit under a show on the live or legacy series field", () => {
     expect(newsOrganisationShowReportsFilter("Desk", false)).toBe(
-      "(contentKind eq 'NewsReport') and (seriesName eq 'Desk') and (newsShowName ne null)"
+      "(contentKind eq 'NewsReport') and (seriesName eq 'Desk') and (newsShowId ne null)"
     );
     expect(newsOrganisationShowReportsFilter("Desk", true)).toBe(
-      "(contentKind eq 'NewsReport') and (podcastName eq 'Desk') and (newsShowName ne null)"
+      "(contentKind eq 'NewsReport') and (podcastName eq 'Desk') and (newsShowId ne null)"
     );
   });
 });

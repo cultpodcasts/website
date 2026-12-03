@@ -13,7 +13,7 @@ import { IPageDetails } from '../page-details.interface';
 const showId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 describe('NewsHubComponent', () => {
-  let searches: { filter?: string }[];
+  let searches: { filter?: string; search?: string; searchFields?: string }[];
   let listed: { filter?: string }[];
   let titles: string[];
   let params: BehaviorSubject<{ slug: string }>;
@@ -55,10 +55,10 @@ describe('NewsHubComponent', () => {
         {
           provide: ODataService,
           useValue: {
-            getEntities: (_url: string, request: { filter?: string }) => {
+            getEntities: (_url: string, request: { filter?: string; search?: string; searchFields?: string }) => {
               searches.push(request);
-              const probe = /\(newsShowName eq '([^']*)'\)/.exec(request.filter ?? '');
-              const show = probe ? opts.shows[probe[1]] : undefined;
+              // The show probe is a full-text search of the slug's words; the shows strip is a filter.
+              const show = request.searchFields ? opts.shows[request.search ?? ''] : undefined;
               const entities = show ? [report({ newsShowId: show.id, newsShowName: show.name })] : [];
               return of({ status: 200, metadata: new Map<string, number>(), entities });
             },
@@ -90,8 +90,12 @@ describe('NewsHubComponent', () => {
   async function renderList(fixture: ReturnType<typeof TestBed.createComponent<NewsHubComponent>>) {
     const [hub] = await fixture.getDeferBlocks();
     await hub.render(DeferBlockState.Complete);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    // The slug lookup is promise-based work Angular does not track: let it settle between change detections.
+    for (let i = 0; i < 3; i++) {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
     fixture.detectChanges();
   }
 
@@ -112,7 +116,7 @@ describe('NewsHubComponent', () => {
     const fixture = TestBed.createComponent(NewsHubComponent);
     fixture.detectChanges();
     await renderList(fixture);
-    expect(searches[0].filter).toContain("(newsShowName eq 'Desk')");
+    expect(searches[0].search).toBe('Desk');
     expect(listed).toHaveLength(1);
     expect(listed[0].filter).toBe("(contentKind eq 'NewsReport') and (seriesName eq 'Desk')");
     expect(fixture.nativeElement.textContent).toContain('Desk has 1 report');
@@ -131,6 +135,16 @@ describe('NewsHubComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Night Brief has 1 report');
     expect(fixture.nativeElement.textContent).toContain('Part of Desk');
     expect(fixture.nativeElement.querySelector('app-news-organisation-shows')).toBeNull();
+  });
+
+  it('serves a lower-case slug as the show and headlines it with the show name', async () => {
+    params = new BehaviorSubject({ slug: 'night-brief' });
+    configure({ shows: { 'night brief': { id: showId, name: 'Night Brief' } } });
+    const fixture = TestBed.createComponent(NewsHubComponent);
+    fixture.detectChanges();
+    await renderList(fixture);
+    expect(listed.at(-1)?.filter).toBe(`(contentKind eq 'NewsReport') and (newsShowId eq '${showId}')`);
+    expect(fixture.nativeElement.textContent).toContain('Night Brief has 1 report');
   });
 
   it('loads the list once, after the slug is resolved, and never with the wrong filter first', async () => {

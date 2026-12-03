@@ -99,12 +99,12 @@ An admin rename makes RPP write KV `news/{old}` or `tv/{old}` → `{new}` in the
 
 | Slug is | Probe | List filter |
 |---|---|---|
-| A NewsShow | search `NewsReport` with `newsShowName eq '{slug}'` returns a report with `newsShowId` | `contentKind eq 'NewsReport' and newsShowId eq '{id}'` (only that show's reports; `seriesName` is the organisation) |
+| A NewsShow | a show report whose `newsShowName` is the slug (case and `-`/`_`/space ignored, so `/news/panorama` finds `Panorama`), found by full-text search of `newsShowName` (Azure holds it searchable-only), else by exact `newsShowName eq '{slug}'` (D1 holds it filterable; latched off once refused). Exactly one matching show, else the organisation | `contentKind eq 'NewsReport' and newsShowId eq '{id}'` (only that show's reports; `seriesName` is the organisation) |
 | An organisation | no such report (or no show fields, or a search error) | `contentKind eq 'NewsReport' and seriesName eq '{org}'` (shows and desk reports), as before |
 
-Organisation and show keys are globally unique (`newsshow-` file keys share the organisation namespace), so a slug is never both. The list loads once, after the probe, with the right filter.
+Organisation and show keys are globally unique (`newsshow-` file keys share the organisation namespace), so a slug is never both. The list loads once, after the probe, with the right filter, and the show hub is headed with the show's own name. Names whose RPP slug differs by punctuation are not matched; the durable fix is a filterable `newsShowSlug` (RPP #1651).
 
-- **Org hub** shows a **Shows** strip (`NewsOrganisationShowsComponent`) linking to each show's hub. It is read from the newest 100 of the organisation's reports that sit under a show (`newsShowName ne null`), so an organisation with more show reports than that can omit a show whose reports are all older; a curator list endpoint would remove that limit.
+- **Org hub** shows a **Shows** strip (`NewsOrganisationShowsComponent`) linking to each show's hub. It is read from the newest 100 of the organisation's reports that sit under a show (`newsShowId ne null`, filterable on both engines), so an organisation with more show reports than that can omit a show whose reports are all older; a curator list endpoint would remove that limit.
 - **Show hub** shows **Part of {organisation}** (from the reports' `seriesName`) and the sort menu only. Index / Edit / Submit / Rename call the news-organisation endpoints, so they are hidden (`parentCuration = false`); an Edit NewsShow UI is a follow-up.
 - **Report pages:** a report under a show lives at `/news/{show}/{n-id}` (`newsReportSlug`: show name, else the organisation). Cards, shares and the moved-kind 301 (`movedKindRedirect`) use that slug, so `/news/{org}/{id}` for a show report 301s once to the show path. The id is resolved by the existing report path (name lookup, then id fallback). Desk reports keep `/news/{org}/{id}`.
 - The show fields are read from search, not from the `newsshow-{slug}.json` public file: the website has no public-file read path, only `/search` and `/pagedetails`.

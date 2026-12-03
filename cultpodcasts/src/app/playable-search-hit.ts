@@ -66,16 +66,24 @@ export function newsShowHubFilter(showId: string): string {
 }
 
 /**
- * Probe that tells a show slug from an organisation slug: a report whose `newsShowName` is the slug.
- * Show and organisation keys are globally unique, so a hit means the slug is a show.
+ * Exact-name probe that tells a show slug from an organisation slug: a report whose `newsShowName` is the slug.
+ * `newsShowName` is filterable on D1 but only searchable on Azure, where this filter is a 400.
  */
 export function newsShowByNameFilter(slug: string): string {
   return `${contentKindEquals("NewsReport")} and (newsShowName eq '${escapedOData(slug)}')`;
 }
 
-/** An organisation's reports that sit under a show: the source of the org hub's list of shows. */
+/** Reports that sit under any show: the filter for the full-text show-name probe (Azure `newsShowId` is filterable). */
+export function newsShowReportsFilter(): string {
+  return `${contentKindEquals("NewsReport")} and (newsShowId ne null)`;
+}
+
+/**
+ * An organisation's reports that sit under a show: the source of the org hub's list of shows.
+ * Filters on `newsShowId`, which is filterable on both engines (Azure holds `newsShowName` searchable-only).
+ */
 export function newsOrganisationShowReportsFilter(organisation: string, legacyNames: boolean): string {
-  return `${catalogueHubFilter(organisation, "news", legacyNames)} and (newsShowName ne null)`;
+  return `${catalogueHubFilter(organisation, "news", legacyNames)} and (newsShowId ne null)`;
 }
 
 /**

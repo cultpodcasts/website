@@ -36,21 +36,59 @@ describe("NewsHubService", () => {
   });
 
   describe("resolve", () => {
-    it("is a show when a report carries the slug as its newsShowName, with the show's id for the hub filter", async () => {
-      getEntities.mockReturnValue(respond(report({ newsShowId: showId, newsShowName: "Night Brief" })));
-      await expect(service().resolve("Night Brief")).resolves.toEqual({
-        kind: "show",
-        showId,
-        showName: "Night Brief",
-      });
+    const textHit = report({ newsShowId: showId, newsShowName: "Night Brief" });
+
+    it("is a show when the full-text probe finds a show named the slug, with its id for the hub filter", async () => {
+      getEntities.mockReturnValue(respond(textHit));
+      await expect(service().resolve("Night Brief")).resolves.toEqual({ kind: "show", showId, showName: "Night Brief" });
+      expect(getEntities).toHaveBeenCalledTimes(1);
       const request = getEntities.mock.calls[0][1];
-      expect(request.filter).toBe("(contentKind eq 'NewsReport') and (newsShowName eq 'Night Brief')");
-      expect(request.top).toBe(1);
+      expect(request.search).toBe("Night Brief");
+      expect(request.searchFields).toBe("newsShowName");
+      expect(request.filter).toBe("(contentKind eq 'NewsReport') and (newsShowId ne null)");
     });
 
-    it("is an organisation when no report is under a show of that name", async () => {
-      getEntities.mockReturnValue(respond());
-      await expect(service().resolve("Desk News")).resolves.toEqual({ kind: "organisation" });
+    it("finds the show from a lower-case or separated slug and uses the show's own name", async () => {
+      for (const slug of ["night brief", "night-brief", "night_brief", "NIGHT-BRIEF"]) {
+        getEntities.mockReturnValue(respond(textHit));
+        await expect(service().resolve(slug)).resolves.toEqual({ kind: "show", showId, showName: "Night Brief" });
+        expect(getEntities.mock.calls.at(-1)?.[1].search).toBe(slug.replace(/[-_]+/g, " "));
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it("ignores hits for other shows and picks the one named the slug", async () => {
+      const other = report({ newsShowId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", newsShowName: "Night Brief Extra" });
+      getEntities.mockReturnValue(respond(other, textHit, other));
+      await expect(service().resolve("night brief")).resolves.toMatchObject({ kind: "show", showId });
+    });
+
+    it("does not guess between two different shows with the same key, and falls to the exact name", async () => {
+      const twin = report({ newsShowId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", newsShowName: "Night-Brief" });
+      getEntities
+        .mockReturnValueOnce(respond(textHit, twin))
+        .mockReturnValue(respond(textHit));
+      await expect(service().resolve("Night Brief")).resolves.toMatchObject({ kind: "show", showId });
+      expect(getEntities.mock.calls[1][1].filter).toBe("(contentKind eq 'NewsReport') and (newsShowName eq 'Night Brief')");
+      expect(getEntities.mock.calls[1][1].top).toBe(1);
+    });
+
+    it("uses the exact name filter when the full-text probe finds nothing (D1 holds the name filterable)", async () => {
+      getEntities.mockReturnValueOnce(respond()).mockReturnValue(respond(textHit));
+      await expect(service().resolve("Night Brief")).resolves.toEqual({ kind: "show", showId, showName: "Night Brief" });
+      expect(getEntities).toHaveBeenCalledTimes(2);
+    });
+
+    it("is an organisation when neither lookup finds a show, and does not repeat a refused exact filter", async () => {
+      getEntities.mockImplementation((_url: string, request: { searchFields?: string }) =>
+        request.searchFields
+          ? respond()
+          : throwError(() => new HttpErrorResponse({ status: 400, error: { error: { message: "The field 'newsShowName' is not filterable." } } })));
+      const hub = service();
+      await expect(hub.resolve("Desk News")).resolves.toEqual({ kind: "organisation" });
+      expect(getEntities).toHaveBeenCalledTimes(2);
+      await expect(hub.resolve("Desk News")).resolves.toEqual({ kind: "organisation" });
+      expect(getEntities).toHaveBeenCalledTimes(3);
     });
 
     it("is an organisation for a hit that carries no show id", async () => {
@@ -58,10 +96,10 @@ describe("NewsHubService", () => {
       await expect(service().resolve("Night Brief")).resolves.toEqual({ kind: "organisation" });
     });
 
-    it("escapes quotes in the slug", async () => {
+    it("keeps quotes in the slug out of the OData filter", async () => {
       getEntities.mockReturnValue(respond());
       await service().resolve("O'Hara Live");
-      expect(getEntities.mock.calls[0][1].filter).toBe(
+      expect(getEntities.mock.calls[1][1].filter).toBe(
         "(contentKind eq 'NewsReport') and (newsShowName eq 'O''Hara Live')"
       );
     });
@@ -82,7 +120,6 @@ describe("NewsHubService", () => {
       expect(getEntities).not.toHaveBeenCalled();
     });
   });
-
   describe("organisationShows", () => {
     it("lists each show once, newest report first, from the organisation's show reports", async () => {
       const other = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -99,7 +136,7 @@ describe("NewsHubService", () => {
       ]);
       const request = getEntities.mock.calls[0][1];
       expect(request.filter).toBe(
-        "(contentKind eq 'NewsReport') and (seriesName eq 'Desk News') and (newsShowName ne null)"
+        "(contentKind eq 'NewsReport') and (seriesName eq 'Desk News') and (newsShowId ne null)"
       );
       expect(request.orderby).toBe("release desc");
       expect(request.top).toBe(organisationShowsSampleSize);
@@ -114,7 +151,7 @@ describe("NewsHubService", () => {
         .mockReturnValue(respond(report({ newsShowId: showId, newsShowName: "Night Brief" })));
       await expect(service().organisationShows("Desk News")).resolves.toEqual([{ id: showId, name: "Night Brief" }]);
       expect(getEntities.mock.calls[1][1].filter).toBe(
-        "(contentKind eq 'NewsReport') and (podcastName eq 'Desk News') and (newsShowName ne null)"
+        "(contentKind eq 'NewsReport') and (podcastName eq 'Desk News') and (newsShowId ne null)"
       );
     });
 

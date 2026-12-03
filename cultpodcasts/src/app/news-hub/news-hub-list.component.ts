@@ -18,6 +18,11 @@ export class NewsHubListComponent {
   readonly slug = input.required<string>();
   private readonly hub = signal<NewsHub | null>(null);
   protected readonly resolved = computed(() => this.hub() !== null);
+  /** The show's own name for its heading (the URL may be a lower-case slug), else the slug. */
+  protected readonly name = computed(() => {
+    const hub = this.hub();
+    return hub?.kind === "show" ? hub.showName : this.slug();
+  });
   protected readonly showId = computed(() => {
     const hub = this.hub();
     return hub?.kind === "show" ? hub.showId : undefined;
