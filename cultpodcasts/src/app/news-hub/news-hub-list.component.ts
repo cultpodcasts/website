@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { SeriesHubComponent } from "../series-hub/series-hub.component";
 import { SiteLoadingComponent } from "../site-loading/site-loading.component";
 import { NewsHub, NewsHubService } from "../news-hub.service";
+import { SeoService } from "../seo.service";
 
 /**
  * Resolves `/news/{slug}` to an organisation or a show, then renders the hub list for it. The list waits for
@@ -28,6 +29,7 @@ export class NewsHubListComponent {
     return hub?.kind === "show" ? hub.showId : undefined;
   });
   private readonly news = inject(NewsHubService);
+  private readonly seo = inject(SeoService);
   private resolving = "";
 
   constructor() {
@@ -42,6 +44,10 @@ export class NewsHubListComponent {
         // Ignore a slow answer for a slug the page has since left.
         if (this.resolving === slug) {
           this.hub.set(hub);
+          // The shell titled the tab with the raw route slug; a show is titled with its own name, as SSR does.
+          if (hub.kind === "show" && hub.showName !== slug) {
+            this.seo.AddMetaTags({ title: hub.showName });
+          }
         }
       });
     });

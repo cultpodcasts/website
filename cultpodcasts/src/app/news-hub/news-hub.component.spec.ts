@@ -145,6 +145,17 @@ describe('NewsHubComponent', () => {
     await renderList(fixture);
     expect(listed.at(-1)?.filter).toBe(`(contentKind eq 'NewsReport') and (newsShowId eq '${showId}')`);
     expect(fixture.nativeElement.textContent).toContain('Night Brief has 1 report');
+    // The shell titles the tab with the raw slug; the resolved show then retitles it with its own name.
+    expect(titles).toEqual(['night-brief', 'Night Brief']);
+  });
+
+  it('leaves the shell title alone when the slug already is the show name or an organisation', async () => {
+    params = new BehaviorSubject({ slug: 'Night Brief' });
+    configure({ shows: { 'Night Brief': { id: showId, name: 'Night Brief' } } });
+    const fixture = TestBed.createComponent(NewsHubComponent);
+    fixture.detectChanges();
+    await renderList(fixture);
+    expect(titles).toEqual(['Night Brief']);
   });
 
   it('loads the list once, after the slug is resolved, and never with the wrong filter first', async () => {

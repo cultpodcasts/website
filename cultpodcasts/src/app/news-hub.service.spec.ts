@@ -4,6 +4,7 @@ import { of, throwError } from "rxjs";
 import { NewsHubService, organisationShowsSampleSize } from "./news-hub.service";
 import { ODataService } from "./odata.service";
 import { SearchResult } from "./search-result.interface";
+import { SearchEngine } from "./search-engine.enum";
 
 describe("NewsHubService", () => {
   const showId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -22,8 +23,12 @@ describe("NewsHubService", () => {
     };
   }
 
+  function respondOn(searchEngine: SearchEngine, ...entities: SearchResult[]) {
+    return of({ status: 200, metadata: new Map<string, number>(), entities, searchEngine });
+  }
+
   function respond(...entities: SearchResult[]) {
-    return of({ status: 200, metadata: new Map<string, number>(), entities });
+    return respondOn(SearchEngine.Azure, ...entities);
   }
 
   function service(): NewsHubService {
@@ -37,6 +42,11 @@ describe("NewsHubService", () => {
 
   describe("resolve", () => {
     const textHit = report({ newsShowId: showId, newsShowName: "Night Brief" });
+    const otherId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const badRequest = () => throwError(() => new HttpErrorResponse({
+      status: 400,
+      error: { error: { message: "The field 'newsShowName' is not filterable." } },
+    }));
 
     it("is a show when the full-text probe finds a show named the slug, with its id for the hub filter", async () => {
       getEntities.mockReturnValue(respond(textHit));
@@ -48,6 +58,14 @@ describe("NewsHubService", () => {
       expect(request.filter).toBe("(contentKind eq 'NewsReport') and (newsShowId ne null)");
     });
 
+    it("probes in relevance order over 100 reports, so a quiet show is not pushed out by prolific ones", async () => {
+      getEntities.mockReturnValue(respond(textHit));
+      await service().resolve("Night Brief");
+      const request = getEntities.mock.calls[0][1];
+      expect(request.orderby).toBe("");
+      expect(request.top).toBe(100);
+    });
+
     it("finds the show from a lower-case or separated slug and uses the show's own name", async () => {
       for (const slug of ["night brief", "night-brief", "night_brief", "NIGHT-BRIEF"]) {
         getEntities.mockReturnValue(respond(textHit));
@@ -57,33 +75,93 @@ describe("NewsHubService", () => {
       }
     });
 
+    it("finds a show whose name has punctuation from its RPP slug form", async () => {
+      const tonights = report({ newsShowId: showId, newsShowName: "Today's Brief" });
+      for (const slug of ["todays_brief", "todays-brief", "Todays Brief", "Today's Brief"]) {
+        getEntities.mockReturnValue(respond(tonights));
+        await expect(service().resolve(slug)).resolves.toEqual({ kind: "show", showId, showName: "Today's Brief" });
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it("finds a show with a non-Latin name by name, and by its id_ slug", async () => {
+      const hit = report({ newsShowId: showId, newsShowName: "新聞" });
+      getEntities.mockReturnValue(respond(hit));
+      await expect(service().resolve("新聞")).resolves.toEqual({ kind: "show", showId, showName: "新聞" });
+      TestBed.resetTestingModule();
+      getEntities.mockReturnValue(respond(hit));
+      await expect(service().resolve("id_bbbbbbbbbbbb")).resolves.toEqual({ kind: "show", showId, showName: "新聞" });
+    });
+
     it("ignores hits for other shows and picks the one named the slug", async () => {
-      const other = report({ newsShowId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", newsShowName: "Night Brief Extra" });
+      const other = report({ newsShowId: otherId, newsShowName: "Night Brief Extra" });
       getEntities.mockReturnValue(respond(other, textHit, other));
       await expect(service().resolve("night brief")).resolves.toMatchObject({ kind: "show", showId });
     });
 
-    it("does not guess between two different shows with the same key, and falls to the exact name", async () => {
-      const twin = report({ newsShowId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", newsShowName: "Night-Brief" });
-      getEntities
-        .mockReturnValueOnce(respond(textHit, twin))
-        .mockReturnValue(respond(textHit));
+    it("lets the exact show name win over a different show whose slug collides, without a second request", async () => {
+      const twin = report({ newsShowId: otherId, newsShowName: "Night-Brief" });
+      getEntities.mockReturnValue(respond(twin, textHit));
       await expect(service().resolve("Night Brief")).resolves.toMatchObject({ kind: "show", showId });
-      expect(getEntities.mock.calls[1][1].filter).toBe("(contentKind eq 'NewsReport') and (newsShowName eq 'Night Brief')");
-      expect(getEntities.mock.calls[1][1].top).toBe(1);
+      expect(getEntities).toHaveBeenCalledTimes(1);
     });
 
-    it("uses the exact name filter when the full-text probe finds nothing (D1 holds the name filterable)", async () => {
-      getEntities.mockReturnValueOnce(respond()).mockReturnValue(respond(textHit));
+    it("does not guess between two shows that share a slug when no name is exact", async () => {
+      const bang = report({ newsShowId: otherId, newsShowName: "Night Brief!" });
+      getEntities.mockReturnValue(respond(textHit, bang));
+      await expect(service().resolve("night_brief")).resolves.toEqual({ kind: "organisation" });
+    });
+
+    it("sends only sanitised words, keeping an in-word apostrophe, and skips the probe when none remain", async () => {
+      getEntities.mockReturnValue(respond());
+      await service().resolve("Don't \"Stop\" (now)* +x|y?");
+      expect(getEntities.mock.calls[0][1].search).toBe("Don't Stop now x y");
+      getEntities.mockClear();
+      TestBed.resetTestingModule();
+      for (const slug of ["---", "_ _", "\"*()", "'", ""]) {
+        await expect(service().resolve(slug)).resolves.toEqual({ kind: "organisation" });
+        TestBed.resetTestingModule();
+      }
+      expect(getEntities).not.toHaveBeenCalled();
+    });
+
+    it("never sends the exact name filter when Azure answered the probe (it would be a guaranteed 400)", async () => {
+      getEntities.mockReturnValue(respond());
+      await expect(service().resolve("Desk News")).resolves.toEqual({ kind: "organisation" });
+      expect(getEntities).toHaveBeenCalledTimes(1);
+    });
+
+    it("uses the exact name filter when D1 answered the probe and found nothing", async () => {
+      getEntities.mockReturnValueOnce(respondOn(SearchEngine.D1)).mockReturnValue(respondOn(SearchEngine.D1, textHit));
       await expect(service().resolve("Night Brief")).resolves.toEqual({ kind: "show", showId, showName: "Night Brief" });
+      expect(getEntities).toHaveBeenCalledTimes(2);
+      const exact = getEntities.mock.calls[1][1];
+      expect(exact.filter).toBe("(contentKind eq 'NewsReport') and (newsShowName eq 'Night Brief')");
+      expect(exact.top).toBe(1);
+    });
+
+    it("keeps quotes in the slug out of the OData filter", async () => {
+      getEntities.mockReturnValue(respondOn(SearchEngine.D1));
+      await service().resolve("O'Hara Live");
+      expect(getEntities.mock.calls[1][1].filter).toBe(
+        "(contentKind eq 'NewsReport') and (newsShowName eq 'O''Hara Live')"
+      );
+    });
+
+    it("tries the exact name filter when the probe failed (engine unknown), and a 503 never disables it", async () => {
+      getEntities.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      const hub = service();
+      await expect(hub.resolve("Night Brief")).resolves.toEqual({ kind: "organisation" });
+      expect(getEntities).toHaveBeenCalledTimes(2);
+      getEntities.mockClear();
+      getEntities.mockReturnValueOnce(respondOn(SearchEngine.D1)).mockReturnValue(respondOn(SearchEngine.D1, textHit));
+      await expect(hub.resolve("Night Brief")).resolves.toMatchObject({ kind: "show", showId });
       expect(getEntities).toHaveBeenCalledTimes(2);
     });
 
-    it("is an organisation when neither lookup finds a show, and does not repeat a refused exact filter", async () => {
+    it("stops sending the exact name filter after a 400 refused it", async () => {
       getEntities.mockImplementation((_url: string, request: { searchFields?: string }) =>
-        request.searchFields
-          ? respond()
-          : throwError(() => new HttpErrorResponse({ status: 400, error: { error: { message: "The field 'newsShowName' is not filterable." } } })));
+        request.searchFields ? respondOn(SearchEngine.D1) : badRequest());
       const hub = service();
       await expect(hub.resolve("Desk News")).resolves.toEqual({ kind: "organisation" });
       expect(getEntities).toHaveBeenCalledTimes(2);
@@ -96,14 +174,6 @@ describe("NewsHubService", () => {
       await expect(service().resolve("Night Brief")).resolves.toEqual({ kind: "organisation" });
     });
 
-    it("keeps quotes in the slug out of the OData filter", async () => {
-      getEntities.mockReturnValue(respond());
-      await service().resolve("O'Hara Live");
-      expect(getEntities.mock.calls[1][1].filter).toBe(
-        "(contentKind eq 'NewsReport') and (newsShowName eq 'O''Hara Live')"
-      );
-    });
-
     it("falls back to the organisation hub when search has no show fields or fails", async () => {
       getEntities.mockReturnValue(throwError(() => new HttpErrorResponse({
         status: 400,
@@ -113,11 +183,6 @@ describe("NewsHubService", () => {
       await expect(hub.resolve("Night Brief")).resolves.toEqual({ kind: "organisation" });
       getEntities.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
       await expect(hub.resolve("Night Brief")).resolves.toEqual({ kind: "organisation" });
-    });
-
-    it("does not search for an empty slug", async () => {
-      await expect(service().resolve("")).resolves.toEqual({ kind: "organisation" });
-      expect(getEntities).not.toHaveBeenCalled();
     });
   });
   describe("organisationShows", () => {

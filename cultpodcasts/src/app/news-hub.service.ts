@@ -1,9 +1,11 @@
 import { inject, Injectable } from "@angular/core";
+import { HttpErrorResponse } from "@angular/common/http";
 import { firstValueFrom } from "rxjs";
 import { environment } from "../environments/environment";
 import { ODataService } from "./odata.service";
 import { SearchResult } from "./search-result.interface";
 import { SearchRequest } from "./search-request.interface";
+import { SearchEngine } from "./search-engine.enum";
 import {
   isUnknownSeriesNameField,
   newsOrganisationShowReportsFilter,
@@ -24,12 +26,16 @@ export interface NewsOrganisationShow {
 /** Newest show reports read to find an organisation's shows (one page of the search). */
 export const organisationShowsSampleSize = 100;
 
-/** Reports read by the full-text show-name probe: enough for every show whose name shares the slug's words. */
-const showNameProbeSize = 50;
+/** Reports read by the full-text show-name probe; matches Api `resolveNewsShow` (`top: 100`). */
+const showNameProbeSize = 100;
 
-function request(filter: string, top: number, text?: { search: string; searchFields: string }): SearchRequest {
+function request(
+  filter: string,
+  top: number,
+  options: { orderby?: string; text?: { search: string; searchFields: string } } = {}
+): SearchRequest {
   return {
-    search: text?.search ?? "",
+    search: options.text?.search ?? "",
     filter,
     searchMode: "any",
     queryType: "simple",
@@ -37,33 +43,74 @@ function request(filter: string, top: number, text?: { search: string; searchFie
     skip: 0,
     top,
     facets: [],
-    orderby: "release desc",
-    ...(text ? { searchFields: text.searchFields } : {}),
+    orderby: options.orderby ?? "release desc",
+    ...(options.text ? { searchFields: options.text.searchFields } : {}),
   };
 }
 
-/** Case, `-`/`_`/space insensitive form of a show name or slug: `Evening-Brief`, `evening_brief` and `Evening Brief` match. */
-function showKey(value: string): string {
-  return value.trim().toLowerCase().replace(/[-_\s]+/g, " ");
+/**
+ * The words of a slug as full-text query terms (Api `newsShowSearchTerms`). Punctuation and separators become
+ * spaces, so Azure simple-syntax operators never reach the query; an apostrophe between two letters or digits
+ * stays (`Don't`). Empty when nothing searchable remains (`---`).
+ */
+export function newsShowSearchTerms(input: string): string {
+  return input
+    .replace(/[^\p{L}\p{N}']+/gu, " ")
+    .replace(/(?<![\p{L}\p{N}])'+|'+(?![\p{L}\p{N}])/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**
- * The one show among `hits` whose name is the slug (ignoring case and `-`/`_`/space). Null when none matches, or
- * when two different shows match (never guess between them).
+ * Port of RPP `FileKeyFactory.GetFileKey(name)` (Api `newsShowNameSlug`): ASCII letters, digits and spaces survive,
+ * a double space is dropped, the rest of the spaces become `_`, lower-cased. The `/news/{slug}` of a show is this
+ * unless RPP stored another key (a `_2` collision suffix, a key kept after a rename), which this copy cannot know:
+ * RPP #1651 (a filterable `newsShowSlug` on the search document) retires it here and in the Api.
+ */
+export function newsShowNameSlug(name: string): string {
+  return name.replace(/[^a-zA-Z0-9 ]/g, "").replaceAll("  ", "").replaceAll(" ", "_").toLowerCase();
+}
+
+/** The slug RPP stores for a show: the name's slug, else `id_` + 12 hex digits of its id (no ASCII letter or digit). */
+export function newsShowSlug(name: string, id: string): string {
+  const slug = newsShowNameSlug(name);
+  return /[a-zA-Z0-9]/.test(slug.replace(/(_\d+)+$/, "")) ? slug : `id_${id.replaceAll("-", "").slice(0, 12).toLowerCase()}`;
+}
+
+/** What a `/news/{slug}` segment may mean as a show slug: the segment itself, or its words re-joined RPP-style. */
+function newsShowSlugInputs(input: string): string[] {
+  return [
+    ...new Set([input.trim().toLowerCase(), newsShowNameSlug(input), newsShowNameSlug(input.replace(/[-_]+/g, " "))]),
+  ].filter((slug) => slug.length > 0);
+}
+
+/**
+ * The one show among `hits` that the slug names (Api `resolveNewsShow` gate): a show whose name equals the slug
+ * (trimmed, case-insensitive) wins, because RPP keeps show names unique case-insensitively; otherwise a show whose
+ * RPP slug is one of the slug's forms. Null when none matches, or when several different shows tie.
  */
 function showNamed(hits: SearchResult[], slug: string): NewsHub | null {
-  const wanted = showKey(slug);
-  const matches = new Map<string, string>();
+  const wantedName = slug.trim().toLowerCase();
+  const wantedSlugs = newsShowSlugInputs(slug);
+  const byName = new Map<string, string>();
+  const bySlug = new Map<string, string>();
   for (const hit of hits) {
     const name = hit.newsShowName?.trim();
-    if (hit.newsShowId && name && showKey(name) === wanted) {
-      matches.set(hit.newsShowId, name);
+    if (!hit.newsShowId || !name) {
+      continue;
+    }
+    if (name.toLowerCase() === wantedName) {
+      byName.set(hit.newsShowId, name);
+    }
+    if (wantedSlugs.includes(newsShowSlug(name, hit.newsShowId))) {
+      bySlug.set(hit.newsShowId, name);
     }
   }
-  if (matches.size !== 1) {
+  const matched = byName.size > 0 ? byName : bySlug;
+  if (matched.size !== 1) {
     return null;
   }
-  const [showId, showName] = [...matches][0];
+  const [showId, showName] = [...matched][0];
   return { kind: "show", showId, showName };
 }
 
@@ -75,47 +122,52 @@ function showNamed(hits: SearchResult[], slug: string): NewsHub | null {
 @Injectable({ providedIn: "root" })
 export class NewsHubService {
   private readonly oData = inject(ODataService);
-  /** False once the exact `newsShowName` filter has been refused (Azure holds it searchable-only), so later lookups skip it. */
+  /** False once the exact `newsShowName` filter has been refused with a 400, so later lookups skip it. */
   private exactNameFilter = true;
 
   /**
    * Organisation or show. Never throws: search without the show fields (an index that predates them) or any
    * failure resolves to the organisation hub, which is what `/news/{slug}` always was.
    *
-   * The slug is a show when a show's name is the slug (ignoring case and `-`/`_`/space, so `/news/panorama`
-   * finds `Panorama`). Two lookups, because the engines differ: Azure holds `newsShowName` as a searchable-only
-   * field (full-text with `searchFields`), D1 as a filterable one (exact `eq`). RPP's slug rules for names with
-   * punctuation are not copied here; the durable fix is a filterable `newsShowSlug` (RPP #1651).
+   * Mirrors the Api's `resolveNewsShow`: a full-text probe of `newsShowName` (searchable-only on Azure) in
+   * relevance order, then the name or RPP-slug gate ({@link showNamed}). D1 holds `newsShowName` filterable, so
+   * when the probe was served by D1 (or failed, engine unknown) an exact `newsShowName eq` lookup is the second
+   * chance; Azure responses never get it (it would be a guaranteed 400). Durable fix: RPP #1651.
    */
   async resolve(slug: string): Promise<NewsHub> {
-    if (!slug) {
+    const words = newsShowSearchTerms(slug);
+    if (!words) {
       return { kind: "organisation" };
     }
+    let engine: SearchEngine | undefined;
     try {
-      const searched = await this.search(request(newsShowReportsFilter(), showNameProbeSize, {
-        search: slug.replace(/[-_]+/g, " ").trim(),
-        searchFields: "newsShowName",
+      const probe = await this.search(request(newsShowReportsFilter(), showNameProbeSize, {
+        orderby: "",
+        text: { search: words, searchFields: "newsShowName" },
       }));
-      const byText = showNamed(searched, slug);
+      engine = probe.engine;
+      const byText = showNamed(probe.entities, slug);
       if (byText) {
         return byText;
       }
     } catch {
-      // The full-text lookup is best effort; the exact name is tried next.
+      // The full-text lookup is best effort; engine stays unknown.
     }
-    if (this.exactNameFilter) {
+    if (this.exactNameFilter && engine !== SearchEngine.Azure) {
       try {
-        const byName = showNamed(await this.search(request(newsShowByNameFilter(slug), 1)), slug);
+        const byName = showNamed((await this.search(request(newsShowByNameFilter(slug.trim()), 1))).entities, slug);
         if (byName) {
           return byName;
         }
-      } catch {
-        this.exactNameFilter = false;
+      } catch (error) {
+        // Only a 400 is the engine refusing the filter; a 5xx or a dropped connection says nothing about it.
+        if (error instanceof HttpErrorResponse && error.status === 400) {
+          this.exactNameFilter = false;
+        }
       }
     }
     return { kind: "organisation" };
   }
-
   /**
    * The shows under an organisation, newest report first, read from the newest
    * {@link organisationShowsSampleSize} reports that sit under a show. An organisation with more show
@@ -128,9 +180,9 @@ export class NewsHubService {
     let legacyNames = false;
     for (;;) {
       try {
-        return distinctShows(await this.search(
+        return distinctShows((await this.search(
           request(newsOrganisationShowReportsFilter(organisation, legacyNames), organisationShowsSampleSize)
-        ));
+        )).entities);
       } catch (error) {
         if (!legacyNames && isUnknownSeriesNameField(error)) {
           legacyNames = true;
@@ -141,12 +193,12 @@ export class NewsHubService {
     }
   }
 
-  private async search(searchRequest: SearchRequest): Promise<SearchResult[]> {
+  private async search(searchRequest: SearchRequest): Promise<{ entities: SearchResult[]; engine: SearchEngine }> {
     const data = await firstValueFrom(this.oData.getEntities<SearchResult>(
       new URL("/search", environment.api).toString(),
       searchRequest
     ));
-    return data.entities;
+    return { entities: data.entities, engine: data.searchEngine };
   }
 }
 

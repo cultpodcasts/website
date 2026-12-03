@@ -95,6 +95,14 @@ describe('renamedSeriesRedirect: a TV show that became a NewsShow (RPP #1616)', 
     expect(guids.parseCatalogueShortId(target!.pathname.split('/')[3])).toEqual({ id: playable, contentKind: 'NewsReport' });
   });
 
+  it('lands on the show path the report page canonicalises to when the KV value is the show display name', async () => {
+    const target = await renamedSeriesRedirect(
+      new URL(`${origin}/tv/bbc-panorama/${guids.toCatalogueShortId(playable, 'TvShowEpisode')}`),
+      store({ 'tv/bbc-panorama': 'news/Panorama' })
+    );
+    expect(target?.pathname).toBe(`/news/Panorama/${guids.toCatalogueShortId(playable, 'NewsReport')}`);
+  });
+
   it('keeps an id that is not a TV episode short id as it is', async () => {
     const unprefixed = guids.toBase64(playable);
     for (const id of [unprefixed, 'not-a-short-id']) {
