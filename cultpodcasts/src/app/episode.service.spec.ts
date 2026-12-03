@@ -151,3 +151,21 @@ describe("EpisodeService", () => {
     ]);
   });
 });
+
+describe("EpisodeService hub page details", () => {
+  it("asks /pagedetails/news/{name} with the show name encoded the way an organisation name is", async () => {
+    const urls: string[] = [];
+    const episode = new EpisodeService({} as never, {
+      get: (url: string) => {
+        urls.push(url);
+        return of({ title: "Night Brief" });
+      },
+    } as never);
+    await expect(episode.getHubPageDetailsViaApi("news", "Night Brief")).resolves.toEqual({ title: "Night Brief" });
+    await episode.getHubPageDetailsViaApi("news", "O'Hara Live");
+    expect(urls.map((url) => new URL(url).pathname)).toEqual([
+      "/pagedetails/news/Night%20Brief",
+      "/pagedetails/news/O%2527Hara%20Live",
+    ]);
+  });
+});

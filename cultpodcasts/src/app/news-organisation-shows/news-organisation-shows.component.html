@@ -1,0 +1,10 @@
+@if (shows().length > 0) {
+<div class="browse-facet" aria-label="Shows">
+  <span class="browse-facet__label">Shows</span>
+  <div class="browse-facet__scroller" tabindex="0">
+    @for (show of shows(); track show.id) {
+    <a class="browse-pill" [routerLink]="['/news', show.name]">{{ displayCatalogName(show.name) }}</a>
+    }
+  </div>
+</div>
+}

@@ -19,7 +19,7 @@ import { BookmarksComponent } from './bookmarks/bookmarks.component';
 import { FilmPageComponent } from './film-page/film-page.component';
 import { TvShowComponent } from './tv-show/tv-show.component';
 import { TvShowEpisodeComponent } from './tv-show-episode/tv-show-episode.component';
-import { NewsOrganisationComponent } from './news-organisation/news-organisation.component';
+import { NewsHubComponent } from './news-hub/news-hub.component';
 import { NewsReportComponent } from './news-report/news-report.component';
 import { redirectMovedKind } from './redirect-moved-kind.guard';
 
@@ -32,7 +32,7 @@ export const routes: Routes = [
   { path: 'tv/:slug/:query', component: TvShowEpisodeComponent },
   { path: 'tv/:slug', component: TvShowComponent },
   { path: 'news/:slug/:query', component: NewsReportComponent },
-  { path: 'news/:slug', component: NewsOrganisationComponent },
+  { path: 'news/:slug', component: NewsHubComponent },
   { path: 'subject/:subjectName', component: SubjectComponent },
   { path: 'subject/:subjectName/:query', component: SubjectComponent },
   {

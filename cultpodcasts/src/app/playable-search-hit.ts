@@ -52,6 +52,32 @@ export function catalogueHubFilter(name: string, hub: "tv" | "news", legacyNames
   return `${contentKindEquals(hubContentKind(hub))} and ${series}`;
 }
 
+/** Search field that holds a news report's show id (RPP #1616 slice 4). */
+export function newsShowIdEquals(showId: string): string {
+  return `(newsShowId eq '${escapedOData(showId)}')`;
+}
+
+/**
+ * `/news/{show-slug}` list: only the reports under one NewsShow. `seriesName` stays the organisation,
+ * so the show is identified by `newsShowId`, never by series name.
+ */
+export function newsShowHubFilter(showId: string): string {
+  return `${contentKindEquals("NewsReport")} and ${newsShowIdEquals(showId)}`;
+}
+
+/**
+ * Probe that tells a show slug from an organisation slug: a report whose `newsShowName` is the slug.
+ * Show and organisation keys are globally unique, so a hit means the slug is a show.
+ */
+export function newsShowByNameFilter(slug: string): string {
+  return `${contentKindEquals("NewsReport")} and (newsShowName eq '${escapedOData(slug)}')`;
+}
+
+/** An organisation's reports that sit under a show: the source of the org hub's list of shows. */
+export function newsOrganisationShowReportsFilter(organisation: string, legacyNames: boolean): string {
+  return `${catalogueHubFilter(organisation, "news", legacyNames)} and (newsShowName ne null)`;
+}
+
 /**
  * Probe for `/podcast/{name}` after a TV or news transfer. Film is not a parent
  * and Episode stays on the podcast page, so those kinds are omitted.

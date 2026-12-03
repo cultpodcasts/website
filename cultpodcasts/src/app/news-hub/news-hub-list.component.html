@@ -1,0 +1,5 @@
+@if (resolved()) {
+<app-series-hub [seriesName]="slug()" hub="news" [newsShowId]="showId()" />
+} @else {
+<app-site-loading [active]="true" label="Loading news hub" />
+}

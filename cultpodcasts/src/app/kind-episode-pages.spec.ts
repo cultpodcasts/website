@@ -291,4 +291,65 @@ describe('kind episode pages', () => {
     expect(responseInit.status).toBeUndefined();
     expect(fixture.nativeElement.textContent).toContain('Bulletin');
   });
-});
+
+  describe('a news report under a NewsShow (RPP #1616)', () => {
+    const underShow = (): SearchResult => hit({
+      contentKind: 'NewsReport',
+      podcastName: 'Desk News',
+      episodeTitle: 'Bulletin',
+      newsShowId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      newsShowName: 'Night Brief',
+    });
+
+    it('opens /news/{show}/{id}: the show slug misses the organisation name lookup and the id fallback finds it, with no redirect', async () => {
+      const shortId = guids.toCatalogueShortId(id, 'NewsReport');
+      const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
+      const { fixture, lookedUp, idFallbacks, nav } = await render(NewsReportComponent, {
+        path: `/news/Night%20Brief/${shortId}`,
+        params: { slug: 'Night Brief', query: shortId },
+        idHit: underShow(),
+        responseInit,
+      });
+      expect(lookedUp).toEqual([{ episodeId: id, name: 'Night Brief', kind: 'NewsReport' }]);
+      expect(idFallbacks).toEqual([id]);
+      expect(nav).not.toHaveBeenCalled();
+      expect(responseInit.status).toBeUndefined();
+      expect(fixture.nativeElement.textContent).toContain('Bulletin');
+      expect(fixture.nativeElement.textContent).not.toContain('News report not found');
+    });
+
+    it('moves an organisation-path link to the show path (browser replace)', async () => {
+      const shortId = guids.toCatalogueShortId(id, 'NewsReport');
+      const { nav } = await render(NewsReportComponent, {
+        path: `/news/Desk%20News/${shortId}`,
+        params: { slug: 'Desk News', query: shortId },
+        episode: underShow(),
+      });
+      expect(String(nav.mock.calls[0][0])).toBe(`/news/Night%20Brief/${shortId}`);
+    });
+
+    it('moves an organisation-path link to the show path with an SSR 301', async () => {
+      const shortId = guids.toCatalogueShortId(id, 'NewsReport');
+      const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
+      await render(NewsReportComponent, {
+        path: `/news/Desk%20News/${shortId}`,
+        params: { slug: 'Desk News', query: shortId },
+        episode: underShow(),
+        platform: 'server',
+        responseInit,
+      });
+      expect(responseInit.status).toBe(301);
+      expect(responseInit.headers.get('Location')).toBe(`/news/Night%20Brief/${shortId}`);
+    });
+
+    it('keeps a desk report on /news/{org}/{id} with no redirect', async () => {
+      const shortId = guids.toCatalogueShortId(id, 'NewsReport');
+      const { nav, fixture } = await render(NewsReportComponent, {
+        path: `/news/Desk%20News/${shortId}`,
+        params: { slug: 'Desk News', query: shortId },
+        episode: hit({ contentKind: 'NewsReport', podcastName: 'Desk News', episodeTitle: 'Bulletin' }),
+      });
+      expect(nav).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.textContent).toContain('Bulletin');
+    });
+  });});
