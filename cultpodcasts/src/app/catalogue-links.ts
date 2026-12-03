@@ -63,6 +63,16 @@ export function newsReportPageCommands(organisation: string, id: string): string
   return ["/news", organisation, catalogueShortPageId(id, "NewsReport")];
 }
 
+/**
+ * Page slug of a news report: its NewsShow name when it sits under a show, else the organisation
+ * (`podcastName`, the search `seriesName`). Same rule as RPP's `CataloguePlayableSiteLink`, so a card,
+ * a share and a social post all land on `/news/{show}/{id}`; a desk report keeps `/news/{org}/{id}`.
+ */
+export function newsReportSlug(item: { podcastName: string; newsShowName?: string | null }): string {
+  const show = item.newsShowName?.trim();
+  return show ? show : item.podcastName;
+}
+
 /** Mixed lists choose a card with these paths. Podcast pages do not call this. Null for a film trailer whose film page cannot be built. */
 export function cataloguePlayableLink(item: CatalogueItem): string[] | null {
   switch (item.contentKind) {
@@ -71,7 +81,7 @@ export function cataloguePlayableLink(item: CatalogueItem): string[] | null {
     case "TvShowEpisode":
       return tvShowEpisodePageCommands(item.podcastName, item.id);
     case "NewsReport":
-      return newsReportPageCommands(item.podcastName, item.id);
+      return newsReportPageCommands(newsReportSlug(item), item.id);
     case FILM_TRAILER_CONTENT_KIND:
       // A trailer has no page. The film page is the only site link, and it uses the film id,
       // never the synthetic `{filmId}:trailer:{n}` id. Null when the title or film id is missing.
@@ -207,6 +217,8 @@ export function catalogueParentLink(item: CatalogueItem | undefined): string[] |
     case "TvShowEpisode":
       return item.podcastName ? ["/tv", item.podcastName] : null;
     case "NewsReport":
+      // The parent link is labelled with `podcastName` (the organisation), so it stays the organisation hub
+      // even for a report under a show. The show hub is reached from the card / page link and the org hub's shows.
       return item.podcastName ? ["/news", item.podcastName] : null;
     default:
       return item.podcastName ? ["/podcast", item.podcastName] : null;
@@ -358,10 +370,15 @@ export function movedSeriesHubPath(
 /** Podcast page stays put. A guid stored as Film, TV, or News leaves for that path. */
 export function movedKindRedirect(
   currentPath: string,
-  episode: { id: string; contentKind?: string | null; episodeTitle: string; podcastName: string },
+  episode: { id: string; contentKind?: string | null; episodeTitle: string; podcastName: string; newsShowName?: string | null },
   guids: GuidService
 ): string | null {
-  const slug = episode.contentKind === "Film" ? episode.episodeTitle : episode.podcastName;
+  // A report under a show lives at /news/{show}/{id}; a desk report at /news/{org}/{id}.
+  const slug = episode.contentKind === "Film"
+    ? episode.episodeTitle
+    : episode.contentKind === "NewsReport"
+      ? newsReportSlug(episode)
+      : episode.podcastName;
   if (!slug) {
     return null;
   }

@@ -6,7 +6,8 @@ import { ScrollDispatcher } from "@angular/cdk/scrolling";
 import { ODataService } from "../odata.service";
 import { environment } from "../../environments/environment";
 import { SearchResult } from "../search-result.interface";
-import { catalogueHubFilter, isUnknownContentKindField, nextLegacyNameLatch, normalizePlayableHit, subjectsAnySearchIn } from "../playable-search-hit";
+import { catalogueHubFilter, isUnknownContentKindField, nextLegacyNameLatch, newsShowHubFilter, normalizePlayableHit, subjectsAnySearchIn } from "../playable-search-hit";
+import { NewsOrganisationShowsComponent } from "../news-organisation-shows/news-organisation-shows.component";
 import { CatalogueCardComponent } from "../catalogue-card/catalogue-card.component";
 import { SiteLoadingComponent } from "../site-loading/site-loading.component";
 import { BrowseLoadingSkeletonComponent } from "../browse-loading-skeleton/browse-loading-skeleton.component";
@@ -17,7 +18,7 @@ import { startEpisodePlayback } from "../episode-embed";
 import { displayCatalogName } from "../display-catalog-name";
 import { SearchResultsFacets } from "../search-results-facets.interface";
 import { InfiniteScrollStrategy } from "../infinite-scroll-strategy";
-import { ActivatedRoute, Router } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { SeriesHubMenuComponent, SeriesHubSort, seriesHubSortNewest } from "../series-hub-menu/series-hub-menu.component";
 import { EpisodeLinksComponent } from "../episode-links/episode-links.component";
 import { TvShowTrailersComponent } from "../tv-show-trailers/tv-show-trailers.component";
@@ -34,6 +35,8 @@ import { FragmentHistory, keepOffered, readSubjectsFromFragment, routePathKey, s
     SeriesHubMenuComponent,
     EpisodeLinksComponent,
     TvShowTrailersComponent,
+    NewsOrganisationShowsComponent,
+    RouterLink,
   ],
   templateUrl: "./series-hub.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,6 +45,16 @@ import { FragmentHistory, keepOffered, readSubjectsFromFragment, routePathKey, s
 export class SeriesHubComponent {
   readonly seriesName = input.required<string>();
   readonly hub = input.required<"tv" | "news">();
+  /**
+   * `/news/{show-slug}` (RPP #1616): the NewsShow whose reports this hub lists, filtered by `newsShowId`
+   * (`seriesName` is the organisation, so `seriesName` cannot pick a show). Unset for an organisation or TV hub.
+   */
+  readonly newsShowId = input<string | undefined>(undefined);
+  protected readonly isShowHub = computed(() => this.hub() === "news" && !!this.newsShowId());
+  protected readonly isOrganisationHub = computed(() => this.hub() === "news" && !this.newsShowId());
+  /** The organisation a show hub belongs to, from its reports' `seriesName`. */
+  protected readonly showOrganisation = computed(() =>
+    this.isShowHub() ? this.results().find((hit) => hit.podcastName)?.podcastName ?? "" : "");
   protected readonly results = signal<SearchResult[]>([]);
   protected readonly count = signal(0);
   protected readonly isLoading = signal(true);
@@ -93,7 +106,7 @@ export class SeriesHubComponent {
       if (!name) {
         return;
       }
-      const key = `${hub}:${name}`;
+      const key = `${hub}:${name}:${this.newsShowId() ?? ""}`;
       if (key === this.loadedKey) {
         return;
       }
@@ -145,7 +158,7 @@ export class SeriesHubComponent {
       new URL("/search", environment.api).toString(),
       {
         search: "",
-        filter: catalogueHubFilter(name, hub, this.legacyNames) + this.subjectsFilter,
+        filter: this.hubFilter(name, hub) + this.subjectsFilter,
         searchMode: "any",
         queryType: "simple",
         count: true,
@@ -209,6 +222,13 @@ export class SeriesHubComponent {
         this.isSubsequentLoading.set(false);
       },
     });
+  }
+
+  private hubFilter(name: string, hub: "tv" | "news"): string {
+    const showId = untracked(this.newsShowId);
+    return hub === "news" && showId
+      ? newsShowHubFilter(showId)
+      : catalogueHubFilter(name, hub, this.legacyNames);
   }
 
   protected setSort(sort: SeriesHubSort): void {

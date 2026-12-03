@@ -15,6 +15,7 @@ import {
   movedKindRedirect,
   movedSeriesHubPath,
   newsReportPageCommands,
+  newsReportSlug,
   podcastEpisodePageCommands,
   podcastEpisodeShortIdRedirect,
   podcastEpisodeShortPageId,
@@ -486,5 +487,59 @@ describe('review page row links', () => {
     expect(reviewParentLink({ podcastName: 'Nightly', contentKind: 'TvShowEpisode' })).toEqual(['/tv', 'Nightly']);
     expect(reviewParentLink({ podcastName: 'x', contentKind: 'Film' })).toBeNull();
     expect(reviewParentLink({ contentKind: 'NewsReport' })).toBeNull();
+  });
+});
+
+describe('news report under a NewsShow (RPP #1616)', () => {
+  const guids = new GuidService();
+  const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const desk = {
+    id,
+    episodeTitle: 'Bulletin',
+    episodeDescription: '',
+    release: new Date(),
+    duration: '1:00',
+    contentKind: 'NewsReport',
+    podcastName: 'Desk News',
+  };
+  const underShow = { ...desk, newsShowId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', newsShowName: 'Night Brief' };
+
+  it('uses the show name as the page slug and the organisation for a desk report', () => {
+    expect(newsReportSlug(underShow)).toBe('Night Brief');
+    expect(newsReportSlug({ podcastName: 'Desk News', newsShowName: '  Night Brief  ' })).toBe('Night Brief');
+    expect(newsReportSlug(desk)).toBe('Desk News');
+    expect(newsReportSlug({ podcastName: 'Desk News', newsShowName: null })).toBe('Desk News');
+    expect(newsReportSlug({ podcastName: 'Desk News', newsShowName: '   ' })).toBe('Desk News');
+  });
+
+  it('links a report under a show to /news/{show}/{n-prefixed id}, and a desk report to /news/{org}/{id}', () => {
+    expect(cataloguePlayableLink(underShow)).toEqual(['/news', 'Night Brief', guids.toCatalogueShortId(id, 'NewsReport')]);
+    expect(cataloguePlayableLink(desk)).toEqual(['/news', 'Desk News', guids.toCatalogueShortId(id, 'NewsReport')]);
+  });
+
+  it('shares a report under a show on the show path', () => {
+    expect(catalogueShareUrl(underShow, 'https://cultpodcasts.com', 'https://s.cultpodcasts.com'))
+      .toBe(`https://cultpodcasts.com/news/Night%20Brief/${guids.toCatalogueShortId(id, 'NewsReport')}`);
+  });
+
+  it('keeps the parent link on the organisation, which is what the card and page label say', () => {
+    expect(catalogueParentLink(underShow)).toEqual(['/news', 'Desk News']);
+  });
+
+  it('does not move a report already on its show path, and moves an organisation path to the show path', () => {
+    const short = guids.toCatalogueShortId(id, 'NewsReport');
+    expect(movedKindRedirect(`/news/Night%20Brief/${short}`, underShow, guids)).toBeNull();
+    expect(movedKindRedirect(`/news/Desk%20News/${short}`, underShow, guids))
+      .toBe(`/news/Night%20Brief/${short}`);
+  });
+
+  it('does not move a desk report on its organisation path', () => {
+    const short = guids.toCatalogueShortId(id, 'NewsReport');
+    expect(movedKindRedirect(`/news/Desk%20News/${short}`, desk, guids)).toBeNull();
+  });
+
+  it('sends an old podcast guid that is a report under a show straight to the show path', () => {
+    expect(movedKindRedirect(`/podcast/Old%20Show/${id}`, underShow, guids))
+      .toBe(`/news/Night%20Brief/${guids.toCatalogueShortId(id, 'NewsReport')}`);
   });
 });

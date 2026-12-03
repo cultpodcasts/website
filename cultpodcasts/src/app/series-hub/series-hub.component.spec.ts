@@ -17,7 +17,7 @@ import { authInterceptor } from "../auth.interceptor";
 import { environment } from "../../environments/environment";
 
 describe("SeriesHubComponent", () => {
-  let oData: { getEntitiesWithFacets: ReturnType<typeof vi.fn> };
+  let oData: { getEntitiesWithFacets: ReturnType<typeof vi.fn>; getEntities?: ReturnType<typeof vi.fn> };
   let scrolled: Subject<void>;
 
   function entity(id: string, hub: "tv" | "news" = "tv"): SearchResult {
@@ -64,8 +64,9 @@ describe("SeriesHubComponent", () => {
     fragment = null;
   });
 
-  async function createHub(hub: "tv" | "news", roles: string[] = []): Promise<ComponentFixture<SeriesHubComponent>> {
+  async function createHub(hub: "tv" | "news", roles: string[] = [], newsShowId?: string): Promise<ComponentFixture<SeriesHubComponent>> {
     scrolled = new Subject<void>();
+    oData.getEntities ??= vi.fn().mockReturnValue(of({ status: 200, metadata: new Map<string, number>(), entities: [] }));
     routeSnapshot = { fragment, params: { slug: "Nightly" }, queryParams: {} };
     routeFragment = new BehaviorSubject<string | null>(fragment);
     TestBed.resetTestingModule();
@@ -95,6 +96,9 @@ describe("SeriesHubComponent", () => {
     const fixture = TestBed.createComponent(SeriesHubComponent);
     fixture.componentRef.setInput("seriesName", "Nightly");
     fixture.componentRef.setInput("hub", hub);
+    if (newsShowId) {
+      fixture.componentRef.setInput("newsShowId", newsShowId);
+    }
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture;
@@ -451,4 +455,78 @@ describe("SeriesHubComponent", () => {
       expect(navigate.mock.calls.at(-1)?.[1].fragment).toBeUndefined();
     });
   });
-});
+
+  describe("news show hub (RPP #1616)", () => {
+    const showId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+    function underShow(id: string): SearchResult {
+      return { ...entity(id, "news"), podcastName: "Desk News", newsShowId: showId, newsShowName: "Night Brief" };
+    }
+
+    it("lists only the show's reports by newsShowId, never by series name", async () => {
+      oData = { getEntitiesWithFacets: vi.fn().mockReturnValue(of(page({ entities: [underShow("1")] }))) };
+      const fixture = await createHub("news", [], showId);
+      expect(oData.getEntitiesWithFacets.mock.calls[0][1].filter).toBe(
+        `(contentKind eq 'NewsReport') and (newsShowId eq '${showId}')`
+      );
+      expect(oData.getEntitiesWithFacets.mock.calls[0][1].filter).not.toContain("seriesName");
+      expect(fixture.nativeElement.textContent).toContain("Nightly has 1 report found by CultPodcasts.com");
+    });
+
+    it("keeps the show filter with a subject chip and a sort change", async () => {
+      oData = { getEntitiesWithFacets: vi.fn().mockReturnValue(of(page({ entities: [underShow("1")] }))) };
+      const fixture = await createHub("news", [], showId);
+      fixture.componentInstance.toggleSubject("World");
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(oData.getEntitiesWithFacets.mock.calls.at(-1)?.[1].filter).toBe(
+        `(contentKind eq 'NewsReport') and (newsShowId eq '${showId}') and subjects/any(s: search.in(s, 'World', '£'))`
+      );
+    });
+
+    it("links back to the organisation from the show hub and does not list shows", async () => {
+      oData = { getEntitiesWithFacets: vi.fn().mockReturnValue(of(page({ entities: [underShow("1")] }))) };
+      const fixture = await createHub("news", [], showId);
+      const part = fixture.nativeElement.querySelector(".browse-parent");
+      expect(part?.textContent).toContain("Part of Desk News");
+      expect(part?.querySelector("a")?.getAttribute("href")).toBe("/news/Desk%20News");
+      expect(fixture.nativeElement.querySelector("app-news-organisation-shows")).toBeNull();
+      expect(oData.getEntities).not.toHaveBeenCalled();
+    });
+
+    it("offers sorting only on a show hub, even to a curator and an admin", async () => {
+      oData = { getEntitiesWithFacets: vi.fn().mockReturnValue(of(page({ entities: [underShow("1")] }))) };
+      const fixture = await createHub("news", ["Curator", "Admin"], showId);
+      const menu = fixture.debugElement.query((el) => el.name === "app-series-hub-menu").componentInstance as {
+        showIndex(): boolean; showEdit(): boolean; showSubmit(): boolean; showRename(): boolean; visible(): boolean;
+      };
+      expect([menu.showIndex(), menu.showEdit(), menu.showSubmit(), menu.showRename()]).toEqual([false, false, false, false]);
+      expect(menu.visible()).toBe(true);
+    });
+
+    it("leaves curation on an organisation hub and lists its shows from search", async () => {
+      oData = {
+        getEntitiesWithFacets: vi.fn().mockReturnValue(of(page({ entities: [underShow("1")] }))),
+        getEntities: vi.fn().mockReturnValue(of({
+          status: 200,
+          metadata: new Map<string, number>(),
+          entities: [underShow("1"), { ...underShow("2"), newsShowId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", newsShowName: "Late Brief" }],
+        })),
+      };
+      const fixture = await createHub("news", ["Curator"]);
+      // The shows strip answers from a plain promise, outside Angular stability.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      fixture.detectChanges();
+      expect(oData.getEntitiesWithFacets.mock.calls[0][1].filter).toBe(
+        "(contentKind eq 'NewsReport') and (seriesName eq 'Nightly')"
+      );
+      const pills = [...fixture.nativeElement.querySelectorAll("app-news-organisation-shows a.browse-pill")] as HTMLAnchorElement[];
+      expect(pills.map((a) => [a.textContent?.trim(), a.getAttribute("href")])).toEqual([
+        ["Night Brief", "/news/Night%20Brief"],
+        ["Late Brief", "/news/Late%20Brief"],
+      ]);
+      expect(fixture.nativeElement.querySelector(".browse-parent")).toBeNull();
+      const menu = fixture.debugElement.query((el) => el.name === "app-series-hub-menu").componentInstance as { showEdit(): boolean };
+      expect(menu.showEdit()).toBe(true);
+    });
+  });});

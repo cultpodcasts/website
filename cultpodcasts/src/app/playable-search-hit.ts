@@ -52,6 +52,40 @@ export function catalogueHubFilter(name: string, hub: "tv" | "news", legacyNames
   return `${contentKindEquals(hubContentKind(hub))} and ${series}`;
 }
 
+/** Search field that holds a news report's show id (RPP #1616 slice 4). */
+export function newsShowIdEquals(showId: string): string {
+  return `(newsShowId eq '${escapedOData(showId)}')`;
+}
+
+/**
+ * `/news/{show-slug}` list: only the reports under one NewsShow. `seriesName` stays the organisation,
+ * so the show is identified by `newsShowId`, never by series name.
+ */
+export function newsShowHubFilter(showId: string): string {
+  return `${contentKindEquals("NewsReport")} and ${newsShowIdEquals(showId)}`;
+}
+
+/**
+ * Exact-name probe that tells a show slug from an organisation slug: a report whose `newsShowName` is the slug.
+ * `newsShowName` is filterable on D1 but only searchable on Azure, where this filter is a 400.
+ */
+export function newsShowByNameFilter(slug: string): string {
+  return `${contentKindEquals("NewsReport")} and (newsShowName eq '${escapedOData(slug)}')`;
+}
+
+/** Reports that sit under any show: the filter for the full-text show-name probe (Azure `newsShowId` is filterable). */
+export function newsShowReportsFilter(): string {
+  return `${contentKindEquals("NewsReport")} and (newsShowId ne null)`;
+}
+
+/**
+ * An organisation's reports that sit under a show: the source of the org hub's list of shows.
+ * Filters on `newsShowId`, which is filterable on both engines (Azure holds `newsShowName` searchable-only).
+ */
+export function newsOrganisationShowReportsFilter(organisation: string, legacyNames: boolean): string {
+  return `${catalogueHubFilter(organisation, "news", legacyNames)} and (newsShowId ne null)`;
+}
+
 /**
  * Probe for `/podcast/{name}` after a TV or news transfer. Film is not a parent
  * and Episode stays on the podcast page, so those kinds are omitted.

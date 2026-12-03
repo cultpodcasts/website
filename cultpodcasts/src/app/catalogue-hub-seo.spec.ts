@@ -75,4 +75,14 @@ describe('connectCatalogueHubSeo', () => {
     expect(pageDetails).not.toHaveBeenCalled();
     expect(meta).toEqual([{ title: 'Desk' }]);
   });
-});
+
+  it('server: a show hub passes the show name to /pagedetails/news/{name} exactly as an organisation hub passes its name', async () => {
+    const details = { title: 'Night Brief', description: 'Night Brief has 4 reports found by CultPodcasts.com' };
+    pageDetails.mockResolvedValue(details);
+    const host = setup('server', 'news', 'Night Brief');
+    await settle();
+    expect(pageDetails).toHaveBeenCalledTimes(1);
+    expect(pageDetails).toHaveBeenCalledWith('news', 'Night Brief');
+    expect(meta).toEqual([details]);
+    expect(host.hubSeo.slug()).toBe('Night Brief');
+  });});

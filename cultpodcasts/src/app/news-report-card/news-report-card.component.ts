@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from "@angular/core
 import { SearchDisplayEpisode } from "../search-result-links";
 import { contentKindIcon } from "../content-kind-label";
 import { EpisodePosterComponent } from "../episode-poster/episode-poster.component";
-import { newsReportPageCommands } from "../catalogue-links";
+import { newsReportPageCommands, newsReportSlug } from "../catalogue-links";
 
 @Component({
   selector: "app-news-report-card",
@@ -26,7 +26,7 @@ export class NewsReportCardComponent {
   protected readonly kindIcon = contentKindIcon("NewsReport");
   protected get playable(): string[] {
     const item = this.episode();
-    return newsReportPageCommands(item.podcastName, item.id);
+    return newsReportPageCommands(newsReportSlug(item), item.id);
   }
   protected get parent(): string[] {
     return ["/news", this.episode().podcastName];
