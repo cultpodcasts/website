@@ -5,9 +5,12 @@
     <p>An error occured.</p>
     }
     <a mat-flat-button color="primary" [href]="createLink()" target="_blank" rel="noopener noreferrer">Tweet</a>
+    @if (isMarking()) {
+    <mat-spinner style="margin:16px auto 0;" mode="indeterminate" diameter="40" aria-label="Marking as tweeted"></mat-spinner>
+    }
 </mat-dialog-content>
 
 <mat-dialog-actions>
     <button mat-raised-button (click)="close()" [disabled]="isMarking()">Close</button>
-    <button mat-raised-button (click)="markAsTweeted()" [disabled]="isMarking()">Mark As Tweeted</button>
+    <button mat-raised-button (click)="markAsTweeted()" [disabled]="isMarking()">{{ isMarking() ? 'Marking…' : 'Mark As Tweeted' }}</button>
 </mat-dialog-actions>
