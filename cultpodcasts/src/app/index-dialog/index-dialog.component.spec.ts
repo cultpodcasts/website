@@ -110,7 +110,7 @@ describe('IndexDialogComponent', () => {
 
     for (const [status, expected] of [
       [409, { alreadyRunning: true }],
-      [504, { timedOut: true }]
+      [504, { timedOut: true, message: 'x' }]
     ] as const) {
       await configure({ kind: 'podcast', name: 'Show', backlog: true });
       TestBed.createComponent(IndexDialogComponent);
@@ -127,7 +127,7 @@ describe('IndexDialogComponent', () => {
   it('maps short-lookback podcast 409 / 504 the same as backlog (hub Index)', async () => {
     for (const [status, expected] of [
       [409, { alreadyRunning: true }],
-      [504, { timedOut: true }]
+      [504, { timedOut: true, message: 'x' }]
     ] as const) {
       await configure({ kind: 'podcast', name: 'Show' });
       TestBed.createComponent(IndexDialogComponent);
@@ -139,6 +139,24 @@ describe('IndexDialogComponent', () => {
       await settle();
       expect(close).toHaveBeenCalledWith(expected);
     }
+  });
+
+  it('passes usedPreview and message through on a successful backlog index (website#745)', async () => {
+    await configure({ kind: 'podcast', name: 'Show', backlog: true });
+    TestBed.createComponent(IndexDialogComponent);
+    await settle();
+    expectPost('/podcast/index/Show/backlog').flush({
+      indexedEpisodes: [{ podcastId: 'p', episodeId: 'e', spotify: false, apple: false, youtube: true, subjects: [] }],
+      usedPreview: true,
+      message: 'Indexed the episodes found by the preview.'
+    });
+    await settle();
+    expect(close).toHaveBeenCalledWith({
+      updated: true,
+      episodeIds: ['p/e'],
+      usedPreview: true,
+      message: 'Indexed the episodes found by the preview.'
+    });
   });
 
   it('indexes a news outlet by name on the newsorganisation route and closes with the item ids', async () => {

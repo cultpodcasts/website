@@ -61,12 +61,12 @@ export class IndexDialogComponent {
     return this.post<IndexPodcastResponse, PodcastIndexDialogResult>(
       path,
       backlog ? 'admin' : 'curate',
-      body => ({ updated: true, episodeIds: body?.indexedEpisodes?.map(x => `${x.podcastId}/${x.episodeId}`) }),
+      body => podcastIndexOk(body),
       e =>
         e.status === 400 ? { podcastNotAutoIndex: true }
           : e.status === 404 ? { podcastNotFound: true }
             : e.status === 409 ? { alreadyRunning: true }
-              : e.status === 504 ? { timedOut: true }
+              : e.status === 504 ? podcastTimedOut(e)
                 : undefined);
   }
 
@@ -142,4 +142,24 @@ export function catalogueUnavailable(e: HttpErrorResponse): CatalogueIndexDialog
     return { enrichFailed: true, ...(typeof message === 'string' ? { message } : {}) };
   }
   return { unavailable: true };
+}
+
+/** Success close for a podcast index: episode ids plus optional usedPreview / message (website#745). */
+export function podcastIndexOk(body: IndexPodcastResponse | null): PodcastIndexDialogResult {
+  return {
+    updated: true,
+    episodeIds: body?.indexedEpisodes?.map(x => `${x.podcastId}/${x.episodeId}`),
+    ...(body?.usedPreview === true ? { usedPreview: true } : {}),
+    ...(typeof body?.message === 'string' && body.message.trim().length > 0 ? { message: body.message } : {})
+  };
+}
+
+/** 504 close: keep the Api's TimedOut message when present so the snackbar is actionable (website#745). */
+export function podcastTimedOut(e: HttpErrorResponse): PodcastIndexDialogResult {
+  const body: unknown = e.error;
+  const message =
+    body && typeof body === 'object' && typeof (body as { message?: unknown }).message === 'string'
+      ? (body as { message: string }).message
+      : undefined;
+  return { timedOut: true, ...(message && message.trim().length > 0 ? { message } : {}) };
 }

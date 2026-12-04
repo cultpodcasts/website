@@ -14,11 +14,11 @@ export type IndexBacklogConfirmDialogData = { podcastName: string };
 /**
  * Admin confirmation before a podcast backlog index. Asks the dry-run
  * `GET /podcast/index/{name}/backlog/preview` how many episodes the full walk would ingest and shows the count.
- * Closes `true` only when the admin picks Index backlog; Cancel, Close and Escape close without a result.
+ * Closes `true` only when the admin picks Index backlog; Cancel closes `false`, Close and Escape close without a result.
  * A failed count that is not terminal (504 timeout, 500, network) still offers Index backlog: the count is the same
  * full-catalogue walk as the index, so a podcast too big to count may only index over repeated runs.
  * Only 400 (cannot be indexed) and 404 (not found) leave Close alone.
- * Nothing is indexed here (cultpodcasts/RedditPodcastPoster#1433).
+ * Nothing is indexed here (cultpodcasts/RedditPodcastPoster#1433 / website#745).
  */
 @Component({
   selector: 'app-index-backlog-confirm-dialog',
@@ -46,6 +46,9 @@ export class IndexBacklogConfirmDialogComponent {
     const n = this.preview()?.newEpisodeCount ?? 0;
     return `${n} new episode${n === 1 ? '' : 's'}`;
   });
+
+  /** Confirm-by deadline from `previewExpiresUtc` (UTC), empty when the hand-off was not kept. */
+  readonly confirmByLabel = computed(() => formatPreviewExpiresUtc(this.preview()?.previewExpiresUtc));
 
   constructor() {
     bindTabBusy(this.isCounting);
@@ -87,8 +90,12 @@ export function isCountUnavailable(e: unknown): boolean {
   return status !== 400 && status !== 404;
 }
 
-/** Words for a failed dry run: the admin must know whether to retry or give up. */
+/** Prefer the Api's rejection `message` when present; otherwise status-based fallback copy (website#745). */
 export function previewErrorMessage(e: unknown): string {
+  const apiMessage = httpErrorMessage(e);
+  if (apiMessage) {
+    return apiMessage;
+  }
   const status = e instanceof HttpErrorResponse ? e.status : undefined;
   switch (status) {
     case 400:
@@ -100,4 +107,30 @@ export function previewErrorMessage(e: unknown): string {
     default:
       return 'The episodes could not be counted.';
   }
+}
+
+/** `error.message` from an HttpErrorResponse JSON body, when it is a non-empty string. */
+export function httpErrorMessage(e: unknown): string | undefined {
+  if (!(e instanceof HttpErrorResponse)) {
+    return undefined;
+  }
+  const body: unknown = e.error;
+  if (!body || typeof body !== 'object') {
+    return undefined;
+  }
+  const message = (body as { message?: unknown }).message;
+  return typeof message === 'string' && message.trim().length > 0 ? message : undefined;
+}
+
+/** Human UTC deadline for confirming a kept preview (website#745). Accepts Date or ISO string (specs without JsonDateInterceptor). */
+export function formatPreviewExpiresUtc(expires: Date | string | undefined): string | null {
+  if (expires == null) {
+    return null;
+  }
+  const date = expires instanceof Date ? expires : new Date(expires);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  const iso = date.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return `${iso.replace('T', ' ').replace('Z', ' UTC')}`;
 }
