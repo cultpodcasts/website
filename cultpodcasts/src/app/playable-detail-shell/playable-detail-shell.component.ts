@@ -151,6 +151,12 @@ export class PlayableDetailShellComponent {
   protected readonly backdropAspect = signal<number | undefined>(undefined);
   protected readonly backdropKenBurns = signal(false);
 
+  /** Art narrower than 16:9 (square, 4:3, portrait): stacked band is capped and smear-filled. #752 */
+  protected readonly isBoxyArt = computed(() => {
+    const aspect = this.backdropAspect();
+    return aspect != null && aspect < 1.7;
+  });
+
   protected readonly visibleSubjects = computed(() =>
     (this.playable().subjects ?? []).filter((s) => !s.startsWith('_'))
   );
@@ -176,7 +182,7 @@ export class PlayableDetailShellComponent {
     if (isPlatformBrowser(this.platformId)) {
       this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
       this.gpuQuery = window.matchMedia(
-        '(max-width: 900px), (hover: none) and (pointer: coarse)'
+        '(max-width: 899.98px), (hover: none) and (pointer: coarse)'
       );
       this.syncMotionFlags();
       this.motionQuery.addEventListener('change', this.onMotionQueryChange);
