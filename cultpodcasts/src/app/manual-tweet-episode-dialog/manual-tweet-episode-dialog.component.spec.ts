@@ -3,6 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ApiEpisode } from '../api-episode.interface';
 import { EpisodeUpdateService } from '../episode-update.service';
+import {
+  X_BUDGET_EXHAUSTED_MESSAGE,
+  X_CONSOLE_URL,
+  type ManualTweetDialogData
+} from './manual-tweet-dialog-data';
 import { ManualTweetEpisodeDialogComponent } from './manual-tweet-episode-dialog.component';
 
 describe('ManualTweetEpisodeDialogComponent', () => {
@@ -13,7 +18,7 @@ describe('ManualTweetEpisodeDialogComponent', () => {
   let markTweeted: ReturnType<typeof vi.fn>;
   let fixture: ComponentFixture<ManualTweetEpisodeDialogComponent>;
 
-  async function configure() {
+  async function configure(data: Partial<ManualTweetDialogData> = {}) {
     close = vi.fn();
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -21,7 +26,10 @@ describe('ManualTweetEpisodeDialogComponent', () => {
       providers: [
         provideZonelessChangeDetection(),
         { provide: MatDialogRef, useValue: { close } },
-        { provide: MAT_DIALOG_DATA, useValue: { tweet: 'Synthetic tweet text', episodeId: episode.id } },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: { tweet: 'Synthetic tweet text', episodeId: episode.id, ...data }
+        },
         { provide: EpisodeUpdateService, useValue: { fetchEpisode, markTweeted } }
       ]
     }).compileComponents();
@@ -129,6 +137,23 @@ describe('ManualTweetEpisodeDialogComponent', () => {
     expect(markButton().disabled).toBe(false);
     expect(closeButton().disabled).toBe(false);
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('shows the X budget-exhausted message and console link when xBudgetExhausted is set (website#744)', async () => {
+    await configure({ xBudgetExhausted: true });
+
+    expect(el().textContent).toContain(X_BUDGET_EXHAUSTED_MESSAGE);
+    const link = el().querySelector(`a[href="${X_CONSOLE_URL}"]`) as HTMLAnchorElement | null;
+    expect(link).not.toBeNull();
+    expect(link!.target).toBe('_blank');
+    expect(link!.rel).toContain('noopener');
+  });
+
+  it('omits the X budget message when xBudgetExhausted is not set', async () => {
+    await configure();
+
+    expect(el().textContent).not.toContain(X_BUDGET_EXHAUSTED_MESSAGE);
+    expect(el().querySelector(`a[href="${X_CONSOLE_URL}"]`)).toBeNull();
   });
 
   it('clears a previous error when marking is retried', async () => {

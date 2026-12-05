@@ -3,6 +3,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { EpisodeUpdateService } from '../episode-update.service';
+import {
+  ManualTweetDialogData,
+  X_BUDGET_EXHAUSTED_MESSAGE,
+  X_CONSOLE_URL
+} from './manual-tweet-dialog-data';
 
 @Component({
   selector: 'app-manual-tweet-episode-dialog',
@@ -14,14 +19,18 @@ import { EpisodeUpdateService } from '../episode-update.service';
 export class ManualTweetEpisodeDialogComponent {
   readonly isInError = signal(false);
   readonly isMarking = signal(false);
+  readonly xBudgetExhausted: boolean;
+  readonly xBudgetMessage = X_BUDGET_EXHAUSTED_MESSAGE;
+  readonly xConsoleUrl = X_CONSOLE_URL;
   episodeId: string;
 
   constructor(
-    @Inject(MAT_DIALOG_DATA) public data: { tweet: string, episodeId: string, podcastId?: string },
+    @Inject(MAT_DIALOG_DATA) public data: ManualTweetDialogData,
     private dialogRef: MatDialogRef<ManualTweetEpisodeDialogComponent, any>,
     private episodeUpdate: EpisodeUpdateService
   ) {
     this.episodeId = data.episodeId;
+    this.xBudgetExhausted = data.xBudgetExhausted === true;
   }
 
   async ngOnInit(): Promise<any> {

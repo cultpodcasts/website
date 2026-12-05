@@ -34,6 +34,7 @@ import { PostEpisodeDialogResponse } from '../post-episode-dialog-response.inter
 import { EpisodeUpdateService, SavedPodcastRef } from '../episode-update.service';
 import { FeatureSwitch } from '../feature-switch.enum';
 import { FeatureSwitchService } from '../feature-switch-service';
+import { ManualTweetDialogData } from '../manual-tweet-episode-dialog/manual-tweet-dialog-data';
 import { ManualTweetEpisodeDialogComponent } from '../manual-tweet-episode-dialog/manual-tweet-episode-dialog.component';
 import {
   armCuratorSnapAfterScroll,
@@ -484,12 +485,13 @@ export class OutgoingEpisodesApiComponent implements AfterViewInit {
         return;
       }
       if (result.failedTweetContent) {
-        const dialogRef = this.dialog.open<ManualTweetEpisodeDialogComponent, { tweet: string, episodeId: string }, any>(
+        const dialogRef = this.dialog.open<ManualTweetEpisodeDialogComponent, ManualTweetDialogData, any>(
           ManualTweetEpisodeDialogComponent,
           {
             data: {
               tweet: result.failedTweetContent,
-              episodeId: episode.id
+              episodeId: episode.id,
+              xBudgetExhausted: result.tweetFailureReason === 'usage-capped'
             },
             disableClose: true,
             autoFocus: true

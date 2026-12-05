@@ -1,6 +1,13 @@
 <h2 mat-dialog-title>Manual Tweet</h2>
 
 <mat-dialog-content>
+    @if (xBudgetExhausted) {
+    <p>
+        {{ xBudgetMessage }}
+        <a [href]="xConsoleUrl" target="_blank" rel="noopener noreferrer">↗</a>
+        (opens in a new tab).
+    </p>
+    }
     @if (isInError()) {
     <p>An error occured.</p>
     }
