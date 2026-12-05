@@ -41,6 +41,31 @@ html, body { margin: 0; background: #0b0b0b; color: #fff; }
   #menu { display: none !important; }
   #socialbuttons { display: flex !important; }
 }
+/* Wide 640px pin: logo / + / profile match the 48px Search control. */
+.chrome-wide-pin .app-toolbar {
+  box-sizing: border-box;
+  height: var(--site-chrome-bar-h, 58px);
+  min-height: var(--site-chrome-bar-h, 58px);
+  padding-top: calc((var(--site-chrome-bar-h, 58px) - var(--nflx-search-h, 48px)) / 2);
+  padding-bottom: calc((var(--site-chrome-bar-h, 58px) - var(--nflx-search-h, 48px)) / 2);
+  align-items: center;
+  overflow: visible;
+}
+.chrome-wide-pin #site,
+.chrome-wide-pin #site img {
+  width: var(--nflx-search-h, 48px);
+  height: var(--nflx-search-h, 48px);
+}
+.chrome-wide-pin #socialbuttons {
+  padding-top: 0;
+  align-items: center;
+}
+.chrome-wide-pin #socialbuttons .socialbutton,
+.chrome-wide-pin #add-podcast,
+.chrome-wide-pin #avatar {
+  width: var(--nflx-search-h, 48px);
+  height: var(--nflx-search-h, 48px);
+}
 #searchcontainer { margin: 0; }
 #searchbar { display: flex; align-items: center; gap: 10px; margin: 0; }
 #searchboxwrapper {

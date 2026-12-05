@@ -173,4 +173,16 @@ describe('site chrome docked search (privacy-policy cold load)', () => {
       /fillHeaderSearchGap = computed\(\(\) => this\.narrowChrome\(\)\)/
     );
   });
+
+  it('CHROME-DOCK-014: wide pin sizes logo/+ /profile to the 48px Search control', () => {
+    const toolbarSass = readFileSync(join(__dirname, 'toolbar/toolbar.component.sass'), 'utf8');
+    expect(appHtml).toMatch(/chrome-wide-pin/);
+    expect(appHtml).toMatch(/!fillHeaderSearchGap/);
+    expect(toolbarSass).toContain('.chrome-wide-pin');
+    expect(toolbarSass).toContain('--nflx-search-h');
+    const pinBlock = toolbarSass.slice(toolbarSass.indexOf('chrome-wide-pin'));
+    expect(pinBlock).toContain('#avatar');
+    expect(pinBlock).toContain('.socialbutton');
+    expect(pinBlock).toContain('#site img');
+  });
 });

@@ -35,6 +35,7 @@
   [class.home-shell]="isHomePage()"
   [class.browse-shell]="!isHomePage()"
   [class.chrome-stuck]="chromeStuck()"
+  [class.chrome-wide-pin]="chromeStuck() && !fillHeaderSearchGap()"
   (dragover)="onDragOver($event)"
   (drop)="onDrop($event)">
   <div class="site-chrome">

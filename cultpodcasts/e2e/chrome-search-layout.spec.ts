@@ -204,10 +204,12 @@ async function layoutDockedSearch(page: Page): Promise<void> {
   await page.evaluate(
     ({ gap, fillGap }) => {
       const search = document.getElementById("chromeSearch");
+      const body = document.getElementById("body");
       if (!search) {
         return;
       }
       search.classList.toggle("chrome-search--docked", fillGap);
+      body?.classList.toggle("chrome-wide-pin", !fillGap && !!body?.classList.contains("chrome-stuck"));
       if (!fillGap) {
         search.style.left = "";
         search.style.right = "";
@@ -256,6 +258,47 @@ test.describe("toolbar Search vs add/profile (CHROME-HIT-004)", () => {
       const field = boxes.find((b) => b.id === "searchboxwrapper");
       if (cta && field && overlap(cta, field)) {
         failures.push(`${width}px: searchcta overlaps searchboxwrapper`);
+      }
+    }
+    expect(failures, failures.join("\n")).toEqual([]);
+  });
+});
+
+test.describe("wide toolbar height alignment (CHROME-HIT-005)", () => {
+  test("CHROME-HIT-005: on the wide pin, field and Search share a box and icons share the same centre line", async ({
+    page
+  }) => {
+    await openHarness(page, "browse");
+    const widths = [985, 1100, 1280, 1400];
+    const failures: string[] = [];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await layoutDockedSearch(page);
+      const boxes = await collectToolbarBoxes(page);
+      const cta = boxes.find((b) => b.id === "searchcta");
+      const field = boxes.find((b) => b.id === "searchboxwrapper");
+      if (!cta || !field || !visible(cta) || !visible(field)) {
+        failures.push(`${width}px: missing field or Search`);
+        continue;
+      }
+      if (Math.abs(cta.y - field.y) > 1 || Math.abs(cta.y + cta.h - (field.y + field.h)) > 1) {
+        failures.push(
+          `${width}px: Search and field tops/bottoms differ cta=${JSON.stringify(cta)} field=${JSON.stringify(field)}`
+        );
+      }
+      const mid = (b: Box) => b.y + b.h / 2;
+      const line = mid(cta);
+      for (const id of ["site", "add-podcast", "avatar"]) {
+        const icon = boxes.find((b) => b.id === id);
+        if (!icon || !visible(icon)) {
+          failures.push(`${width}px: missing ${id}`);
+          continue;
+        }
+        if (Math.abs(mid(icon) - line) > 1) {
+          failures.push(
+            `${width}px: ${id} mid=${mid(icon).toFixed(2)} off Search mid=${line.toFixed(2)} icon=${JSON.stringify(icon)}`
+          );
+        }
       }
     }
     expect(failures, failures.join("\n")).toEqual([]);
