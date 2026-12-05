@@ -5,7 +5,8 @@ import { IndexDialogComponent } from './index-dialog/index-dialog.component';
 import {
   confirmAndIndexPodcastBacklog,
   notifyPodcastIndexDialogResult,
-  openPodcastIndexDialog
+  openPodcastIndexDialog,
+  podcastIndexedSnackbarMessage
 } from './podcast-index-from-dialog';
 
 describe('podcast-index-from-dialog', () => {
@@ -62,6 +63,33 @@ describe('podcast-index-from-dialog', () => {
       'Ok',
       { duration: 10000 }
     );
+    open.mockClear();
+    notifyPodcastIndexDialogResult(
+      { open } as never,
+      { timedOut: true, message: 'Api TimedOut next steps.' }
+    );
+    expect(open).toHaveBeenCalledWith('Api TimedOut next steps.', 'Ok', { duration: 10000 });
+  });
+
+  it('notifyPodcastIndexDialogResult prefers the Api usedPreview message on success (website#745)', () => {
+    const open = vi.fn();
+    notifyPodcastIndexDialogResult(
+      { open } as never,
+      {
+        updated: true,
+        usedPreview: true,
+        message: 'Indexed the episodes found by the preview.',
+        episodeIds: ['a/1']
+      }
+    );
+    expect(open).toHaveBeenCalledWith(
+      'Indexed the episodes found by the preview.',
+      'Ok',
+      { duration: 10000 }
+    );
+    expect(
+      podcastIndexedSnackbarMessage({ updated: true, usedPreview: true }, 3)
+    ).toBe('Podcast Indexed from your preview. 3 episodes updated');
   });
 
   it('openPodcastIndexDialog passes requirePreview only with backlog', () => {

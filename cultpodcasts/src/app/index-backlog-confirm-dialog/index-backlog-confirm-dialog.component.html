@@ -16,7 +16,10 @@
         {{ preview()!.ignoredEpisodeCount }} of them will be added as ignored.
         }
     </p>
-    @if (preview()!.previewExpiresUtc && preview()!.message; as freshness) {
+    @if (confirmByLabel(); as deadline) {
+    <p>Confirm by {{ deadline }} so the index uses this count.</p>
+    }
+    @if (preview()!.message; as freshness) {
     <p>{{ freshness }}</p>
     }
     <p>Index backlog now?</p>
