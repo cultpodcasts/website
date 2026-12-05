@@ -16,6 +16,9 @@
         {{ preview()!.ignoredEpisodeCount }} of them will be added as ignored.
         }
     </p>
+    @if (preview()!.previewExpiresUtc && preview()!.message; as freshness) {
+    <p>{{ freshness }}</p>
+    }
     <p>Index backlog now?</p>
     } @else {
     <p>Nothing new to ingest: every episode found for {{ podcastName }} is already in the catalogue or filtered out.</p>
