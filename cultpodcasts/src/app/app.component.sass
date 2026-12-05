@@ -172,65 +172,49 @@
     .home-shell .chrome-search
         margin-top: 0
 
-// Docked compact is the default first paint for a stuck header (SSR / no JS).
-// Matches CHROME_WIDE_PIN_MIN_WIDTH_PX (920) in chrome-search-gap.ts: below that
-// the 640px pin would overlap + / profile. JS only refines left/width, never
-// chooses this mode. .chrome-search--docked keeps the same fallback for tests.
+// First paint: dock compact below 920px (CHROME_WIDE_PIN_MIN_WIDTH_PX). JS only
+// refines left/width. .chrome-search--docked shares the fallback for tests.
 .chrome-stuck .chrome-search,
 .chrome-stuck .chrome-search.chrome-search--docked
     position: fixed
-    // Fallback before the first measure — leave room for add/profile (JS tightens).
     left: 70px
     right: 7rem
     top: calc((var(--site-chrome-bar-h) - var(--nflx-search-h)) / 2)
     width: auto
     max-width: none
-    // Size the input row only — do not clip the typeahead listbox below.
     height: var(--nflx-search-h)
     margin: 0
-    // Above the frosted bar (102) so the field is visible in the logo↔actions gap.
-    // Must not steal clicks from add/profile: bar is a full-width sibling at z-index 102,
-    // so child z-index on #socialbuttons cannot win. Pass events through the wrapper.
     z-index: 110
     pointer-events: none
     transform: none
     --nflx-search-h: 40px
     overflow: visible
-
     ::ng-deep
-        // Do NOT enable pointer-events on #searchcontainer / #searchbar — they span the
-        // full docked width and would still cover add/profile when measure is late/wide.
         #searchboxwrapper,
         #searchcta,
         #search-suggestions-listbox
             pointer-events: auto
+        #searchbar,
+        #searchcontainer
+            pointer-events: none
         #searchbar
             gap: 8px
             min-width: 0
-            pointer-events: none
-        #searchcontainer
-            pointer-events: none
         #searchboxwrapper
             flex: 1 1 auto
             min-width: 0
-            // Listbox is position:absolute under the field; keep it above page content.
             #search-suggestions-listbox
                 z-index: 120
         #searchbox
             min-width: 0
         #searchcta
-            display: inline-flex !important
             flex: 0 0 auto
             min-width: 0 !important
             width: auto
-            height: var(--nflx-search-h)
-            min-height: var(--nflx-search-h)
             padding-left: 12px
             padding-right: 12px
             font-size: 0.8125rem
             letter-spacing: 0
-            background: var(--nflx-accent, #e8a23a) !important
-            color: #111 !important
 
 @media screen and (max-width: 700px)
     .chrome-search
@@ -238,32 +222,28 @@
     .chrome-stuck .chrome-search,
     .home-shell .chrome-search,
     .chrome-search--docked
+        left: 70px
+        right: 7rem
+        width: auto
+        --nflx-search-h: 40px
         ::ng-deep
             #searchcta
                 padding-left: 8px
                 padding-right: 8px
                 font-size: 0.75rem
-    // Narrow homepage: dock into the bar from the first paint, before JS sets chrome-stuck.
     .home-shell .chrome-search
         position: fixed
-        left: 70px
-        right: 7rem
         top: calc((var(--site-chrome-bar-h) - var(--nflx-search-h)) / 2)
-        width: auto
-        max-width: none
         height: var(--nflx-search-h)
         margin: 0
         z-index: 110
         pointer-events: none
         transform: none
-        --nflx-search-h: 40px
-        overflow: visible
 
 @media screen and (max-width: 599.9px)
     .chrome-stuck .chrome-search,
     .home-shell .chrome-search,
     .chrome-search--docked
-        // Between logo icon and overflow menu.
         left: 58px
         right: 3.5rem
         width: auto
@@ -275,13 +255,11 @@
                 padding-right: 6px
                 font-size: 0.7rem
 
-// Wide viewports: the centred 640px pin and 48px control always fit.
 @media screen and (min-width: 920px)
     .chrome-stuck .chrome-search,
     .chrome-stuck .chrome-search.chrome-search--docked
         left: 0
         right: 0
-        top: calc((var(--site-chrome-bar-h) - var(--nflx-search-h)) / 2)
         width: min(640px, calc(100% - 2.5rem))
         max-width: min(640px, calc(100vw - 11rem))
         height: auto
@@ -292,12 +270,8 @@
             #searchcontainer,
             #searchbar
                 pointer-events: auto
-            #searchbar
-                gap: 12px
             #searchcta
-                display: inline-flex !important
                 min-width: 6.5rem !important
-                width: auto
                 padding-left: unset
                 padding-right: unset
                 font-size: unset
