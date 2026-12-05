@@ -193,7 +193,7 @@
 
 // Docked into the sticky header between logo (left) and add/profile (right).
 // Left/width/top are set in AppComponent.layoutDockedSearch() from those anchors.
-// Extra class beats `.chrome-stuck .chrome-search` (same 640px pin) on narrow.
+// Extra class beats `.chrome-stuck .chrome-search` (same 640px pin) when the pin would overlap toolbar actions.
 .chrome-stuck .chrome-search.chrome-search--docked
     position: fixed
     // Fallback before the first measure — leave room for add/profile (JS tightens).

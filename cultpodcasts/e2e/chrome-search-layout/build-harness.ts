@@ -18,9 +18,28 @@ html, body { margin: 0; background: #0b0b0b; color: #fff; }
   box-sizing: border-box;
 }
 #site { display: inline-flex; width: 42px; height: 42px; background: #fff; border-radius: 50%; flex-shrink: 0; }
-#socialbuttons { margin-left: auto; display: flex; gap: 8px; }
-#socialbuttons span {
-  width: 40px; height: 40px; border-radius: 50%; background: #444; display: block;
+#site img { width: 42px; height: 42px; display: block; border-radius: 50%; }
+#socialbuttons { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+#socialbuttons .socialbutton {
+  width: 40px; height: 40px; border-radius: 50%; background: #444; display: block; flex-shrink: 0;
+}
+#menu {
+  display: none;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  flex-shrink: 0;
+  border: 0;
+  background: #444;
+  border-radius: 8px;
+}
+@media screen and (max-width: 599.9px) {
+  #socialbuttons { display: none !important; }
+  #menu { display: flex !important; }
+}
+@media screen and (min-width: 600px) {
+  #menu { display: none !important; }
+  #socialbuttons { display: flex !important; }
 }
 #searchcontainer { margin: 0; }
 #searchbar { display: flex; align-items: center; gap: 10px; margin: 0; }
@@ -65,8 +84,12 @@ export function buildChromeSearchLayoutDocument(shell: ChromeSearchShell = "home
   <div class="site-chrome">
     <div class="site-chrome__bar" id="chromeBar">
       <div class="app-toolbar">
-        <a id="site" href="#"></a>
-        <div id="socialbuttons"><span></span><span></span></div>
+        <a id="site" href="#"><img alt="Cult Podcasts" width="42" height="42" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" /></a>
+        <div id="socialbuttons">
+          <img class="socialbutton" id="add-podcast" alt="Add Podcast" width="40" height="40" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+          <img class="socialbutton" id="avatar" alt="Profile" width="40" height="40" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+        </div>
+        <button id="menu" type="button" aria-label="Open menu"></button>
       </div>
     </div>
     <div class="site-chrome__bar-spacer" aria-hidden="true"></div>

@@ -1,5 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { buildChromeSearchLayoutDocument } from "./chrome-search-layout/build-harness";
+import {
+  chromeSearchGapFromAnchors,
+  shouldFillHeaderSearchGap
+} from "../src/app/chrome-search-gap";
 
 /**
  * CHROME-HIT-001: the home overlay field must remain the topmost hit at its
@@ -128,5 +132,132 @@ test.describe("narrow chrome search slot (CHROME-HIT-003)", () => {
     });
     expect(geometry.slotH, JSON.stringify(geometry)).toBeLessThanOrEqual(1);
     expect(geometry.nflxTop, JSON.stringify(geometry)).toBeLessThanOrEqual(1);
+  });
+});
+
+type Box = { id: string; x: number; y: number; w: number; h: number };
+
+function visible(box: Box): boolean {
+  return box.w > 0.5 && box.h > 0.5;
+}
+
+function overlap(a: Box, b: Box, slack = 0.5): boolean {
+  return (
+    visible(a) &&
+    visible(b) &&
+    a.x + a.w - slack > b.x &&
+    b.x + b.w - slack > a.x &&
+    a.y + a.h - slack > b.y &&
+    b.y + b.h - slack > a.y
+  );
+}
+
+async function collectToolbarBoxes(page: Page): Promise<Box[]> {
+  return page.evaluate(() => {
+    const ids = ["site", "searchboxwrapper", "searchcta", "add-podcast", "avatar", "menu"];
+    return ids.map((id) => {
+      const el = document.getElementById(id);
+      if (!el || el.getClientRects().length === 0) {
+        return { id, x: 0, y: 0, w: 0, h: 0 };
+      }
+      const r = el.getBoundingClientRect();
+      return { id, x: r.left, y: r.top, w: r.width, h: r.height };
+    });
+  });
+}
+
+/** Mirrors AppComponent.layoutDockedSearch using the shared geometry helper. */
+async function layoutDockedSearch(page: Page): Promise<void> {
+  const anchors = await page.evaluate(() => {
+    const bar = document.getElementById("chromeBar");
+    const search = document.getElementById("chromeSearch");
+    const site = bar?.querySelector("#site") as HTMLElement | null;
+    const social = bar?.querySelector("#socialbuttons") as HTMLElement | null;
+    const menu = bar?.querySelector("button#menu") as HTMLElement | null;
+    const socialVisible = !!social && social.getClientRects().length > 0;
+    const end = socialVisible ? social : menu;
+    const siteAnchor = (site?.querySelector("img") as HTMLElement | null) ?? site;
+    if (!bar || !search || !siteAnchor || !end) {
+      return null;
+    }
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return {
+      siteRight: siteAnchor.getBoundingClientRect().right,
+      endLeft: end.getBoundingClientRect().left,
+      viewportWidth: window.innerWidth,
+      barHeight: Math.max(bar.getBoundingClientRect().height, 52),
+      searchHeight: search.offsetHeight || 40,
+      remPx: Number.isFinite(rem) && rem > 0 ? rem : 16,
+      narrowChrome: window.matchMedia("(max-width: 700px)").matches
+    };
+  });
+  if (!anchors) {
+    return;
+  }
+  const gap = chromeSearchGapFromAnchors(anchors);
+  const fillGap = shouldFillHeaderSearchGap({
+    gap,
+    viewportWidth: anchors.viewportWidth,
+    remPx: anchors.remPx,
+    narrowChrome: anchors.narrowChrome
+  });
+  await page.evaluate(
+    ({ gap, fillGap }) => {
+      const search = document.getElementById("chromeSearch");
+      if (!search) {
+        return;
+      }
+      search.classList.toggle("chrome-search--docked", fillGap);
+      if (!fillGap) {
+        search.style.left = "";
+        search.style.right = "";
+        search.style.width = "";
+        search.style.top = "";
+        search.style.transform = "";
+        search.style.marginLeft = "";
+        search.style.marginRight = "";
+        return;
+      }
+      search.style.right = "auto";
+      search.style.width = `${gap.width}px`;
+      search.style.marginLeft = "0";
+      search.style.marginRight = "0";
+      search.style.left = `${gap.left}px`;
+      search.style.top = `${gap.top}px`;
+      search.style.transform = "none";
+    },
+    { gap, fillGap }
+  );
+}
+
+test.describe("toolbar Search vs add/profile (CHROME-HIT-004)", () => {
+  test("CHROME-HIT-004: Search and toolbar icons never overlap from 360 to 1400 (signed-in chrome)", async ({
+    page
+  }) => {
+    await openHarness(page, "browse");
+    const widths = [360, 400, 599, 600, 700, 701, 768, 820, 840, 900, 1024, 1100, 1280, 1400];
+    const failures: string[] = [];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await layoutDockedSearch(page);
+      const boxes = await collectToolbarBoxes(page);
+      const searchBits = boxes.filter((b) => b.id === "searchcta" || b.id === "searchboxwrapper");
+      const icons = boxes.filter((b) => ["site", "add-podcast", "avatar", "menu"].includes(b.id));
+      for (const search of searchBits) {
+        for (const icon of icons) {
+          if (overlap(search, icon)) {
+            failures.push(
+              `${width}px: ${search.id} overlaps ${icon.id} search=${JSON.stringify(search)} icon=${JSON.stringify(icon)}`
+            );
+          }
+        }
+      }
+      const cta = boxes.find((b) => b.id === "searchcta");
+      const field = boxes.find((b) => b.id === "searchboxwrapper");
+      if (cta && field && overlap(cta, field)) {
+        failures.push(`${width}px: searchcta overlaps searchboxwrapper`);
+      }
+    }
+    expect(failures, failures.join("\n")).toEqual([]);
   });
 });

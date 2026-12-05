@@ -164,4 +164,13 @@ describe('site chrome docked search (privacy-policy cold load)', () => {
     expect(typeof proto['clearDockedSearchLayout']).toBe('function');
     expect(proto['layoutHomeDockedSearch']).toBeUndefined();
   });
+
+  it('CHROME-DOCK-013: mid-width gap fill uses shouldFillHeaderSearchGap, not narrow-chrome only', () => {
+    const appTs = readFileSync(join(__dirname, 'app.component.ts'), 'utf8');
+    expect(appTs).toMatch(/shouldFillHeaderSearchGap/);
+    expect(appTs).toMatch(/headerSearchGapTight/);
+    expect(appTs).not.toMatch(
+      /fillHeaderSearchGap = computed\(\(\) => this\.narrowChrome\(\)\)/
+    );
+  });
 });

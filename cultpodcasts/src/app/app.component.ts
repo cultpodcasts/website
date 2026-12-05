@@ -62,6 +62,11 @@ import { filter, map, startWith } from 'rxjs';
 import { scheduleChromeSync } from './episode-form.util';
 
 import { homePinScrollY, nextHomeDocked, readHomeDockMetrics } from './home-chrome-dock';
+import {
+  CHROME_SEARCH_DOCK_INLINE_GAP_PX,
+  chromeSearchGapFromAnchors,
+  shouldFillHeaderSearchGap
+} from './chrome-search-gap';
 
 @Component({
   selector: 'app-root',
@@ -73,7 +78,6 @@ import { homePinScrollY, nextHomeDocked, readHomeDockMetrics } from './home-chro
 
 export class AppComponent implements OnDestroy, AfterViewInit {
   private static readonly BACK_TO_TOP_THRESHOLD_PX = 480;
-  private static readonly DOCK_INLINE_GAP_PX = 12;
   /** Match app.component.sass narrow chrome; search stays docked in the header row. */
   private static readonly NARROW_CHROME_MQ = '(max-width: 700px)';
 
@@ -121,8 +125,15 @@ export class AppComponent implements OnDestroy, AfterViewInit {
   protected readonly chromeStuck = computed(
     () => !this.isHomePage() || this.homeScrollDocked()
   );
-  /** Narrow chrome only: stretch search across the logo↔actions gap. Wide stays 640px. */
-  protected readonly fillHeaderSearchGap = computed(() => this.narrowChrome());
+  /**
+   * Shrink search into the logo↔actions gap when the centred 640px pin would
+   * overlap toolbar icons. Narrow chrome always fills; mid widths fill only
+   * when the pin does not fit. Wide stays on the 640px pin.
+   */
+  private readonly headerSearchGapTight = signal(false);
+  protected readonly fillHeaderSearchGap = computed(
+    () => this.narrowChrome() || this.headerSearchGapTight()
+  );
   private scrollRaf = 0;
   private narrowChromeQuery: MediaQueryList | undefined;
   /** Remeasure docked search when toolbar end controls settle (e.g. avatar after auth). */
@@ -364,7 +375,7 @@ export class AppComponent implements OnDestroy, AfterViewInit {
       return;
     }
 
-    // Browse: chrome-stuck from first paint. Wide uses the 640px pin; narrow fills the gap.
+    // Browse: chrome-stuck from first paint. 640px pin when it fits; otherwise fill the gap.
     if (!this.isHomePage()) {
       if (this.homeScrollDocked()) {
         this.homeScrollDocked.set(false);
@@ -415,23 +426,38 @@ export class AppComponent implements OnDestroy, AfterViewInit {
   }
 
   /**
-   * Narrow chrome: pin search between the logo mark and add/profile (or overflow
-   * menu). Wide viewports keep the 640px centered field — do not stretch the gap.
+   * Pin search between the logo mark and add/profile (or overflow menu) when
+   * the centred 640px field would overlap those actions. Wide viewports that
+   * have room keep the 640px pin — do not stretch a comfortable gap.
    */
   private layoutDockedSearch(): void {
     const search = this.chromeSearch?.nativeElement;
     if (!search || !this.chromeStuck()) {
       return;
     }
-    if (!this.isNarrowChrome()) {
-      this.clearDockedSearchLayout(search);
-      return;
-    }
     const gap = this.measureChromeSearchGap();
     if (!gap) {
       return;
     }
+    const remPx = this.readRootRemPx();
+    const fillGap = shouldFillHeaderSearchGap({
+      gap,
+      viewportWidth: window.innerWidth,
+      remPx,
+      narrowChrome: this.isNarrowChrome()
+    });
+    this.headerSearchGapTight.set(fillGap && !this.isNarrowChrome());
+    this.changeDetector.detectChanges();
+    if (!fillGap) {
+      this.clearDockedSearchLayout(search);
+      return;
+    }
     this.applySearchGapStyles(search, gap);
+  }
+
+  private readRootRemPx(): number {
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return Number.isFinite(rem) && rem > 0 ? rem : 16;
   }
 
   /** scrollY at which the sticky overlay reaches its in-bar Y (no teleport). */
@@ -469,16 +495,17 @@ export class AppComponent implements OnDestroy, AfterViewInit {
 
     // Anchor to the logo image so a still-visible title span cannot steal the gap.
     const siteAnchor = (site.querySelector('img') as HTMLElement | null) ?? site;
-    const inset = AppComponent.DOCK_INLINE_GAP_PX;
     const siteRect = siteAnchor.getBoundingClientRect();
     const endRect = end.getBoundingClientRect();
     const barHeight = Math.max(bar.getBoundingClientRect().height, 52);
-    const left = Math.max(inset, Math.round(siteRect.right + inset));
-    const right = Math.min(window.innerWidth - inset, Math.round(endRect.left - inset));
-    const width = Math.max(120, right - left);
-    const searchHeight = Math.min(search.offsetHeight || 40, barHeight - 8);
-    const top = Math.max(0, (barHeight - searchHeight) / 2);
-    return { left, width, top };
+    return chromeSearchGapFromAnchors({
+      siteRight: siteRect.right,
+      endLeft: endRect.left,
+      viewportWidth: window.innerWidth,
+      barHeight,
+      searchHeight: search.offsetHeight || 40,
+      inset: CHROME_SEARCH_DOCK_INLINE_GAP_PX
+    });
   }
 
   private applySearchGapStyles(
