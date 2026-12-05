@@ -198,6 +198,20 @@ describe("catalogue links", () => {
     )).toBe(`/podcast/${encodeURIComponent("Show")}/${shortId}`);
   });
 
+  it("does not 301 Film/TV/News paths away when an Episode (or kind-omitted) name mismatches (path guard)", () => {
+    const shortId = guids.toBase64(id);
+    const episode = { id, contentKind: "Episode" as const, episodeTitle: "One Off", podcastName: "Other Show" };
+    const kindOmitted = { id, episodeTitle: "One Off", podcastName: "Other Show" };
+    for (const path of [
+      `/film/Slug/${shortId}`,
+      `/tv/Slug/${shortId}`,
+      `/news/Desk/${shortId}`,
+    ]) {
+      expect(movedKindRedirect(path, episode, guids)).toBeNull();
+      expect(movedKindRedirect(path, kindOmitted, guids)).toBeNull();
+    }
+  });
+
   it("sends an old podcast guid that is now a film to /film/", () => {
     const target = movedKindRedirect(
       `/podcast/Old%20Show/${id}`,

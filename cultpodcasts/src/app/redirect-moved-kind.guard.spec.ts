@@ -121,12 +121,12 @@ describe("redirectMovedKind", () => {
     const shortId = guids.toBase64(id);
     const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
     const { result } = await run(
-      hit({ contentKind: "Episode", podcastName: "Unwritten Files", episodeTitle: "Part" }),
-      `/podcast/Shaun%20Attwood/${shortId}`,
+      hit({ contentKind: "Episode", podcastName: "New Show", episodeTitle: "Part" }),
+      `/podcast/Old%20Show/${shortId}`,
       responseInit,
-      { podcastName: "Shaun Attwood" }
+      { podcastName: "Old Show" }
     );
-    const target = `/podcast/${encodeURIComponent("Unwritten Files")}/${shortId}`;
+    const target = `/podcast/${encodeURIComponent("New Show")}/${shortId}`;
     expect(result).toBeInstanceOf(UrlTree);
     expect((result as UrlTree).toString()).toBe(target);
     expect(responseInit.status).toBe(301);

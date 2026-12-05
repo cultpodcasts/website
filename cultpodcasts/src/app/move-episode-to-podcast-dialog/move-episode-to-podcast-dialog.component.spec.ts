@@ -87,6 +87,13 @@ describe('MoveEpisodeToPodcastDialogComponent', () => {
     expect(sut.request()).toBeNull();
   });
 
+  it('does not allow moving to the same podcast id when pasted', () => {
+    const sut = fixture.componentInstance;
+    sut.podcastQuery.setValue(podcastId.toUpperCase());
+    fixture.detectChanges();
+    expect(sut.request()).toBeNull();
+  });
+
   it('surfaces Azure conflict and indexing failure messages', () => {
     expect(
       moveToPodcastErrorMessage(

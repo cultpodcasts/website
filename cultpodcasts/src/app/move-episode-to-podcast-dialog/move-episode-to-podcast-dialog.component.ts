@@ -76,6 +76,9 @@ export class MoveEpisodeToPodcastDialogComponent {
       return null;
     }
     if (this.isPodcastId()) {
+      if (text.toLowerCase() === this.data.podcastId.toLowerCase()) {
+        return null;
+      }
       return { targetPodcastId: text.toLowerCase() };
     }
     if (text.localeCompare(this.data.podcastName.trim(), undefined, { sensitivity: 'accent' }) === 0) {
