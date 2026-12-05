@@ -30,6 +30,16 @@ describe('PlayableDetailShellComponent Sass contracts', () => {
     expect(shellSass).toMatch(/@supports \(-moz-appearance: none\)[\s\S]*?blur\(36px\)/);
   });
 
+  it('switches to wide billboard from 900px and keeps left scrim only in that band (#752)', () => {
+    // Medium viewports need side-by-side sooner than homepage 1280; left fade only when copy overlays art.
+    expect(shellSass).toMatch(/@media screen and \(min-width: 900px\)[\s\S]*?\.episode-backdrop__scrim\n\s+background: linear-gradient\(90deg/);
+    expect(shellSass).toMatch(/@media screen and \(max-width: 899\.98px\)/);
+    const defaultScrim = shellSass.match(/\.episode-backdrop__scrim\n([\s\S]*?)(?=\n\.episode-backdrop__vignette)/);
+    expect(defaultScrim?.[1] ?? '').not.toMatch(/linear-gradient\(85deg/);
+    expect(defaultScrim?.[1] ?? '').not.toMatch(/linear-gradient\(90deg/);
+    expect(defaultScrim?.[1] ?? '').toMatch(/linear-gradient\(to top/);
+  });
+
   function sassBlock(selector: string): string {
     const start = shellSass.indexOf(selector + '\n');
     expect(start).toBeGreaterThanOrEqual(0);
