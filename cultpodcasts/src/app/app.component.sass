@@ -181,14 +181,12 @@
     right: 7rem
     top: calc((var(--site-chrome-bar-h) - var(--nflx-search-h)) / 2)
     width: auto
-    max-width: none
     height: var(--nflx-search-h)
     margin: 0
     z-index: 110
     pointer-events: none
     transform: none
     --nflx-search-h: 40px
-    overflow: visible
     ::ng-deep
         #searchboxwrapper,
         #searchcta,
@@ -220,29 +218,15 @@
     .chrome-search
         width: min(640px, calc(100% - 1.5rem))
     .chrome-stuck .chrome-search,
-    .home-shell .chrome-search,
     .chrome-search--docked
-        left: 70px
-        right: 7rem
-        width: auto
-        --nflx-search-h: 40px
         ::ng-deep
             #searchcta
                 padding-left: 8px
                 padding-right: 8px
                 font-size: 0.75rem
-    .home-shell .chrome-search
-        position: fixed
-        top: calc((var(--site-chrome-bar-h) - var(--nflx-search-h)) / 2)
-        height: var(--nflx-search-h)
-        margin: 0
-        z-index: 110
-        pointer-events: none
-        transform: none
 
 @media screen and (max-width: 599.9px)
     .chrome-stuck .chrome-search,
-    .home-shell .chrome-search,
     .chrome-search--docked
         left: 58px
         right: 3.5rem
