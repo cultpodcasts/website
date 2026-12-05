@@ -15,10 +15,13 @@
     padding-bottom: min(52vh, 420px)
 
 // Billboard shell — mirrors homepage .billboard (media + copy in one band).
+// Default height is the *medium-wide* band: tall enough for art, short enough that
+// series pill + title + actions stay above the fold (#752). True desktop restores
+// the taller homepage-like band at min-width: 1280px.
 .episode-billboard
     position: relative
     width: 100%
-    min-height: min(88vh, 720px)
+    min-height: min(56vh, 480px)
     display: flex
     align-items: flex-end
     box-sizing: border-box
@@ -28,6 +31,10 @@
     padding: 56px 0 0
     --hero-art-aspect: 1.777
     --episode-ken-burns: 22s
+    // Stacked media frame (homepage --hero-band-h): prefer 16:9 width, but always
+    // leave ~300px under chrome for title/actions. Square/tall art letterboxes
+    // inside this frame — never grow the band to the art's aspect (#752).
+    --episode-band-h: clamp(160px, calc(100dvh - var(--site-chrome-bar-h, 58px) - 300px), 56.25vw)
 
 .episode-backdrop
     position: absolute
@@ -153,7 +160,7 @@
 
 .episode-backdrop__scrim
     // Stacked / non-wide: copy sits *below* the art — only seam fades into the page.
-    // Left-to-right scrim is reserved for wide overlay (see min-width: 900px). #752
+    // Left-to-right scrim is reserved for wide overlay (see min-width: 1100px). #752
     // Near-black (not cream --nflx-bg) so light mode does not wash the bottom edge.
     background: linear-gradient(to top, #0b0b0b 0%, transparent 42%), linear-gradient(to bottom, rgba(0, 0, 0, 0.4) 0%, transparent 22%)
 
@@ -162,11 +169,11 @@
     // Mild centre vignette only — no left darkening when nothing overlays the art.
     background: radial-gradient(ellipse at 50% 40%, transparent 35%, rgba(0, 0, 0, 0.28) 100%)
 
-// Below ~900: aspect media band at top; copy in flow below (no left scrim — see default).
-// In-flow ::before reserves the art height so the absolute backdrop does not
-// collapse the shell (and we never use negative-margin pull-up + aspect sibling,
-// which left a tall black void between actions and the rails).
-@media screen and (max-width: 899.98px)
+// Below ~1100: fixed media frame (not art aspect) + copy in flow (no left scrim).
+// Same fold contract as homepage stacked: square art letterboxes inside --episode-band-h
+// instead of stretching the band to 1:1 and pushing the title under the fold (#752).
+// In-flow ::before reserves the frame so the absolute backdrop does not collapse.
+@media screen and (max-width: 1099.98px)
     .episode-billboard
         flex-direction: column
         justify-content: flex-start
@@ -179,7 +186,7 @@
             content: ''
             flex: 0 0 auto
             width: 100%
-            aspect-ratio: var(--hero-art-aspect)
+            height: var(--episode-band-h)
             pointer-events: none
         .episode-backdrop
             inset: auto
@@ -188,8 +195,7 @@
             right: 0
             bottom: auto
             width: 100%
-            height: auto
-            aspect-ratio: var(--hero-art-aspect)
+            height: var(--episode-band-h)
             .episode-backdrop__edge--left,
             .episode-backdrop__edge--right
                 width: 0
@@ -207,7 +213,8 @@
         inset: auto
         position: relative
         width: 100%
-        min-height: min(46vh, 360px)
+        height: var(--episode-band-h)
+        min-height: 0
     .episode-hero
         position: relative
         z-index: 2
@@ -379,10 +386,11 @@
         .mat-mdc-icon-button
             color: #fff
 
-// Wide side-by-side sooner than the homepage (1280): medium widths keep title/actions
-// above the fold, especially with square art. Intentional divergence from homepage. #752
-// Single min-width: 900px block — edge/scrim/vignette + rail + hero card stay in lockstep.
-@media screen and (min-width: 900px)
+// Wide side-by-side sooner than the homepage (1280), but not as early as 900 —
+// at ~tablet widths a fixed stacked band (above) keeps square art above the fold
+// better than a tall overlay. 1100 is the compromise (#752).
+// Single min-width: 1100px block — edge/scrim/vignette + rail + hero card stay in lockstep.
+@media screen and (min-width: 1100px)
     .episode-backdrop.has-edge-extend
         // Prefer a wide left fill under copy; pin sharp art to the right edge.
         .episode-backdrop__edge--left
@@ -412,6 +420,9 @@
         // Hug the copy, as the homepage card does, so a short title on a wide
         // window does not sit on a card wider than the text it protects.
         width: fit-content
+        // Slightly tighter type on medium-wide so the card fits in the shorter band.
+        .episode-hero__title
+            font-size: clamp(1.85rem, 4.2vw, 2.75rem)
     .episode-hero::before
         content: ''
         position: absolute
@@ -424,6 +435,13 @@
         background: rgba(11, 11, 11, 0.93)
         z-index: -1
         pointer-events: none
+
+// Large desktop: restore the tall homepage-like billboard (title already fits).
+@media screen and (min-width: 1280px)
+    .episode-billboard
+        min-height: min(88vh, 720px)
+    .episode-hero .episode-hero__title
+        font-size: clamp(2.3rem, 6.5vw, 3.85rem)
 
 @media (prefers-reduced-motion: reduce)
     .episode-backdrop.is-kenburns .episode-backdrop__motion

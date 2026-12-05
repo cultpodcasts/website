@@ -30,16 +30,24 @@ describe('PlayableDetailShellComponent Sass contracts', () => {
     expect(shellSass).toMatch(/@supports \(-moz-appearance: none\)[\s\S]*?blur\(36px\)/);
   });
 
-  it('switches to wide billboard from 900px and keeps left scrim only in that band (#752)', () => {
-    // Medium viewports need side-by-side sooner than homepage 1280; left fade only when copy overlays art.
-    expect(shellSass).toMatch(/@media screen and \(min-width: 900px\)[\s\S]*?\.episode-backdrop__scrim\n\s+background: linear-gradient\(90deg/);
+  it('switches to wide billboard from 1100px and keeps left scrim only in that band (#752)', () => {
+    // Earlier than homepage 1280, later than 900 — stacked uses a fixed band for square art.
+    expect(shellSass).toMatch(/@media screen and \(min-width: 1100px\)[\s\S]*?\.episode-backdrop__scrim\n\s+background: linear-gradient\(90deg/);
     expect(shellSass).toMatch(
-      /@media screen and \(max-width: 899\.98px\)[\s\S]*?\.episode-billboard\n\s+flex-direction:\s*column/,
+      /@media screen and \(max-width: 1099\.98px\)[\s\S]*?\.episode-billboard\n\s+flex-direction:\s*column/,
     );
-    expect(shellSass).not.toMatch(/min-width:\s*1280px/);
+    // Stacked media frame is fixed (homepage-style), not art-aspect — square cannot eat the fold.
+    expect(shellSass).toMatch(/--episode-band-h:\s*clamp\(160px,\s*calc\(100dvh/);
+    expect(shellSass).toMatch(
+      /@media screen and \(max-width: 1099\.98px\)[\s\S]*?\.episode-billboard\.has-art-aspect[\s\S]*?height:\s*var\(--episode-band-h\)/,
+    );
+    expect(shellSass).not.toMatch(/aspect-ratio:\s*var\(--hero-art-aspect\)/);
+    // Medium-wide uses a shorter band; 1280 restores tall desktop.
+    expect(shellSass).toMatch(/\.episode-billboard\n[\s\S]*?min-height:\s*min\(56vh,\s*480px\)/);
+    expect(shellSass).toMatch(
+      /@media screen and \(min-width: 1280px\)[\s\S]*?\.episode-billboard\n\s+min-height:\s*min\(88vh,\s*720px\)/,
+    );
     expect(shellSass).not.toMatch(/max-width:\s*1279\.98px/);
-    expect(shellSass).not.toMatch(/@media[^\n]*\b1280\b/);
-    expect(shellSass).not.toMatch(/@media[^\n]*1279\.98/);
     const defaultScrim = shellSass.match(/\.episode-backdrop__scrim\n([\s\S]*?)(?=\n\.episode-backdrop__vignette)/);
     expect(defaultScrim?.[1] ?? '').not.toMatch(/linear-gradient\(85deg/);
     expect(defaultScrim?.[1] ?? '').not.toMatch(/linear-gradient\(90deg/);
