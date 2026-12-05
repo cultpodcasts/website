@@ -30,17 +30,24 @@ describe('PlayableDetailShellComponent Sass contracts', () => {
     expect(shellSass).toMatch(/@supports \(-moz-appearance: none\)[\s\S]*?blur\(36px\)/);
   });
 
-  it('switches to wide billboard from 1100px and keeps left scrim only in that band (#752)', () => {
-    // Earlier than homepage 1280, later than 900 — stacked uses a fixed band for square art.
-    expect(shellSass).toMatch(/@media screen and \(min-width: 1100px\)[\s\S]*?\.episode-backdrop__scrim\n\s+background: linear-gradient\(90deg/);
+  it('switches to wide billboard from 900px and keeps left scrim only in that band (#752)', () => {
+    // Cusp: ~640px card + art strip fit from 900; earlier than homepage 1280. Stacked below uses a fixed band.
+    expect(shellSass).toMatch(/@media screen and \(min-width: 900px\)[\s\S]*?\.episode-backdrop__scrim\n\s+background: linear-gradient\(90deg/);
     expect(shellSass).toMatch(
-      /@media screen and \(max-width: 1099\.98px\)[\s\S]*?\.episode-billboard\n\s+flex-direction:\s*column/,
+      /@media screen and \(max-width: 899\.98px\)[\s\S]*?\.episode-billboard\n\s+flex-direction:\s*column/,
     );
     // Stacked media frame is fixed (homepage-style), not art-aspect — square cannot eat the fold.
     expect(shellSass).toMatch(/--episode-band-h:\s*clamp\(160px,\s*calc\(100dvh/);
     expect(shellSass).toMatch(
-      /@media screen and \(max-width: 1099\.98px\)[\s\S]*?\.episode-billboard\.has-art-aspect[\s\S]*?height:\s*var\(--episode-band-h\)/,
+      /@media screen and \(max-width: 899\.98px\)[\s\S]*?\.episode-billboard\.has-art-aspect[\s\S]*?height:\s*var\(--episode-band-h\)/,
     );
+    // Narrow stacked must not cover-crop the contain slot (square art letterboxes).
+    const stackedArt = shellSass.match(
+      /@media screen and \(max-width: 899\.98px\)([\s\S]*?)(?=\n\.episode-toolbar)/,
+    )?.[1] ?? '';
+    expect(stackedArt).toMatch(/\.episode-backdrop__edge\n\s+display:\s*none/);
+    expect(stackedArt).not.toMatch(/background-size:\s*cover/);
+    expect(stackedArt).not.toMatch(/focus-slot\n[\s\S]*?width:\s*100%/);
     expect(shellSass).not.toMatch(/aspect-ratio:\s*var\(--hero-art-aspect\)/);
     // Medium-wide uses a shorter band; 1280 restores tall desktop.
     expect(shellSass).toMatch(/\.episode-billboard\n[\s\S]*?min-height:\s*min\(56vh,\s*480px\)/);

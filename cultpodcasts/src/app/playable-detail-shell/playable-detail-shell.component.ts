@@ -175,9 +175,9 @@ export class PlayableDetailShellComponent {
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
       this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-      // Match stacked/wide billboard switch (1100px) so Ken Burns stays off while stacked.
+      // Match stacked/wide billboard switch (900px) so Ken Burns stays off while stacked.
       this.gpuQuery = window.matchMedia(
-        '(max-width: 1099.98px), (hover: none) and (pointer: coarse)'
+        '(max-width: 899.98px), (hover: none) and (pointer: coarse)'
       );
       this.syncMotionFlags();
       this.motionQuery.addEventListener('change', this.onMotionQueryChange);

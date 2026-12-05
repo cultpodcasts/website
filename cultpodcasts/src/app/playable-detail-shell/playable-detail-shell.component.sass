@@ -32,9 +32,9 @@
     --hero-art-aspect: 1.777
     --episode-ken-burns: 22s
     // Stacked media frame (homepage --hero-band-h): prefer 16:9 width, but always
-    // leave ~300px under chrome for title/actions. Square/tall art letterboxes
-    // inside this frame — never grow the band to the art's aspect (#752).
-    --episode-band-h: clamp(160px, calc(100dvh - var(--site-chrome-bar-h, 58px) - 300px), 56.25vw)
+    // leave room under chrome for pill + multi-line title + Listen. Square/tall art
+    // letterboxes inside this frame — never grow the band to the art's aspect (#752).
+    --episode-band-h: clamp(160px, calc(100dvh - var(--site-chrome-bar-h, 58px) - 380px), 56.25vw)
 
 .episode-backdrop
     position: absolute
@@ -160,7 +160,7 @@
 
 .episode-backdrop__scrim
     // Stacked / non-wide: copy sits *below* the art — only seam fades into the page.
-    // Left-to-right scrim is reserved for wide overlay (see min-width: 1100px). #752
+    // Left-to-right scrim is reserved for wide overlay (see min-width: 900px). #752
     // Near-black (not cream --nflx-bg) so light mode does not wash the bottom edge.
     background: linear-gradient(to top, #0b0b0b 0%, transparent 42%), linear-gradient(to bottom, rgba(0, 0, 0, 0.4) 0%, transparent 22%)
 
@@ -169,11 +169,12 @@
     // Mild centre vignette only — no left darkening when nothing overlays the art.
     background: radial-gradient(ellipse at 50% 40%, transparent 35%, rgba(0, 0, 0, 0.28) 100%)
 
-// Below ~1100: fixed media frame (not art aspect) + copy in flow (no left scrim).
-// Same fold contract as homepage stacked: square art letterboxes inside --episode-band-h
-// instead of stretching the band to 1:1 and pushing the title under the fold (#752).
+// Below ~900: fixed media frame (not art aspect) + copy in flow (no left scrim).
+// Fold: band height from --episode-band-h, never the art's aspect. Framing: keep the
+// .has-edge-extend contain slot (homepage stacked) so square/4:3 letterbox inside the
+// frame — do not cover-crop (that clipped "News" off square Irish Times art). #752
 // In-flow ::before reserves the frame so the absolute backdrop does not collapse.
-@media screen and (max-width: 1099.98px)
+@media screen and (max-width: 899.98px)
     .episode-billboard
         flex-direction: column
         justify-content: flex-start
@@ -196,19 +197,9 @@
             bottom: auto
             width: 100%
             height: var(--episode-band-h)
-            .episode-backdrop__edge--left,
-            .episode-backdrop__edge--right
-                width: 0
-            .episode-backdrop__focus-slot
-                inset: 0
-                top: 0
-                left: 0
-                width: 100%
-                height: 100%
-                transform: none
-            .episode-backdrop__focus
-                background-size: cover
-                background-position: center center
+            // Plain gutters (homepage stacked) — blurred edge fill is wide-only.
+            .episode-backdrop__edge
+                display: none
     .episode-billboard:not(.has-art-aspect) .episode-backdrop
         inset: auto
         position: relative
@@ -386,11 +377,12 @@
         .mat-mdc-icon-button
             color: #fff
 
-// Wide side-by-side sooner than the homepage (1280), but not as early as 900 —
-// at ~tablet widths a fixed stacked band (above) keeps square art above the fold
-// better than a tall overlay. 1100 is the compromise (#752).
-// Single min-width: 1100px block — edge/scrim/vignette + rail + hero card stay in lockstep.
-@media screen and (min-width: 1100px)
+// Wide cusp at 900 — once the viewport can hold the ~640px hero card beside a
+// useful art strip (~260px+), overlay beats stacked. Letterboxed square art with
+// empty side gutters while the title sits under the fold is past that cusp; 1100
+// was too late. Homepage stays stacked to 1280 (carousel/chrome); episode diverges. #752
+// Single min-width: 900px block — edge/scrim/vignette + rail + hero card stay in lockstep.
+@media screen and (min-width: 900px)
     .episode-backdrop.has-edge-extend
         // Prefer a wide left fill under copy; pin sharp art to the right edge.
         .episode-backdrop__edge--left
