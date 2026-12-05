@@ -41,10 +41,10 @@ describe('IndexDialogComponent', () => {
     }
   }
 
-  function expectPost(path: string) {
+  function expectPost(path: string, body: object = {}) {
     const req = TestBed.inject(HttpTestingController).expectOne(new URL(path, environment.api).toString());
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({});
+    expect(req.request.body).toEqual(body);
     expect(req.request.headers.get('Authorization')).toBe('Bearer test-token');
     return req;
   }
@@ -110,7 +110,7 @@ describe('IndexDialogComponent', () => {
 
     for (const [status, expected] of [
       [409, { alreadyRunning: true }],
-      [504, { timedOut: true }]
+      [504, { timedOut: true, message: 'x' }]
     ] as const) {
       await configure({ kind: 'podcast', name: 'Show', backlog: true });
       TestBed.createComponent(IndexDialogComponent);
@@ -122,6 +122,103 @@ describe('IndexDialogComponent', () => {
       await settle();
       expect(close).toHaveBeenCalledWith(expected);
     }
+  });
+
+  it('posts { requirePreview: true } to the backlog route when confirming a kept preview, and closes with the episode ids', async () => {
+    await configure({ kind: 'podcast', name: 'Show', backlog: true, requirePreview: true });
+    TestBed.createComponent(IndexDialogComponent);
+    await settle();
+    expectPost('/podcast/index/Show/backlog', { requirePreview: true }).flush({
+      indexedEpisodes: [{ podcastId: 'p', episodeId: 'e', spotify: true, apple: false, youtube: false, subjects: [] }],
+      indexStatus: 'Performed',
+      usedPreview: true,
+      message: 'Indexed the episodes found by the preview.'
+    });
+    await settle();
+    expect(close).toHaveBeenCalledWith({ updated: true, episodeIds: ['p/e'] });
+  });
+
+  it('posts {} to the backlog route on the index-anyway fallback (no kept preview), and never sends requirePreview on the hub Index', async () => {
+    await configure({ kind: 'podcast', name: 'Show', backlog: true });
+    TestBed.createComponent(IndexDialogComponent);
+    await settle();
+    expectPost('/podcast/index/Show/backlog', {}).flush({ indexedEpisodes: [], indexStatus: 'Performed' });
+    await settle();
+
+    await configure({ kind: 'podcast', name: 'Show', requirePreview: true });
+    TestBed.createComponent(IndexDialogComponent);
+    await settle();
+    expectPost('/podcast/index/Show', {}).flush({ indexedEpisodes: [], indexStatus: 'Performed' });
+    await settle();
+  });
+
+  it('maps a backlog 409 previewExpired to previewExpired with the Api message, and NOT alreadyRunning', async () => {
+    await configure({ kind: 'podcast', name: 'Show', backlog: true, requirePreview: true });
+    TestBed.createComponent(IndexDialogComponent);
+    await settle();
+    expectPost('/podcast/index/Show/backlog', { requirePreview: true }).flush(
+      { reason: 'previewExpired', message: 'The preview expired. Count again.' },
+      { status: 409, statusText: 'Conflict' }
+    );
+    await settle();
+    expect(close).toHaveBeenCalledWith({ previewExpired: true, message: 'The preview expired. Count again.' });
+    expect(close).not.toHaveBeenCalledWith(expect.objectContaining({ alreadyRunning: true }));
+  });
+
+  it('maps a backlog 409 previewExpired without a message to previewExpired alone', async () => {
+    await configure({ kind: 'podcast', name: 'Show', backlog: true, requirePreview: true });
+    TestBed.createComponent(IndexDialogComponent);
+    await settle();
+    expectPost('/podcast/index/Show/backlog', { requirePreview: true }).flush(
+      { reason: 'previewExpired' },
+      { status: 409, statusText: 'Conflict' }
+    );
+    await settle();
+    expect(close).toHaveBeenCalledWith({ previewExpired: true });
+  });
+
+  it('still maps a 409 indexingInProgress (or a 409 with no reason) to alreadyRunning', async () => {
+    for (const body of [
+      { reason: 'indexingInProgress', message: 'Another index is running.' },
+      null,
+      'Conflict'
+    ]) {
+      await configure({ kind: 'podcast', name: 'Show', backlog: true, requirePreview: true });
+      TestBed.createComponent(IndexDialogComponent);
+      await settle();
+      expectPost('/podcast/index/Show/backlog', { requirePreview: true }).flush(body, { status: 409, statusText: 'Conflict' });
+      await settle();
+      expect(close).toHaveBeenCalledWith({ alreadyRunning: true });
+    }
+  });
+
+  it('carries the backlog 504 message so the curator is told what the cut means, but the hub Index 504 stays message-free', async () => {
+    await configure({ kind: 'podcast', name: 'Show', backlog: true, requirePreview: true });
+    TestBed.createComponent(IndexDialogComponent);
+    await settle();
+    expectPost('/podcast/index/Show/backlog', { requirePreview: true }).flush(
+      { reason: 'TimedOut', message: 'The backlog index ran out of time.' },
+      { status: 504, statusText: 'Gateway Timeout' }
+    );
+    await settle();
+    expect(close).toHaveBeenCalledWith({ timedOut: true, message: 'The backlog index ran out of time.' });
+
+    await configure({ kind: 'podcast', name: 'Show' });
+    TestBed.createComponent(IndexDialogComponent);
+    await settle();
+    expectPost('/podcast/index/Show').flush(
+      { reason: 'TimedOut', message: 'Indexing ran out of time.' },
+      { status: 504, statusText: 'Gateway Timeout' }
+    );
+    await settle();
+    expect(close).toHaveBeenCalledWith({ timedOut: true });
+
+    await configure({ kind: 'podcast', name: 'Show', backlog: true });
+    TestBed.createComponent(IndexDialogComponent);
+    await settle();
+    expectPost('/podcast/index/Show/backlog').flush(null, { status: 504, statusText: 'Gateway Timeout' });
+    await settle();
+    expect(close).toHaveBeenCalledWith({ timedOut: true });
   });
 
   it('maps short-lookback podcast 409 / 504 the same as backlog (hub Index)', async () => {
