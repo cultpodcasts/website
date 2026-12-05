@@ -326,6 +326,12 @@
                         <button type="button" matButton="filled" class="move-to-film" aria-describedby="catalogue-hint-film" (click)="moveToFilm()">Move to film</button>
                         <p id="catalogue-hint-film" class="catalogue-hint">Takes this episode out of the podcast and makes it a new film.</p>
                     </div>
+                    @if (canMoveToPodcast()) {
+                    <div class="catalogue-action">
+                        <button type="button" matButton="filled" class="move-to-podcast" aria-describedby="catalogue-hint-podcast" (click)="moveToPodcast()">Move to podcast</button>
+                        <p id="catalogue-hint-podcast" class="catalogue-hint">Moves this episode into another podcast and keeps the same short link. Admin only.</p>
+                    </div>
+                    }
                     <div class="catalogue-action">
                         <button type="button" matButton="filled" class="attach-trailer" aria-describedby="catalogue-hint-trailer" (click)="attachAsTrailer()">Attach as trailer</button>
                         <p id="catalogue-hint-trailer" class="catalogue-hint">Takes this episode out of the podcast and adds it to a film's Trailers, creating the film if it doesn't exist yet.</p>

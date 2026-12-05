@@ -1,4 +1,4 @@
-import { Component, Inject, ChangeDetectionStrategy, signal, ChangeDetectorRef } from '@angular/core';
+import { Component, Inject, ChangeDetectionStrategy, signal, ChangeDetectorRef, computed } from '@angular/core';
 import { CdkTextareaAutosize, TextFieldModule } from '@angular/cdk/text-field';
 import { MatInputModule } from '@angular/material/input';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialogModule, MatDialog } from '@angular/material/dialog';
@@ -62,9 +62,14 @@ import { normalizeHashTagControl } from '../podcast-form.util';
 import { serviceLabelForUrl } from '../service-catalog';
 import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { filmPageCommands, tvShowEpisodePageCommands } from '../catalogue-links';
+import { filmPageCommands, podcastEpisodePageCommands, tvShowEpisodePageCommands } from '../catalogue-links';
 import { MoveEpisodeToFilmDialogComponent } from '../move-episode-to-film-dialog/move-episode-to-film-dialog.component';
 import { MoveEpisodeToFilmDialogClose, MoveEpisodeToFilmDialogData } from '../episode-film-move.interface';
+import { MoveEpisodeToPodcastDialogComponent } from '../move-episode-to-podcast-dialog/move-episode-to-podcast-dialog.component';
+import {
+  MoveEpisodeToPodcastDialogClose,
+  MoveEpisodeToPodcastDialogData
+} from '../episode-podcast-move.interface';
 import { AttachTrailerDialogClose, AttachTrailerDialogData } from '../episode-trailer-attach.interface';
 import { AttachTrailerDialogComponent, attachedAsTrailerMessage } from '../attach-trailer-dialog/attach-trailer-dialog.component';
 import { MoveEpisodeToTvShowDialogComponent } from '../move-episode-to-tv-show-dialog/move-episode-to-tv-show-dialog.component';
@@ -146,6 +151,10 @@ export class EditEpisodeDialogComponent {
   podcastDefaultSubject: string | null = null;
   podcastId: string = "";
   protected readonly canMoveToFilm = environment.catalogueParentCuration.edit;
+  private readonly authRoles = signal<string[]>([]);
+  /** Admin-only Catalogue control (RPP #1670); curators keep the other Catalogue moves. */
+  protected readonly canMoveToPodcast = computed(
+    () => this.canMoveToFilm && this.authRoles().includes('Admin'));
 
   constructor(
     private auth: AuthServiceWrapper,
@@ -160,6 +169,10 @@ export class EditEpisodeDialogComponent {
   ) {
     this.episodeId = data.episodeId;
     this.podcastIdentifier = data.podcastIdentifier;
+    this.auth.roles?.subscribe(roles => {
+      this.authRoles.set(roles ?? []);
+      this.cdr.markForCheck();
+    });
   }
 
   async ngOnInit(): Promise<any> {
@@ -243,6 +256,40 @@ export class EditEpisodeDialogComponent {
         this.dialogRef.close({ movedToFilm: true, podcastId: this.podcastId });
         this.snackBar.open(result.merged ? "Merged into film" : "Moved to film", "Ok", { duration: 10000 });
         this.router.navigate(filmPageCommands(result.name, result.filmId));
+      });
+  }
+
+  /** Admin: re-parent this episode under another podcast (same shortId), then open the new podcast page. */
+  moveToPodcast() {
+    if (!this.podcastId || !this.originalEpisode || !this.canMoveToPodcast()) {
+      return;
+    }
+    const data: MoveEpisodeToPodcastDialogData = {
+      podcastId: this.podcastId,
+      podcastName: this.podcastName() || this.podcastIdentifier,
+      episodeId: this.episodeId,
+      episodeTitle: this.originalEpisode.title,
+      hasUnsavedChanges: this.form()?.dirty ?? false
+    };
+    this.dialog.open<
+      MoveEpisodeToPodcastDialogComponent,
+      MoveEpisodeToPodcastDialogData,
+      MoveEpisodeToPodcastDialogClose
+    >(MoveEpisodeToPodcastDialogComponent, {
+      data,
+      disableClose: true,
+      autoFocus: true,
+      width: '90%',
+      maxWidth: '600px'
+    })
+      .afterClosed()
+      .subscribe(result => {
+        if (!result?.moved || !result.targetPodcastName || !result.episodeId) {
+          return;
+        }
+        this.dialogRef.close({ movedToPodcast: true, podcastId: this.podcastId });
+        this.snackBar.open('Moved to podcast', 'Ok', { duration: 10000 });
+        this.router.navigate(podcastEpisodePageCommands(result.targetPodcastName, result.episodeId));
       });
   }
 

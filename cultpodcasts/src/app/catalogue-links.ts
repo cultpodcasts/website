@@ -377,7 +377,11 @@ export function movedSeriesHubPath(
   return samePath(currentPath, target) ? null : target;
 }
 
-/** Podcast page stays put. A guid stored as Film, TV, or News leaves for that path. */
+/**
+ * A guid stored as Film, TV, or News leaves for that path. An Episode whose search `podcastName` /
+ * seriesName no longer matches the URL podcast segment (admin Move to podcast, RPP #1670) 301s to
+ * `/podcast/{seriesName}/{sameShortId}`.
+ */
 export function movedKindRedirect(
   currentPath: string,
   episode: { id: string; contentKind?: string | null; episodeTitle: string; podcastName: string; newsShowName?: string | null },
@@ -395,10 +399,20 @@ export function movedKindRedirect(
     episode.contentKind,
     episode.contentKind === "NewsReport" ? episode.newsShowName : null
   );
-  if (!target) {
+  if (target) {
+    return samePath(currentPath, target) ? null : target;
+  }
+  if (episode.contentKind && episode.contentKind !== "Episode") {
     return null;
   }
-  return samePath(currentPath, target) ? null : target;
+  // Podcast→podcast name mismatch (RPP #1670): only rewrite when already on /podcast/…
+  // so a Film/TV/News page that falls back to an Episode by id is not yanked away.
+  const bare = currentPath.split("#")[0].split("?")[0];
+  if (!bare.startsWith("/podcast/") && !bare.startsWith("podcast/")) {
+    return null;
+  }
+  const episodePath = `/podcast/${encodeURIComponent(episode.podcastName.trim())}/${podcastEpisodeShortPageId(episode.id)}`;
+  return samePath(currentPath, episodePath) ? null : episodePath;
 }
 
 /**
