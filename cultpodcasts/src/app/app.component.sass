@@ -172,28 +172,11 @@
     .home-shell .chrome-search
         margin-top: 0
 
-// Once sticky `top` has caught (home) — and on every browse/content route —
-// pin with fixed so the field stays 640px in the logo row on wide viewports.
-.chrome-stuck .chrome-search
-    position: fixed
-    left: 0
-    right: 0
-    top: calc((var(--site-chrome-bar-h) - var(--nflx-search-h)) / 2)
-    width: min(640px, calc(100% - 2.5rem))
-    max-width: min(640px, calc(100vw - 11rem))
-    margin: 0 auto
-    transform: none
-    height: auto
-    z-index: 110
-    pointer-events: auto
-
-@media screen and (max-width: 700px)
-    .chrome-search
-        width: min(640px, calc(100% - 1.5rem))
-
-// Docked into the sticky header between logo (left) and add/profile (right).
-// Left/width/top are set in AppComponent.layoutDockedSearch() from those anchors.
-// Extra class beats `.chrome-stuck .chrome-search` (same 640px pin) when the pin would overlap toolbar actions.
+// Docked compact is the default first paint for a stuck header (SSR / no JS).
+// Matches CHROME_WIDE_PIN_MIN_WIDTH_PX (920) in chrome-search-gap.ts: below that
+// the 640px pin would overlap + / profile. JS only refines left/width, never
+// chooses this mode. .chrome-search--docked keeps the same fallback for tests.
+.chrome-stuck .chrome-search,
 .chrome-stuck .chrome-search.chrome-search--docked
     position: fixed
     // Fallback before the first measure — leave room for add/profile (JS tightens).
@@ -250,14 +233,35 @@
             color: #111 !important
 
 @media screen and (max-width: 700px)
+    .chrome-search
+        width: min(640px, calc(100% - 1.5rem))
+    .chrome-stuck .chrome-search,
+    .home-shell .chrome-search,
     .chrome-search--docked
         ::ng-deep
             #searchcta
                 padding-left: 8px
                 padding-right: 8px
                 font-size: 0.75rem
+    // Narrow homepage: dock into the bar from the first paint, before JS sets chrome-stuck.
+    .home-shell .chrome-search
+        position: fixed
+        left: 70px
+        right: 7rem
+        top: calc((var(--site-chrome-bar-h) - var(--nflx-search-h)) / 2)
+        width: auto
+        max-width: none
+        height: var(--nflx-search-h)
+        margin: 0
+        z-index: 110
+        pointer-events: none
+        transform: none
+        --nflx-search-h: 40px
+        overflow: visible
 
 @media screen and (max-width: 599.9px)
+    .chrome-stuck .chrome-search,
+    .home-shell .chrome-search,
     .chrome-search--docked
         // Between logo icon and overflow menu.
         left: 58px
@@ -270,6 +274,34 @@
                 padding-left: 6px
                 padding-right: 6px
                 font-size: 0.7rem
+
+// Wide viewports: the centred 640px pin and 48px control always fit.
+@media screen and (min-width: 920px)
+    .chrome-stuck .chrome-search,
+    .chrome-stuck .chrome-search.chrome-search--docked
+        left: 0
+        right: 0
+        top: calc((var(--site-chrome-bar-h) - var(--nflx-search-h)) / 2)
+        width: min(640px, calc(100% - 2.5rem))
+        max-width: min(640px, calc(100vw - 11rem))
+        height: auto
+        margin: 0 auto
+        pointer-events: auto
+        --nflx-search-h: 48px
+        ::ng-deep
+            #searchcontainer,
+            #searchbar
+                pointer-events: auto
+            #searchbar
+                gap: 12px
+            #searchcta
+                display: inline-flex !important
+                min-width: 6.5rem !important
+                width: auto
+                padding-left: unset
+                padding-right: unset
+                font-size: unset
+                letter-spacing: 0.02em
 
 // Homepage at top: dark glass over the billboard.
 .home-shell:not(.chrome-stuck) .chrome-search

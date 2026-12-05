@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHROME_SEARCH_DOCK_INLINE_GAP_PX,
   CHROME_SEARCH_PIN_WIDTH_PX,
+  CHROME_WIDE_PIN_MIN_WIDTH_PX,
   chromeSearchGapFromAnchors,
   chromeSearchPinWidth,
   shouldFillHeaderSearchGap,
@@ -52,6 +53,7 @@ function pinWouldOverlap(
 describe('chrome search gap (toolbar Search vs +)', () => {
   it('caps the CSS pin at 640px and 100vw - 11rem', () => {
     expect(CHROME_SEARCH_PIN_WIDTH_PX).toBe(640);
+    expect(CHROME_WIDE_PIN_MIN_WIDTH_PX).toBe(920);
     expect(CHROME_SEARCH_DOCK_INLINE_GAP_PX).toBe(12);
     expect(chromeSearchPinWidth(1400)).toBe(640);
     expect(chromeSearchPinWidth(768)).toBe(768 - 11 * 16);
@@ -83,10 +85,16 @@ describe('chrome search gap (toolbar Search vs +)', () => {
     ).toBe(true);
   });
 
-  it('keeps the centred 640px pin once it fits (900px, 1100px, 1400px)', () => {
-    for (const width of [900, 1100, 1400]) {
-      const gap = signedInAnchors(width);
-      expect(pinWouldOverlap(gap, width)).toBe(false);
+  it('docks below the 920px CSS breakpoint even if a 40px-icon pin would fit (900px)', () => {
+    const gap = signedInAnchors(900);
+    expect(
+      shouldFillHeaderSearchGap({ gap, viewportWidth: 900 })
+    ).toBe(true);
+  });
+
+  it('keeps the centred 640px pin at and above 920px (920, 985, 1100, 1400)', () => {
+    for (const width of [920, 985, 1100, 1400]) {
+      const gap = signedInAnchors(width, 48);
       expect(
         shouldFillHeaderSearchGap({ gap, viewportWidth: width })
       ).toBe(false);

@@ -42,29 +42,38 @@ html, body { margin: 0; background: #0b0b0b; color: #fff; }
   #socialbuttons { display: flex !important; }
 }
 /* Wide 640px pin: logo / + / profile match the 48px Search control. */
-.chrome-wide-pin .app-toolbar {
-  box-sizing: border-box;
-  height: var(--site-chrome-bar-h, 58px);
-  min-height: var(--site-chrome-bar-h, 58px);
-  padding-top: calc((var(--site-chrome-bar-h, 58px) - var(--nflx-search-h, 48px)) / 2);
-  padding-bottom: calc((var(--site-chrome-bar-h, 58px) - var(--nflx-search-h, 48px)) / 2);
-  align-items: center;
-  overflow: visible;
-}
-.chrome-wide-pin #site,
-.chrome-wide-pin #site img {
-  width: var(--nflx-search-h, 48px);
-  height: var(--nflx-search-h, 48px);
-}
-.chrome-wide-pin #socialbuttons {
-  padding-top: 0;
-  align-items: center;
-}
-.chrome-wide-pin #socialbuttons .socialbutton,
-.chrome-wide-pin #add-podcast,
-.chrome-wide-pin #avatar {
-  width: var(--nflx-search-h, 48px);
-  height: var(--nflx-search-h, 48px);
+@media screen and (min-width: 920px) {
+  .chrome-stuck .app-toolbar,
+  .chrome-wide-pin .app-toolbar {
+    box-sizing: border-box;
+    height: var(--site-chrome-bar-h, 58px);
+    min-height: var(--site-chrome-bar-h, 58px);
+    padding-top: calc((var(--site-chrome-bar-h, 58px) - var(--nflx-search-h, 48px)) / 2);
+    padding-bottom: calc((var(--site-chrome-bar-h, 58px) - var(--nflx-search-h, 48px)) / 2);
+    align-items: center;
+    overflow: visible;
+  }
+  .chrome-stuck #site,
+  .chrome-stuck #site img,
+  .chrome-wide-pin #site,
+  .chrome-wide-pin #site img {
+    width: var(--nflx-search-h, 48px);
+    height: var(--nflx-search-h, 48px);
+  }
+  .chrome-stuck #socialbuttons,
+  .chrome-wide-pin #socialbuttons {
+    padding-top: 0;
+    align-items: center;
+  }
+  .chrome-stuck #socialbuttons .socialbutton,
+  .chrome-stuck #add-podcast,
+  .chrome-stuck #avatar,
+  .chrome-wide-pin #socialbuttons .socialbutton,
+  .chrome-wide-pin #add-podcast,
+  .chrome-wide-pin #avatar {
+    width: var(--nflx-search-h, 48px);
+    height: var(--nflx-search-h, 48px);
+  }
 }
 #searchcontainer { margin: 0; }
 #searchbar { display: flex; align-items: center; gap: 10px; margin: 0; }
@@ -80,6 +89,7 @@ html, body { margin: 0; background: #0b0b0b; color: #fff; }
 #searchcta {
   flex: 0 0 auto;
   height: var(--search-bar-control-h, 48px);
+  min-width: 6.5rem;
   pointer-events: auto;
   background: #e8a23a;
   border: 0;
@@ -93,9 +103,19 @@ ${compiled}
 
 export type ChromeSearchShell = "home" | "browse";
 
-export function buildChromeSearchLayoutDocument(shell: ChromeSearchShell = "home"): string {
+export function buildChromeSearchLayoutDocument(
+  shell: ChromeSearchShell = "home",
+  options: { ssrClasses?: boolean; scripts?: boolean } = {}
+): string {
   const css = compileChromeSearchLayoutCss();
-  const bodyClass = shell === "browse" ? "browse-shell chrome-stuck" : "home-shell";
+  // SSR of a browse route emits chrome-wide-pin with no --docked class
+  // (fillHeaderSearchGap is false until client JS runs).
+  const bodyClass =
+    shell === "browse"
+      ? options.ssrClasses
+        ? "browse-shell chrome-stuck chrome-wide-pin"
+        : "browse-shell chrome-stuck"
+      : "home-shell";
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -131,7 +151,7 @@ export function buildChromeSearchLayoutDocument(shell: ChromeSearchShell = "home
   </div>
   <div class="nflx"></div>
 </section>
-<script>
+${options.scripts === false ? "" : `<script>
 (function () {
   const body = document.getElementById("body");
   const bar = document.getElementById("chromeBar");
@@ -204,7 +224,7 @@ export function buildChromeSearchLayoutDocument(shell: ChromeSearchShell = "home
     };
   };
 })();
-</script>
+</script>`}
 </body>
 </html>`;
 }

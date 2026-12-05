@@ -174,15 +174,28 @@ describe('site chrome docked search (privacy-policy cold load)', () => {
     );
   });
 
-  it('CHROME-DOCK-014: wide pin sizes logo/+ /profile to the 48px Search control', () => {
+  it('CHROME-DOCK-014: wide pin sizes logo/+ /profile to the 48px Search control at 920px', () => {
     const toolbarSass = readFileSync(join(__dirname, 'toolbar/toolbar.component.sass'), 'utf8');
-    expect(appHtml).toMatch(/chrome-wide-pin/);
-    expect(appHtml).toMatch(/!fillHeaderSearchGap/);
-    expect(toolbarSass).toContain('.chrome-wide-pin');
-    expect(toolbarSass).toContain('--nflx-search-h');
-    const pinBlock = toolbarSass.slice(toolbarSass.indexOf('chrome-wide-pin'));
+    expect(toolbarSass).toMatch(/@media screen and \(min-width:\s*920px\)/);
+    const pinBlock = toolbarSass.slice(toolbarSass.indexOf('min-width: 920px'));
+    expect(pinBlock).toContain('.chrome-stuck');
     expect(pinBlock).toContain('#avatar');
     expect(pinBlock).toContain('.socialbutton');
     expect(pinBlock).toContain('#site img');
+  });
+
+  it('CHROME-DOCK-015: first paint docks below 920px without a JS class; wide pin is a media query', () => {
+    const gapTs = readFileSync(join(__dirname, 'chrome-search-gap.ts'), 'utf8');
+    expect(gapTs).toMatch(/CHROME_WIDE_PIN_MIN_WIDTH_PX = 920/);
+    expect(sass).toMatch(/@media screen and \(min-width:\s*920px\)/);
+    const defaultStuck = sass.slice(
+      sass.indexOf('.chrome-stuck .chrome-search,'),
+      sass.indexOf('@media screen and (min-width: 920px)')
+    );
+    expect(defaultStuck).toMatch(/right:\s*7rem/);
+    expect(defaultStuck).toMatch(/--nflx-search-h:\s*40px/);
+    const wide = sass.slice(sass.indexOf('@media screen and (min-width: 920px)'));
+    expect(wide).toMatch(/width:\s*min\(640px,/);
+    expect(wide).toMatch(/--nflx-search-h:\s*48px/);
   });
 });

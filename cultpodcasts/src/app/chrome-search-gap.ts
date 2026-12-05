@@ -7,6 +7,14 @@
 /** Wide docked / dropped search pin (px). Matches app.component.sass. */
 export const CHROME_SEARCH_PIN_WIDTH_PX = 640;
 
+/**
+ * Min viewport width at which the centred 640px pin and 48px toolbar icons
+ * always fit beside signed-in + / profile. Matches `min-width: 920px` in
+ * app.component.sass and toolbar.component.sass. Below this, CSS docks
+ * compact from the first paint; JS only refines left/width.
+ */
+export const CHROME_WIDE_PIN_MIN_WIDTH_PX = 920;
+
 /** Gap between the logo (or menu) anchor and the search box. */
 export const CHROME_SEARCH_DOCK_INLINE_GAP_PX = 12;
 
@@ -53,12 +61,12 @@ export function chromeSearchGapFromAnchors(anchors: ChromeSearchGapAnchors): Chr
 }
 
 /**
- * True when the centred CSS pin would overflow the logo↔actions gap (so Search
- * would collide with + / avatar / the overflow menu). Narrow chrome always
- * fills the gap as well (homepage search stays in the header row).
+ * True when CSS docks search into the logo↔actions gap: every viewport below
+ * CHROME_WIDE_PIN_MIN_WIDTH_PX, and narrow chrome. The mode is decided by
+ * viewport (same breakpoint as the Sass media query), not the measured gap.
  */
 export function shouldFillHeaderSearchGap(options: {
-  gap: Pick<ChromeSearchGap, 'left' | 'width'>;
+  gap?: Pick<ChromeSearchGap, 'left' | 'width'>;
   viewportWidth: number;
   remPx?: number;
   narrowChrome?: boolean;
@@ -66,9 +74,5 @@ export function shouldFillHeaderSearchGap(options: {
   if (options.narrowChrome) {
     return true;
   }
-  const pin = chromeSearchPinWidth(options.viewportWidth, options.remPx ?? 16);
-  const fieldLeft = (options.viewportWidth - pin) / 2;
-  const fieldRight = fieldLeft + pin;
-  const gapRight = options.gap.left + options.gap.width;
-  return fieldLeft < options.gap.left || fieldRight > gapRight;
+  return options.viewportWidth < CHROME_WIDE_PIN_MIN_WIDTH_PX;
 }

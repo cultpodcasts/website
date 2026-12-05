@@ -304,3 +304,98 @@ test.describe("wide toolbar height alignment (CHROME-HIT-005)", () => {
     expect(failures, failures.join("\n")).toEqual([]);
   });
 });
+
+async function openSsrHarness(page: Page): Promise<void> {
+  await page.setContent(buildChromeSearchLayoutDocument("browse", { ssrClasses: true, scripts: false }), {
+    waitUntil: "domcontentloaded"
+  });
+}
+
+test.describe("first paint before JS (CHROME-HIT-006)", () => {
+  test("CHROME-HIT-006: SSR classes do not overlap at 655, 768, 985 or 1400 before any layout JS", async ({
+    page
+  }) => {
+    const widths = [655, 768, 985, 1400];
+    const failures: string[] = [];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await openSsrHarness(page);
+      const boxes = await collectToolbarBoxes(page);
+      const searchBits = boxes.filter((b) => b.id === "searchcta" || b.id === "searchboxwrapper");
+      const icons = boxes.filter((b) => ["site", "add-podcast", "avatar", "menu"].includes(b.id));
+      for (const search of searchBits) {
+        if (!visible(search)) {
+          failures.push(`${width}px: ${search.id} not visible`);
+          continue;
+        }
+        for (const icon of icons) {
+          if (overlap(search, icon)) {
+            failures.push(
+              `${width}px first-paint: ${search.id} overlaps ${icon.id} search=${JSON.stringify(search)} icon=${JSON.stringify(icon)}`
+            );
+          }
+        }
+      }
+      const cta = boxes.find((b) => b.id === "searchcta");
+      const field = boxes.find((b) => b.id === "searchboxwrapper");
+      const add = boxes.find((b) => b.id === "add-podcast");
+      if (cta && field && overlap(cta, field)) {
+        failures.push(`${width}px first-paint: searchcta overlaps searchboxwrapper`);
+      }
+      if (width < 920) {
+        if (cta && (cta.h < 36 || cta.h > 42)) {
+          failures.push(`${width}px first-paint: expected compact Search, h=${cta.h}`);
+        }
+        if (add && visible(add) && add.h > 42) {
+          failures.push(`${width}px first-paint: + should stay compact, h=${add.h}`);
+        }
+      } else {
+        if (cta && field && (Math.abs(cta.y - field.y) > 1 || Math.abs(cta.y + cta.h - (field.y + field.h)) > 1)) {
+          failures.push(`${width}px first-paint: field and Search tops/bottoms differ`);
+        }
+        if (cta && Math.abs(cta.h - 48) > 1) {
+          failures.push(`${width}px first-paint: expected 48px Search, h=${cta.h}`);
+        }
+      }
+    }
+    expect(failures, failures.join("\n")).toEqual([]);
+  });
+
+  test("CHROME-HIT-006: JS gap refine does not shift the header enough to count as CLS", async ({ page }) => {
+    const widths = [655, 768, 985, 1400];
+    const failures: string[] = [];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await openSsrHarness(page);
+      const before = await collectToolbarBoxes(page);
+      await layoutDockedSearch(page);
+      const after = await collectToolbarBoxes(page);
+      const ids = ["site", "searchboxwrapper", "searchcta", "add-podcast", "avatar"];
+      // Docked CSS fallback may tighten left/width by a few pixels; the wide pin must not move.
+      const maxDx = width < 920 ? 20 : 1;
+      const maxDy = width < 920 ? 2 : 1;
+      for (const id of ids) {
+        const a = before.find((b) => b.id === id);
+        const b = after.find((b) => b.id === id);
+        if (!a || !b || !visible(a) || !visible(b)) {
+          continue;
+        }
+        const dx = Math.abs(a.x - b.x);
+        const dy = Math.abs(a.y - b.y);
+        const dw = Math.abs(a.w - b.w);
+        const dh = Math.abs(a.h - b.h);
+        if (dx > maxDx || dy > maxDy || dh > 1) {
+          failures.push(
+            `${width}px ${id} shifted dx=${dx.toFixed(1)} dy=${dy.toFixed(1)} dw=${dw.toFixed(1)} dh=${dh.toFixed(1)} maxDx=${maxDx}`
+          );
+        }
+      }
+      const cta = after.find((b) => b.id === "searchcta");
+      const add = after.find((b) => b.id === "add-podcast");
+      if (cta && add && overlap(cta, add)) {
+        failures.push(`${width}px after refine: Search overlaps +`);
+      }
+    }
+    expect(failures, failures.join("\n")).toEqual([]);
+  });
+});
