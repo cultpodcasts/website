@@ -151,12 +151,6 @@ export class PlayableDetailShellComponent {
   protected readonly backdropAspect = signal<number | undefined>(undefined);
   protected readonly backdropKenBurns = signal(false);
 
-  /** Square / 4:3-ish art — no stretched edge smear in wide (reads as a fake wider image). #752 */
-  protected readonly isCompactArt = computed(() => {
-    const aspect = this.backdropAspect();
-    return aspect != null && aspect <= 1.4;
-  });
-
   protected readonly visibleSubjects = computed(() =>
     (this.playable().subjects ?? []).filter((s) => !s.startsWith('_'))
   );
@@ -181,9 +175,8 @@ export class PlayableDetailShellComponent {
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
       this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-      // Match stacked/wide billboard switch (900px) so Ken Burns stays off while stacked.
       this.gpuQuery = window.matchMedia(
-        '(max-width: 899.98px), (hover: none) and (pointer: coarse)'
+        '(max-width: 900px), (hover: none) and (pointer: coarse)'
       );
       this.syncMotionFlags();
       this.motionQuery.addEventListener('change', this.onMotionQueryChange);

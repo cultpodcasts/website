@@ -30,44 +30,6 @@ describe('PlayableDetailShellComponent Sass contracts', () => {
     expect(shellSass).toMatch(/@supports \(-moz-appearance: none\)[\s\S]*?blur\(36px\)/);
   });
 
-  it('switches to wide billboard from 900px and keeps left scrim only in that band (#752)', () => {
-    // Cusp: ~640px card + art strip fit from 900; earlier than homepage 1280. Stacked below uses a fixed band.
-    expect(shellSass).toMatch(/@media screen and \(min-width: 900px\)[\s\S]*?\.episode-backdrop__scrim\n\s+background: linear-gradient\(90deg/);
-    expect(shellSass).toMatch(
-      /@media screen and \(max-width: 899\.98px\)[\s\S]*?\.episode-billboard\n\s+flex-direction:\s*column/,
-    );
-    // Stacked media frame is fixed (homepage-style), not art-aspect — square cannot eat the fold.
-    expect(shellSass).toMatch(/--episode-band-h:\s*clamp\(160px,\s*calc\(100dvh/);
-    expect(shellSass).toMatch(
-      /@media screen and \(max-width: 899\.98px\)[\s\S]*?\.episode-billboard\.has-art-aspect[\s\S]*?height:\s*var\(--episode-band-h\)/,
-    );
-    // Narrow stacked must not cover-crop the contain slot (square art letterboxes).
-    const stackedArt = shellSass.match(
-      /@media screen and \(max-width: 899\.98px\)([\s\S]*?)(?=\n\.episode-toolbar)/,
-    )?.[1] ?? '';
-    expect(stackedArt).toMatch(/\.episode-backdrop__edge\n\s+display:\s*none/);
-    expect(stackedArt).not.toMatch(/background-size:\s*cover/);
-    expect(stackedArt).not.toMatch(/focus-slot\n[\s\S]*?width:\s*100%/);
-    expect(shellSass).not.toMatch(/aspect-ratio:\s*var\(--hero-art-aspect\)/);
-    // Medium-wide uses a shorter band; 1280 restores tall desktop.
-    expect(shellSass).toMatch(/\.episode-billboard\n[\s\S]*?min-height:\s*min\(56vh,\s*480px\)/);
-    expect(shellSass).toMatch(
-      /@media screen and \(min-width: 1280px\)[\s\S]*?\.episode-billboard\n\s+min-height:\s*min\(88vh,\s*720px\)/,
-    );
-    expect(shellSass).not.toMatch(/max-width:\s*1279\.98px/);
-    // Wide + compact art: soft-wash left smear (not scaleX streak = fake wider image).
-    expect(shellSass).toMatch(
-      /@media screen and \(min-width: 900px\)[\s\S]*?&\.is-compact-art\n\s+\.episode-backdrop__edge--left[\s\S]*?blur\(36px\)/,
-    );
-    expect(shellSass).not.toMatch(
-      /&\.is-compact-art\n\s+\.episode-backdrop__edge\n\s+display:\s*none/,
-    );
-    const defaultScrim = shellSass.match(/\.episode-backdrop__scrim\n([\s\S]*?)(?=\n\.episode-backdrop__vignette)/);
-    expect(defaultScrim?.[1] ?? '').not.toMatch(/linear-gradient\(85deg/);
-    expect(defaultScrim?.[1] ?? '').not.toMatch(/linear-gradient\(90deg/);
-    expect(defaultScrim?.[1] ?? '').toMatch(/linear-gradient\(to top/);
-  });
-
   function sassBlock(selector: string): string {
     const start = shellSass.indexOf(selector + '\n');
     expect(start).toBeGreaterThanOrEqual(0);
