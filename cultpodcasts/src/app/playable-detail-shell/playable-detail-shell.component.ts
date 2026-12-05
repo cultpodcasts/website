@@ -151,6 +151,12 @@ export class PlayableDetailShellComponent {
   protected readonly backdropAspect = signal<number | undefined>(undefined);
   protected readonly backdropKenBurns = signal(false);
 
+  /** Square / 4:3-ish art — no stretched edge smear in wide (reads as a fake wider image). #752 */
+  protected readonly isCompactArt = computed(() => {
+    const aspect = this.backdropAspect();
+    return aspect != null && aspect <= 1.4;
+  });
+
   protected readonly visibleSubjects = computed(() =>
     (this.playable().subjects ?? []).filter((s) => !s.startsWith('_'))
   );

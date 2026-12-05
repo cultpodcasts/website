@@ -7,6 +7,7 @@
 
     <div class="episode-backdrop" aria-hidden="true"
       [class.has-edge-extend]="backdropAspect() != null"
+      [class.is-compact-art]="isCompactArt()"
       [class.is-kenburns]="backdropKenBurns()">
       <div class="episode-backdrop__edge episode-backdrop__edge--left">
         <div class="episode-backdrop__edge-strip">

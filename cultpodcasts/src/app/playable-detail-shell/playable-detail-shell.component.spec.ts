@@ -55,6 +55,10 @@ describe('PlayableDetailShellComponent Sass contracts', () => {
       /@media screen and \(min-width: 1280px\)[\s\S]*?\.episode-billboard\n\s+min-height:\s*min\(88vh,\s*720px\)/,
     );
     expect(shellSass).not.toMatch(/max-width:\s*1279\.98px/);
+    // Wide + compact art: no stretched edge smear (would look like a wider image).
+    expect(shellSass).toMatch(
+      /@media screen and \(min-width: 900px\)[\s\S]*?\.has-edge-extend[\s\S]*?&\.is-compact-art\n\s+\.episode-backdrop__edge\n\s+display:\s*none/,
+    );
     const defaultScrim = shellSass.match(/\.episode-backdrop__scrim\n([\s\S]*?)(?=\n\.episode-backdrop__vignette)/);
     expect(defaultScrim?.[1] ?? '').not.toMatch(/linear-gradient\(85deg/);
     expect(defaultScrim?.[1] ?? '').not.toMatch(/linear-gradient\(90deg/);
