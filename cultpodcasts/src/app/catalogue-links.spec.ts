@@ -180,7 +180,22 @@ describe("catalogue links", () => {
   it("keeps a podcast episode on /podcast/ with its unprefixed short id", () => {
     expect(cataloguePlayableLink(item)).toEqual(["/podcast", "Show", guids.toBase64(id)]);
     expect(catalogueParentLink(item)).toEqual(["/podcast", "Show"]);
-    expect(movedKindRedirect(`/podcast/Show/${id}`, { ...item, contentKind: "Episode" }, guids)).toBeNull();
+    expect(movedKindRedirect(`/podcast/Show/${guids.toBase64(id)}`, { ...item, contentKind: "Episode" }, guids)).toBeNull();
+  });
+
+  it("sends an old /podcast/OldName/shortId to /podcast/NewName/shortId after a podcast→podcast move (RPP #1670)", () => {
+    const shortId = guids.toBase64(id);
+    const target = movedKindRedirect(
+      `/podcast/Old%20Show/${shortId}`,
+      { id, contentKind: "Episode", episodeTitle: "One Off", podcastName: "Show" },
+      guids
+    );
+    expect(target).toBe(`/podcast/${encodeURIComponent("Show")}/${shortId}`);
+    expect(movedKindRedirect(
+      `/podcast/Old%20Show/${shortId}`,
+      { id, episodeTitle: "One Off", podcastName: "Show" },
+      guids
+    )).toBe(`/podcast/${encodeURIComponent("Show")}/${shortId}`);
   });
 
   it("sends an old podcast guid that is now a film to /film/", () => {

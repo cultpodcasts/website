@@ -1,0 +1,37 @@
+<h2 mat-dialog-title>Move to podcast</h2>
+
+<mat-dialog-content>
+    <p class="warning">
+        This moves the episode into another podcast and keeps the same episode id and short link.
+        Neither podcast's show ids change. Old /podcast/{{ data.podcastName }}/… links redirect to the new podcast name.
+    </p>
+    @if (data.hasUnsavedChanges) {
+    <p class="error unsaved">Your unsaved changes in the episode editor will be discarded. Submit them first to keep them.</p>
+    }
+    <mat-form-field class="full-width">
+        <mat-label>Target podcast</mat-label>
+        <input type="text" matInput [formControl]="podcastQuery" [matAutocomplete]="podcastAuto"
+            (input)="onPodcastQuery(podcastQuery.value)" [readonly]="isSending()" autocomplete="off"
+            aria-label="Target podcast">
+        <mat-autocomplete #podcastAuto="matAutocomplete">
+            @for (podcast of podcasts(); track podcast) {
+            <mat-option [value]="podcast">{{ podcast }}</mat-option>
+            }
+        </mat-autocomplete>
+        <mat-hint>Type a podcast name, or paste a podcast id</mat-hint>
+    </mat-form-field>
+    @if (hasInvalidName()) {
+    <p class="error">A podcast name cannot contain '/'</p>
+    }
+    @if (error()) {
+    <p class="error">{{ error() }}</p>
+    }
+    @if (isSending()) {
+    <mat-spinner class="spinner" mode="indeterminate" diameter="40"></mat-spinner>
+    }
+</mat-dialog-content>
+
+<mat-dialog-actions>
+    <button type="button" matButton="text" [disabled]="isSending()" (click)="cancel()">Cancel</button>
+    <button type="button" matButton="filled" [disabled]="isSending() || !request()" (click)="move()">Move to podcast</button>
+</mat-dialog-actions>

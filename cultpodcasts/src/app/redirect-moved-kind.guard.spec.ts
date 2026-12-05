@@ -117,6 +117,22 @@ describe("redirectMovedKind", () => {
     expect(stayed.result).toBe(true);
   });
 
+  it("301s an Episode when the URL podcast name differs from search seriesName after Move to podcast (RPP #1670)", async () => {
+    const shortId = guids.toBase64(id);
+    const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
+    const { result } = await run(
+      hit({ contentKind: "Episode", podcastName: "Unwritten Files", episodeTitle: "Part" }),
+      `/podcast/Shaun%20Attwood/${shortId}`,
+      responseInit,
+      { podcastName: "Shaun Attwood" }
+    );
+    const target = `/podcast/${encodeURIComponent("Unwritten Files")}/${shortId}`;
+    expect(result).toBeInstanceOf(UrlTree);
+    expect((result as UrlTree).toString()).toBe(target);
+    expect(responseInit.status).toBe(301);
+    expect(responseInit.headers.get("Location")).toBe(target);
+  });
+
   it("sends a moved news report to /news/ and leaves the podcast page for an Episode", async () => {
     const shortId = guids.toBase64(id);
     const moved = await run(
