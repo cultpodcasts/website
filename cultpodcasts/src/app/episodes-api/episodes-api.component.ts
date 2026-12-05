@@ -29,6 +29,7 @@ import { episodeEditResultMessage } from '../social-retract-result';
 import { CuratorPlayableCardComponent } from '../curator-playable-card/curator-playable-card.component';
 import { EditEpisodeDialogResponse } from '../edit-episode-dialog-response.interface';
 import { EpisodePublishResponseSnackbarComponent } from '../episode-publish-response-snackbar/episode-publish-response-snackbar.component';
+import { isXBudgetExhausted } from '../episode-publish-response.interface';
 import { PostEpisodeDialogResponse } from '../post-episode-dialog-response.interface';
 import { presentCatalogueIndexResult } from '../catalogue-index-from-dialog';
 import { CatalogueIndexDialogResult } from '../catalogue-index-response.interface';
@@ -37,6 +38,7 @@ import { IndexDialogComponent, IndexDialogData } from '../index-dialog/index-dia
 import { PodcastIndexDialogResult } from '../index-podcast-response.interface';
 import { notifyPodcastIndexDialogResult } from '../podcast-index-from-dialog';
 import { EpisodeUpdateService, SavedPodcastRef } from '../episode-update.service';
+import { ManualTweetDialogData } from '../manual-tweet-episode-dialog/manual-tweet-dialog-data';
 import { ManualTweetEpisodeDialogComponent } from '../manual-tweet-episode-dialog/manual-tweet-episode-dialog.component';
 import {
   armCuratorSnapAfterScroll,
@@ -544,12 +546,13 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
         return;
       }
       if (result.failedTweetContent) {
-        const dialogRef = this.dialog.open<ManualTweetEpisodeDialogComponent, { tweet: string, episodeId: string }, any>(
+        const dialogRef = this.dialog.open<ManualTweetEpisodeDialogComponent, ManualTweetDialogData, any>(
           ManualTweetEpisodeDialogComponent,
           {
             data: {
               tweet: result.failedTweetContent,
-              episodeId: episode.id
+              episodeId: episode.id,
+              xBudgetExhausted: isXBudgetExhausted(result)
             },
             disableClose: true,
             autoFocus: true
