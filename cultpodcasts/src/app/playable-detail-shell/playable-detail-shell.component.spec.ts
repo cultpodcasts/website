@@ -33,7 +33,13 @@ describe('PlayableDetailShellComponent Sass contracts', () => {
   it('switches to wide billboard from 900px and keeps left scrim only in that band (#752)', () => {
     // Medium viewports need side-by-side sooner than homepage 1280; left fade only when copy overlays art.
     expect(shellSass).toMatch(/@media screen and \(min-width: 900px\)[\s\S]*?\.episode-backdrop__scrim\n\s+background: linear-gradient\(90deg/);
-    expect(shellSass).toMatch(/@media screen and \(max-width: 899\.98px\)/);
+    expect(shellSass).toMatch(
+      /@media screen and \(max-width: 899\.98px\)[\s\S]*?\.episode-billboard\n\s+flex-direction:\s*column/,
+    );
+    expect(shellSass).not.toMatch(/min-width:\s*1280px/);
+    expect(shellSass).not.toMatch(/max-width:\s*1279\.98px/);
+    expect(shellSass).not.toMatch(/@media[^\n]*\b1280\b/);
+    expect(shellSass).not.toMatch(/@media[^\n]*1279\.98/);
     const defaultScrim = shellSass.match(/\.episode-backdrop__scrim\n([\s\S]*?)(?=\n\.episode-backdrop__vignette)/);
     expect(defaultScrim?.[1] ?? '').not.toMatch(/linear-gradient\(85deg/);
     expect(defaultScrim?.[1] ?? '').not.toMatch(/linear-gradient\(90deg/);
