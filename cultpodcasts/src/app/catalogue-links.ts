@@ -405,7 +405,12 @@ export function movedKindRedirect(
   if (episode.contentKind && episode.contentKind !== "Episode") {
     return null;
   }
-  // Still an episode: old /podcast/OldName/{shortId} after a podcast→podcast move.
+  // Podcast→podcast name mismatch (RPP #1670): only rewrite when already on /podcast/…
+  // so a Film/TV/News page that falls back to an Episode by id is not yanked away.
+  const bare = currentPath.split("#")[0].split("?")[0];
+  if (!bare.startsWith("/podcast/") && !bare.startsWith("podcast/")) {
+    return null;
+  }
   const episodePath = `/podcast/${encodeURIComponent(episode.podcastName.trim())}/${podcastEpisodeShortPageId(episode.id)}`;
   return samePath(currentPath, episodePath) ? null : episodePath;
 }
