@@ -29,6 +29,7 @@ import { episodeEditResultMessage } from '../social-retract-result';
 import { CuratorPlayableCardComponent } from '../curator-playable-card/curator-playable-card.component';
 import { EditEpisodeDialogResponse } from '../edit-episode-dialog-response.interface';
 import { EpisodePublishResponseSnackbarComponent } from '../episode-publish-response-snackbar/episode-publish-response-snackbar.component';
+import { isXBudgetExhausted } from '../episode-publish-response.interface';
 import { PostEpisodeDialogResponse } from '../post-episode-dialog-response.interface';
 import { presentCatalogueIndexResult } from '../catalogue-index-from-dialog';
 import { CatalogueIndexDialogResult } from '../catalogue-index-response.interface';
@@ -551,7 +552,7 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
             data: {
               tweet: result.failedTweetContent,
               episodeId: episode.id,
-              xBudgetExhausted: result.tweetFailureReason === 'usage-capped'
+              xBudgetExhausted: isXBudgetExhausted(result)
             },
             disableClose: true,
             autoFocus: true

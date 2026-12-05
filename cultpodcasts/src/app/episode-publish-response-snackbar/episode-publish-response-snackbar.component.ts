@@ -1,6 +1,7 @@
 import { Component, Inject, ViewEncapsulation, ChangeDetectionStrategy, signal } from '@angular/core';
 import { MAT_SNACK_BAR_DATA, MatSnackBarRef } from '@angular/material/snack-bar';
 import { EpisodePublishResponseAdaptor } from '../episode-publish-response-adaptor';
+import { isXBudgetExhausted } from '../episode-publish-response.interface';
 import { MatDialog } from '@angular/material/dialog';
 import { ManualTweetDialogData } from '../manual-tweet-episode-dialog/manual-tweet-dialog-data';
 import { ManualTweetEpisodeDialogComponent } from '../manual-tweet-episode-dialog/manual-tweet-episode-dialog.component';
@@ -62,7 +63,7 @@ export class EpisodePublishResponseSnackbarComponent {
         data: {
           tweet: response.failedTweetContent!,
           episodeId: this.data.episodeId,
-          xBudgetExhausted: response.tweetFailureReason === 'usage-capped'
+          xBudgetExhausted: isXBudgetExhausted(response)
         },
         disableClose: true, autoFocus: true
       });

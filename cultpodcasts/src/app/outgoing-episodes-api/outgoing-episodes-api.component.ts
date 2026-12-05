@@ -30,6 +30,7 @@ import { applyTransferredPodcastKindClose } from '../catalogue-links';
 import { CuratorPlayableCardComponent } from '../curator-playable-card/curator-playable-card.component';
 import { EditEpisodeDialogResponse } from '../edit-episode-dialog-response.interface';
 import { EpisodePublishResponseSnackbarComponent } from '../episode-publish-response-snackbar/episode-publish-response-snackbar.component';
+import { isXBudgetExhausted } from '../episode-publish-response.interface';
 import { PostEpisodeDialogResponse } from '../post-episode-dialog-response.interface';
 import { EpisodeUpdateService, SavedPodcastRef } from '../episode-update.service';
 import { FeatureSwitch } from '../feature-switch.enum';
@@ -491,7 +492,7 @@ export class OutgoingEpisodesApiComponent implements AfterViewInit {
             data: {
               tweet: result.failedTweetContent,
               episodeId: episode.id,
-              xBudgetExhausted: result.tweetFailureReason === 'usage-capped'
+              xBudgetExhausted: isXBudgetExhausted(result)
             },
             disableClose: true,
             autoFocus: true

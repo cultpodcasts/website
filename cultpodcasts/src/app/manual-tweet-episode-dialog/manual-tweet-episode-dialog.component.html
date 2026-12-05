@@ -3,9 +3,7 @@
 <mat-dialog-content>
     @if (xBudgetExhausted) {
     <p>
-        {{ xBudgetMessage }}
-        <a [href]="xConsoleUrl" target="_blank" rel="noopener noreferrer">↗</a>
-        (opens in a new tab).
+        {{ xBudgetMessage }}<a [href]="xConsoleUrl" target="_blank" rel="noopener noreferrer">X console</a>.
     </p>
     }
     @if (isInError()) {

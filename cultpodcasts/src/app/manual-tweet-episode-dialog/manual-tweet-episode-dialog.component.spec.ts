@@ -145,6 +145,7 @@ describe('ManualTweetEpisodeDialogComponent', () => {
     expect(el().textContent).toContain(X_BUDGET_EXHAUSTED_MESSAGE);
     const link = el().querySelector(`a[href="${X_CONSOLE_URL}"]`) as HTMLAnchorElement | null;
     expect(link).not.toBeNull();
+    expect(link!.textContent?.trim()).toBe('X console');
     expect(link!.target).toBe('_blank');
     expect(link!.rel).toContain('noopener');
   });

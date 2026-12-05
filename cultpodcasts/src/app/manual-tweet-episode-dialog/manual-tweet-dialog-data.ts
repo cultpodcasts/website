@@ -9,5 +9,6 @@ export type ManualTweetDialogData = {
 
 export const X_CONSOLE_URL = 'https://console.x.com';
 
+/** Prefix before the “X console” link in the Manual Tweet dialog (website#744). */
 export const X_BUDGET_EXHAUSTED_MESSAGE =
-  'X budget exhausted — automated tweeting is paused. Top up credits at the X console';
+  'X budget exhausted — automated tweeting is paused. Top up credits at the ';
