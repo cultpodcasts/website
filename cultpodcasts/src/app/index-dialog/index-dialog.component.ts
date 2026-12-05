@@ -76,7 +76,7 @@ export class IndexDialogComponent {
     return this.post<IndexPodcastResponse, PodcastIndexDialogResult>(
       path,
       backlog ? 'admin' : 'curate',
-      body => ({ updated: true, episodeIds: body?.indexedEpisodes?.map(x => `${x.podcastId}/${x.episodeId}`) }),
+      body => podcastIndexOk(body),
       e =>
         e.status === 400 ? { podcastNotAutoIndex: true }
           : e.status === 404 ? { podcastNotFound: true }
@@ -163,16 +163,6 @@ export function podcastConflict(e: HttpErrorResponse): PodcastIndexDialogResult 
 }
 
 /**
- * A 504 from a podcast index. The backlog confirm's 504 `message` says what the cut means for saved data and how to
- * proceed (retry within a kept preview's window), so it is carried for the snackbar; the hub Index keeps its own text.
- */
-export function podcastTimedOut(e: HttpErrorResponse, backlog: boolean): PodcastIndexDialogResult {
-  const body: unknown = e.error;
-  const message = body && typeof body === 'object' ? (body as { message?: unknown }).message : undefined;
-  return backlog && typeof message === 'string' ? { timedOut: true, message } : { timedOut: true };
-}
-
-/**
  * A 503 from the outlet / show index: `EnrichFailed` (with the Api's message) when the body says so; anything else
  * (no reason, or a non-JSON body such as Azure's own 503 page) is a generic "unavailable, try again later".
  */
@@ -183,4 +173,26 @@ export function catalogueUnavailable(e: HttpErrorResponse): CatalogueIndexDialog
     return { enrichFailed: true, ...(typeof message === 'string' ? { message } : {}) };
   }
   return { unavailable: true };
+}
+
+/** Success close for a podcast index: episode ids plus optional usedPreview / message (website#745). */
+export function podcastIndexOk(body: IndexPodcastResponse | null): PodcastIndexDialogResult {
+  return {
+    updated: true,
+    episodeIds: body?.indexedEpisodes?.map(x => `${x.podcastId}/${x.episodeId}`),
+    ...(body?.usedPreview === true ? { usedPreview: true } : {}),
+    ...(typeof body?.message === 'string' && body.message.trim().length > 0 ? { message: body.message } : {})
+  };
+}
+
+/**
+ * 504 close: backlog confirms carry the Api TimedOut message for the snackbar (website#745); hub Index stays
+ * message-free so the snackbar keeps its generic copy.
+ */
+export function podcastTimedOut(e: HttpErrorResponse, backlog: boolean): PodcastIndexDialogResult {
+  const body: unknown = e.error;
+  const message = body && typeof body === 'object' ? (body as { message?: unknown }).message : undefined;
+  return backlog && typeof message === 'string' && message.trim().length > 0
+    ? { timedOut: true, message }
+    : { timedOut: true };
 }

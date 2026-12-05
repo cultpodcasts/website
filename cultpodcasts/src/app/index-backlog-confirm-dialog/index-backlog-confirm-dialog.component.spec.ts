@@ -10,6 +10,7 @@ import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import {
   IndexBacklogConfirmDialogComponent,
   IndexBacklogConfirmDialogData,
+  formatPreviewExpiresUtc,
   previewErrorMessage
 } from './index-backlog-confirm-dialog.component';
 
@@ -81,6 +82,25 @@ describe('IndexBacklogConfirmDialogComponent', () => {
     expect(text).toContain('1 of them will be added as ignored');
   });
 
+  it('shows previewExpiresUtc as a confirm-by deadline and the Api freshness message (website#745)', async () => {
+    const { fixture, request } = await open();
+    const expires = new Date('2026-12-04T22:10:00.000Z');
+    const freshness =
+      'The index will save exactly these episodes without walking the catalogue again.';
+    request.flush({
+      newEpisodeCount: 4,
+      ignoredEpisodeCount: 0,
+      previewExpiresUtc: expires.toISOString(),
+      message: freshness
+    });
+    await settle();
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain(`Confirm by ${formatPreviewExpiresUtc(expires)}`);
+    expect(text).toContain(freshness);
+  });
+
   it('closes with requirePreview: true when Index backlog confirms a preview that kept a hand-off (previewExpiresUtc)', async () => {
     const { fixture, request } = await open();
     request.flush({
@@ -137,9 +157,13 @@ describe('IndexBacklogConfirmDialogComponent', () => {
     expect(Array.from(host.querySelectorAll('button')).map(b => b.textContent?.trim())).toEqual(['Close']);
   });
 
-  async function failWith(status: number, statusText: string) {
+  async function failWith(
+    status: number,
+    statusText: string,
+    body: Record<string, string> | object = {}
+  ) {
     const { fixture, request } = await open();
-    request.flush({}, { status, statusText });
+    request.flush(body, { status, statusText });
     await settle();
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
@@ -153,6 +177,18 @@ describe('IndexBacklogConfirmDialogComponent', () => {
     expect(host.textContent).toContain('Counting the episodes ran out of time');
     expect(host.textContent).toContain('Count unavailable - index anyway?');
     expect(labels).toEqual(['Cancel', 'Index backlog']);
+  });
+
+  it('prefers the Api TimedOut message on a 504 dry-run failure (website#745)', async () => {
+    const apiMessage =
+      'Counting the backlog ran out of time while walking the catalogue, so nothing was counted or saved. Try again later.';
+    const { host } = await failWith(504, 'Gateway Timeout', {
+      reason: 'TimedOut',
+      message: apiMessage
+    });
+
+    expect(host.textContent).toContain(apiMessage);
+    expect(host.textContent).toContain('Count unavailable - index anyway?');
   });
 
   it('offers Cancel and Index backlog when the count fails with a server error (500)', async () => {
@@ -204,11 +240,15 @@ describe('IndexBacklogConfirmDialogComponent', () => {
   });
 
   it('maps each failed dry run to words the admin can act on', () => {
-    const failure = (status: number) => new HttpErrorResponse({ status });
+    const failure = (status: number, body?: unknown) =>
+      new HttpErrorResponse({ status, error: body });
     expect(previewErrorMessage(failure(400))).toContain('cannot be indexed');
     expect(previewErrorMessage(failure(404))).toBe('Podcast not found.');
     expect(previewErrorMessage(failure(504))).toContain('ran out of time');
     expect(previewErrorMessage(failure(500))).toContain('could not be counted');
     expect(previewErrorMessage(new Error('offline'))).toContain('could not be counted');
+    expect(
+      previewErrorMessage(failure(504, { reason: 'TimedOut', message: 'Api said try later.' }))
+    ).toBe('Api said try later.');
   });
 });

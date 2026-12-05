@@ -2,7 +2,7 @@ import { IndexedEpisode } from "./indexed-rpisode.interface";
 
 export interface IndexPodcastResponse {
     indexedEpisodes?: IndexedEpisode[];
-    /** True when a backlog index saved the episodes its preview found instead of walking the catalogue again (RPP #1656). */
+    /** True when a backlog index saved the episodes its preview found instead of walking the catalogue again (RPP #1656 / website#745). */
     usedPreview?: boolean;
     /** With `usedPreview`: what the run did and did not include. */
     message?: string;
@@ -12,6 +12,8 @@ export interface IndexPodcastResponse {
 export interface PodcastIndexDialogResult {
     updated?: boolean;
     episodeIds?: string[];
+    /** True when the backlog confirm indexed from a kept preview (RPP #1656). */
+    usedPreview?: boolean;
     podcastNotAutoIndex?: boolean;
     podcastNotFound?: boolean;
     /** 409 — another curator index is already running for this podcast. */
@@ -23,7 +25,7 @@ export interface PodcastIndexDialogResult {
      * for 10 minutes). The curator must count the backlog again before indexing (RPP #1656).
      */
     previewExpired?: boolean;
-    /** The Api's own words for the outcome (`previewExpired` 409; the backlog 504 explaining what the cut means). */
+    /** The Api's own words when present (`previewExpired` 409; TimedOut 504; success usedPreview note). */
     message?: string;
 }
 
@@ -36,7 +38,7 @@ export interface IndexBacklogConfirmResult {
     requirePreview: boolean;
 }
 
-/** The admin dry run of a backlog index: what GET /podcast/index/{name}/backlog/preview answers (RPP #1433). */
+/** The admin dry run of a backlog index: what GET /podcast/index/{name}/backlog/preview answers (RPP #1433 / #1656). */
 export interface IndexBacklogPreviewResponse {
     /** Episodes not yet in the catalogue that the backlog index would ingest. */
     newEpisodeCount: number;
@@ -47,6 +49,6 @@ export interface IndexBacklogPreviewResponse {
      * `JsonDateInterceptor` turns it into a `Date`. Absent when the hand-off could not be kept.
      */
     previewExpiresUtc?: Date;
-    /** The freshness note (10 minutes; later episodes not included), present with `previewExpiresUtc`. */
+    /** The freshness note (confirm saves exactly these episodes; 10-minute window), present with `previewExpiresUtc`. */
     message?: string;
 }

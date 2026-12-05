@@ -93,6 +93,7 @@ export function confirmAndIndexPodcastBacklog(
  * Snackbar for Index dialog closes that are not hub `updated` + Review navigation:
  * Edit/Add backlog, and hub Index non-success outcomes (including 409/504).
  * When `onReview` is given and episodes were updated, the action is Review and it calls `onReview` with their ids.
+ * Success prefers the Api `usedPreview` note; 504 prefers the Api TimedOut message (website#745).
  * When the backlog confirm's preview expired (`previewExpired`), it shows the re-count message; when `onRecount` is
  * given the action is Count again and it calls `onRecount`.
  */
@@ -106,12 +107,8 @@ export function notifyPodcastIndexDialogResult(
     return;
   }
   if (result.updated) {
-    let message = 'Podcast Indexed';
     const episodeIds = result.episodeIds ?? [];
-    if (episodeIds.length > 0) {
-      const n = episodeIds.length;
-      message += `. ${n} episode${n > 1 ? 's' : ''} updated`;
-    }
+    const message = podcastIndexedSnackbarMessage(result, episodeIds.length);
     if (onReview && episodeIds.length > 0) {
       const ref = snackBar.open(message, 'Review', { duration: 10000 });
       ref.onAction().subscribe(() => onReview(episodeIds));
@@ -144,9 +141,32 @@ export function notifyPodcastIndexDialogResult(
   }
   if (result.timedOut) {
     snackBar.open(
-      result.message ?? 'Podcast indexing ran out of time. Anything it saved will appear shortly; try again later.',
+      result.message ??
+        'Podcast indexing ran out of time. Anything it saved will appear shortly; try again later.',
       'Ok',
       { duration: 10000 }
     );
   }
+}
+
+/** Success snackbar: Api usedPreview note when present; otherwise the usual Indexed + count line. */
+export function podcastIndexedSnackbarMessage(
+  result: PodcastIndexDialogResult,
+  episodeCount: number
+): string {
+  if (result.usedPreview) {
+    if (typeof result.message === 'string' && result.message.trim().length > 0) {
+      return result.message;
+    }
+    const n = episodeCount;
+    if (n > 0) {
+      return `Podcast Indexed from your preview. ${n} episode${n > 1 ? 's' : ''} updated`;
+    }
+    return 'Podcast Indexed from your preview.';
+  }
+  let message = 'Podcast Indexed';
+  if (episodeCount > 0) {
+    message += `. ${episodeCount} episode${episodeCount > 1 ? 's' : ''} updated`;
+  }
+  return message;
 }

@@ -135,7 +135,12 @@ describe('IndexDialogComponent', () => {
       message: 'Indexed the episodes found by the preview.'
     });
     await settle();
-    expect(close).toHaveBeenCalledWith({ updated: true, episodeIds: ['p/e'] });
+    expect(close).toHaveBeenCalledWith({
+      updated: true,
+      episodeIds: ['p/e'],
+      usedPreview: true,
+      message: 'Indexed the episodes found by the preview.'
+    });
   });
 
   it('posts {} to the backlog route on the index-anyway fallback (no kept preview), and never sends requirePreview on the hub Index', async () => {
@@ -221,7 +226,7 @@ describe('IndexDialogComponent', () => {
     expect(close).toHaveBeenCalledWith({ timedOut: true });
   });
 
-  it('maps short-lookback podcast 409 / 504 the same as backlog (hub Index)', async () => {
+  it('maps short-lookback podcast 409 / 504 without carrying the Api 504 message (hub Index)', async () => {
     for (const [status, expected] of [
       [409, { alreadyRunning: true }],
       [504, { timedOut: true }]
@@ -236,6 +241,24 @@ describe('IndexDialogComponent', () => {
       await settle();
       expect(close).toHaveBeenCalledWith(expected);
     }
+  });
+
+  it('passes usedPreview and message through on a successful backlog index (website#745)', async () => {
+    await configure({ kind: 'podcast', name: 'Show', backlog: true });
+    TestBed.createComponent(IndexDialogComponent);
+    await settle();
+    expectPost('/podcast/index/Show/backlog').flush({
+      indexedEpisodes: [{ podcastId: 'p', episodeId: 'e', spotify: false, apple: false, youtube: true, subjects: [] }],
+      usedPreview: true,
+      message: 'Indexed the episodes found by the preview.'
+    });
+    await settle();
+    expect(close).toHaveBeenCalledWith({
+      updated: true,
+      episodeIds: ['p/e'],
+      usedPreview: true,
+      message: 'Indexed the episodes found by the preview.'
+    });
   });
 
   it('indexes a news outlet by name on the newsorganisation route and closes with the item ids', async () => {
