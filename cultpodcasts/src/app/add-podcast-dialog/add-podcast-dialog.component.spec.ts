@@ -63,7 +63,7 @@ describe('AddPodcastDialogComponent', () => {
 
   it('indexBacklog (admin) confirms the count first, then opens IndexDialog for the create-time podcast name', () => {
     dialogOpen
-      .mockReturnValueOnce({ afterClosed: () => of(true) })
+      .mockReturnValueOnce({ afterClosed: () => of({ requirePreview: false }) })
       .mockReturnValueOnce({ afterClosed: () => of({ updated: true, episodeIds: ['p/1', 'p/2'] }) });
     const sut = TestBed.createComponent(AddPodcastDialogComponent).componentInstance;
 
@@ -79,7 +79,7 @@ describe('AddPodcastDialogComponent', () => {
 
   it('indexBacklog offers Review after the index and opens the updated episodes from it', () => {
     dialogOpen
-      .mockReturnValueOnce({ afterClosed: () => of(true) })
+      .mockReturnValueOnce({ afterClosed: () => of({ requirePreview: false }) })
       .mockReturnValueOnce({ afterClosed: () => of({ updated: true, episodeIds: ['p/1', 'p/2'] }) });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const sut = TestBed.createComponent(AddPodcastDialogComponent).componentInstance;
@@ -117,7 +117,7 @@ describe('AddPodcastDialogComponent', () => {
 
   it('indexBacklog keeps IndexDialog on persisted name when form rename is dirty', () => {
     dialogOpen
-      .mockReturnValueOnce({ afterClosed: () => of(true) })
+      .mockReturnValueOnce({ afterClosed: () => of({ requirePreview: false }) })
       .mockReturnValueOnce({ afterClosed: () => of(undefined) });
     const sut = TestBed.createComponent(AddPodcastDialogComponent).componentInstance;
     sut.originalPodcast = { name: 'Clothesline Desk' } as Podcast;

@@ -3,14 +3,21 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import {
   IndexBacklogConfirmDialogComponent,
-  IndexBacklogConfirmDialogData
+  IndexBacklogConfirmDialogData,
+  IndexBacklogConfirmDialogResult
 } from './index-backlog-confirm-dialog/index-backlog-confirm-dialog.component';
 import { IndexDialogComponent, IndexDialogData } from './index-dialog/index-dialog.component';
 import { PodcastIndexDialogResult } from './index-podcast-response.interface';
 
+/** The Api's words when a backlog confirm's preview has expired (RPP #1656); shown when the body carries none. */
+export const PREVIEW_EXPIRED_MESSAGE =
+  'The preview expired (previews are kept for 10 minutes). Count the backlog again before indexing.';
+
 export type OpenPodcastIndexOptions = {
   /** Full-catalogue walk (`POST /podcast/index/{name}/backlog`). Default false = hub short lookback. */
   backlog?: boolean;
+  /** With `backlog`: POST `{ "requirePreview": true }` (a confirm of a kept preview). Default false = POST `{}`. */
+  requirePreview?: boolean;
 };
 
 /** Opens the curator Index progress dialog for a podcast. Hub Index omits backlog; Edit/Add pass `{ backlog: true }`. */
@@ -22,7 +29,8 @@ export function openPodcastIndexDialog(
   const data: IndexDialogData = {
     kind: 'podcast',
     name: podcastName,
-    ...(options?.backlog ? { backlog: true } : {})
+    ...(options?.backlog ? { backlog: true } : {}),
+    ...(options?.backlog && options.requirePreview ? { requirePreview: true } : {})
   };
   return dialog.open<IndexDialogComponent, IndexDialogData, PodcastIndexDialogResult>(
     IndexDialogComponent,
@@ -53,22 +61,30 @@ export function confirmAndIndexPodcastBacklog(
   options?: ConfirmAndIndexPodcastBacklogOptions
 ): void {
   dialog
-    .open<IndexBacklogConfirmDialogComponent, IndexBacklogConfirmDialogData, boolean>(
+    .open<IndexBacklogConfirmDialogComponent, IndexBacklogConfirmDialogData, IndexBacklogConfirmDialogResult>(
       IndexBacklogConfirmDialogComponent,
       { autoFocus: true, data: { podcastName } }
     )
     .afterClosed()
     .subscribe(confirmed => {
-      if (confirmed !== true) {
+      if (!confirmed) {
         return;
       }
-      openPodcastIndexDialog(dialog, podcastName, { backlog: true })
+      // A confirm of a kept preview must use it (409 previewExpired when it expired); the "Count unavailable - index
+      // anyway" confirm has no preview, so it posts `{}` and the function discovers for itself.
+      openPodcastIndexDialog(dialog, podcastName, { backlog: true, requirePreview: confirmed.requirePreview })
         .afterClosed()
         .subscribe(result => {
-          notifyPodcastIndexDialogResult(snackBar, result, episodeIds => {
-            options?.onBeforeReviewNavigate?.();
-            void router.navigate(['/episodes', JSON.stringify(episodeIds)]);
-          });
+          notifyPodcastIndexDialogResult(
+            snackBar,
+            result,
+            episodeIds => {
+              options?.onBeforeReviewNavigate?.();
+              void router.navigate(['/episodes', JSON.stringify(episodeIds)]);
+            },
+            // An expired preview: the snackbar's "Count again" reopens the confirmation, which re-counts first.
+            () => confirmAndIndexPodcastBacklog(dialog, snackBar, router, podcastName, options)
+          );
         });
     });
 }
@@ -78,11 +94,14 @@ export function confirmAndIndexPodcastBacklog(
  * Edit/Add backlog, and hub Index non-success outcomes (including 409/504).
  * When `onReview` is given and episodes were updated, the action is Review and it calls `onReview` with their ids.
  * Success prefers the Api `usedPreview` note; 504 prefers the Api TimedOut message (website#745).
+ * When the backlog confirm's preview expired (`previewExpired`), it shows the re-count message; when `onRecount` is
+ * given the action is Count again and it calls `onRecount`.
  */
 export function notifyPodcastIndexDialogResult(
   snackBar: MatSnackBar,
   result: PodcastIndexDialogResult | undefined,
-  onReview?: (episodeIds: string[]) => void
+  onReview?: (episodeIds: string[]) => void,
+  onRecount?: () => void
 ): void {
   if (!result) {
     return;
@@ -108,6 +127,16 @@ export function notifyPodcastIndexDialogResult(
   }
   if (result.alreadyRunning) {
     snackBar.open('Podcast indexing already running. Try again shortly.', 'Ok', { duration: 10000 });
+    return;
+  }
+  if (result.previewExpired) {
+    const message = result.message ?? PREVIEW_EXPIRED_MESSAGE;
+    if (onRecount) {
+      const ref = snackBar.open(message, 'Count again', { duration: 15000 });
+      ref.onAction().subscribe(() => onRecount());
+      return;
+    }
+    snackBar.open(message, 'Ok', { duration: 15000 });
     return;
   }
   if (result.timedOut) {

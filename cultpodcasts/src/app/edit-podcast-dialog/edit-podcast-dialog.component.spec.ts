@@ -144,7 +144,7 @@ describe('EditPodcastDialogComponent', () => {
 
   it('indexBacklog (admin) confirms the count first, then opens IndexDialog for the podcast name', () => {
     dialogOpen
-      .mockReturnValueOnce({ afterClosed: () => of(true) })
+      .mockReturnValueOnce({ afterClosed: () => of({ requirePreview: false }) })
       .mockReturnValueOnce({ afterClosed: () => of({ updated: true, episodeIds: ['p/e'] }) });
     const fixture = TestBed.createComponent(EditPodcastDialogComponent);
     const sut = fixture.componentInstance;
@@ -162,7 +162,7 @@ describe('EditPodcastDialogComponent', () => {
 
   it('indexBacklog offers Review after the index and opens the updated episodes from it', () => {
     dialogOpen
-      .mockReturnValueOnce({ afterClosed: () => of(true) })
+      .mockReturnValueOnce({ afterClosed: () => of({ requirePreview: false }) })
       .mockReturnValueOnce({ afterClosed: () => of({ updated: true, episodeIds: ['p/e'] }) });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const sut = TestBed.createComponent(EditPodcastDialogComponent).componentInstance;

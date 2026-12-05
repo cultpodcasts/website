@@ -101,16 +101,36 @@ describe('IndexBacklogConfirmDialogComponent', () => {
     expect(text).toContain(freshness);
   });
 
-  it('closes true only when the admin picks Index backlog', async () => {
+  it('closes with requirePreview: true when Index backlog confirms a preview that kept a hand-off (previewExpiresUtc)', async () => {
+    const { fixture, request } = await open();
+    request.flush({
+      newEpisodeCount: 3,
+      ignoredEpisodeCount: 0,
+      previewExpiresUtc: new Date('2026-12-04T22:10:00Z'),
+      message: 'The index will save exactly these episodes without walking the catalogue again.'
+    });
+    await settle();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const buttons = Array.from(host.querySelectorAll('button'));
+
+    expect(host.textContent).toContain('The index will save exactly these episodes');
+    buttons.find(b => b.textContent?.trim() === 'Index backlog')!.click();
+
+    expect(close).toHaveBeenCalledWith({ requirePreview: true });
+  });
+
+  it('closes with requirePreview: false when the preview kept no hand-off (no previewExpiresUtc)', async () => {
     const { fixture, request } = await open();
     request.flush({ newEpisodeCount: 3, ignoredEpisodeCount: 0 });
     await settle();
     fixture.detectChanges();
-    const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
+    const host = fixture.nativeElement as HTMLElement;
+    const buttons = Array.from(host.querySelectorAll('button'));
 
     buttons.find(b => b.textContent?.trim() === 'Index backlog')!.click();
 
-    expect(close).toHaveBeenCalledWith(true);
+    expect(close).toHaveBeenCalledWith({ requirePreview: false });
   });
 
   it('closes false on Cancel so nothing is indexed', async () => {
@@ -123,7 +143,7 @@ describe('IndexBacklogConfirmDialogComponent', () => {
     buttons.find(b => b.textContent?.trim() === 'Cancel')!.click();
 
     expect(close).toHaveBeenCalledWith(false);
-    expect(close).not.toHaveBeenCalledWith(true);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('offers only Close when nothing new would be ingested', async () => {
@@ -190,17 +210,17 @@ describe('IndexBacklogConfirmDialogComponent', () => {
     expect(Array.from(host.querySelectorAll('button')).map(b => b.textContent?.trim())).toEqual(['Cancel', 'Index backlog']);
   });
 
-  it('closes true on Index backlog after a timed-out count so the admin can still start the index', async () => {
+  it('closes with requirePreview: false on Index backlog after a timed-out count so the admin can still start the index (no hand-off exists)', async () => {
     const { buttons } = await failWith(504, 'Gateway Timeout');
     buttons.find(b => b.textContent?.trim() === 'Index backlog')!.click();
-    expect(close).toHaveBeenCalledWith(true);
+    expect(close).toHaveBeenCalledWith({ requirePreview: false });
   });
 
   it('closes false on Cancel after a timed-out count so nothing is indexed', async () => {
     const { buttons } = await failWith(504, 'Gateway Timeout');
     buttons.find(b => b.textContent?.trim() === 'Cancel')!.click();
     expect(close).toHaveBeenCalledWith(false);
-    expect(close).not.toHaveBeenCalledWith(true);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('offers only Close when the podcast cannot be indexed (400)', async () => {

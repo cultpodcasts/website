@@ -6,15 +6,19 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { firstValueFrom } from 'rxjs';
 import { environment } from './../../environments/environment';
 import { AUTH_SCOPE } from '../auth.interceptor';
-import { IndexBacklogPreviewResponse } from '../index-podcast-response.interface';
+import { IndexBacklogConfirmResult, IndexBacklogPreviewResponse } from '../index-podcast-response.interface';
 import { bindTabBusy } from '../bind-tab-busy';
 
 export type IndexBacklogConfirmDialogData = { podcastName: string };
 
+/** `{ requirePreview }` on Index backlog; `false` on Cancel (Close and Escape close with no result). */
+export type IndexBacklogConfirmDialogResult = IndexBacklogConfirmResult | false;
+
 /**
  * Admin confirmation before a podcast backlog index. Asks the dry-run
  * `GET /podcast/index/{name}/backlog/preview` how many episodes the full walk would ingest and shows the count.
- * Closes `true` only when the admin picks Index backlog; Cancel closes `false`, Close and Escape close without a result.
+ * Closes with `{ requirePreview }` only when the admin picks Index backlog (`requirePreview` is true when the count
+ * returned `previewExpiresUtc`); Cancel closes `false`, Close and Escape close without a result.
  * A failed count that is not terminal (504 timeout, 500, network) still offers Index backlog: the count is the same
  * full-catalogue walk as the index, so a podcast too big to count may only index over repeated runs.
  * Only 400 (cannot be indexed) and 404 (not found) leave Close alone.
@@ -28,7 +32,7 @@ export type IndexBacklogConfirmDialogData = { podcastName: string };
 })
 export class IndexBacklogConfirmDialogComponent {
   private readonly http = inject(HttpClient);
-  private readonly dialogRef = inject<MatDialogRef<IndexBacklogConfirmDialogComponent, boolean>>(MatDialogRef);
+  private readonly dialogRef = inject<MatDialogRef<IndexBacklogConfirmDialogComponent, IndexBacklogConfirmDialogResult>>(MatDialogRef);
   private readonly data = inject<IndexBacklogConfirmDialogData>(MAT_DIALOG_DATA);
 
   readonly podcastName = this.data.podcastName;
@@ -75,8 +79,13 @@ export class IndexBacklogConfirmDialogComponent {
     }
   }
 
+  /**
+   * Closes with `requirePreview: true` only when the dry run kept a hand-off (`previewExpiresUtc`): the index must then
+   * save that preview's episodes or answer 409 `previewExpired`, never silently run the slow full walk. When the count
+   * was unavailable there is no hand-off, so `requirePreview` is false and the function discovers for itself.
+   */
   confirm() {
-    this.dialogRef.close(true);
+    this.dialogRef.close({ requirePreview: !!this.preview()?.previewExpiresUtc });
   }
 
   cancel() {

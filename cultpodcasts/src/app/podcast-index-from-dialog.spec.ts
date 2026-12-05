@@ -92,6 +92,71 @@ describe('podcast-index-from-dialog', () => {
     ).toBe('Podcast Indexed from your preview. 3 episodes updated');
   });
 
+  it('openPodcastIndexDialog passes requirePreview only with backlog', () => {
+    const open = vi.fn();
+    openPodcastIndexDialog({ open } as never, 'Clothesline Desk', { backlog: true, requirePreview: true });
+    expect(open).toHaveBeenLastCalledWith(
+      IndexDialogComponent,
+      expect.objectContaining({
+        data: { kind: 'podcast', name: 'Clothesline Desk', backlog: true, requirePreview: true }
+      })
+    );
+    openPodcastIndexDialog({ open } as never, 'Clothesline Desk', { requirePreview: true });
+    expect(open).toHaveBeenLastCalledWith(
+      IndexDialogComponent,
+      expect.objectContaining({ data: { kind: 'podcast', name: 'Clothesline Desk' } })
+    );
+  });
+
+  it('notifyPodcastIndexDialogResult shows the re-count message for previewExpired (the Api words, else the default) and not the already-running one', () => {
+    const open = vi.fn();
+    notifyPodcastIndexDialogResult(
+      { open } as never,
+      { previewExpired: true, message: 'The preview expired. Count again.' }
+    );
+    expect(open).toHaveBeenCalledWith('The preview expired. Count again.', 'Ok', { duration: 15000 });
+    open.mockClear();
+    notifyPodcastIndexDialogResult({ open } as never, { previewExpired: true });
+    expect(open).toHaveBeenCalledWith(
+      'The preview expired (previews are kept for 10 minutes). Count the backlog again before indexing.',
+      'Ok',
+      { duration: 15000 }
+    );
+    expect(open).not.toHaveBeenCalledWith(
+      'Podcast indexing already running. Try again shortly.',
+      expect.anything(),
+      expect.anything()
+    );
+  });
+
+  it('notifyPodcastIndexDialogResult offers Count again for previewExpired when a re-count handler is given, and runs it on action', () => {
+    const action = new Subject<void>();
+    const open = vi.fn(() => ({ onAction: () => action.asObservable() }));
+    const onRecount = vi.fn();
+    notifyPodcastIndexDialogResult({ open } as never, { previewExpired: true }, undefined, onRecount);
+    expect(open).toHaveBeenCalledWith(
+      'The preview expired (previews are kept for 10 minutes). Count the backlog again before indexing.',
+      'Count again',
+      { duration: 15000 }
+    );
+    expect(onRecount).not.toHaveBeenCalled();
+    action.next();
+    expect(onRecount).toHaveBeenCalledTimes(1);
+  });
+
+  it('notifyPodcastIndexDialogResult shows the Api message on a timed-out backlog index, and the default text without one', () => {
+    const open = vi.fn();
+    notifyPodcastIndexDialogResult(
+      { open } as never,
+      { timedOut: true, message: 'The backlog index ran out of time. Confirm again within 10 minutes.' }
+    );
+    expect(open).toHaveBeenCalledWith(
+      'The backlog index ran out of time. Confirm again within 10 minutes.',
+      'Ok',
+      { duration: 10000 }
+    );
+  });
+
   it('notifyPodcastIndexDialogResult offers Review when updated episodes can be reviewed, and reviews those ids on action', () => {
     const action = new Subject<void>();
     const open = vi.fn(() => ({ onAction: () => action.asObservable() }));
@@ -117,7 +182,7 @@ describe('podcast-index-from-dialog', () => {
 
 describe('confirmAndIndexPodcastBacklog', () => {
   function setup(
-    confirm: boolean | undefined,
+    confirm: { requirePreview: boolean } | false | undefined,
     indexResult?: unknown,
     options?: { onBeforeReviewNavigate?: () => void }
   ) {
@@ -139,7 +204,7 @@ describe('confirmAndIndexPodcastBacklog', () => {
   }
 
   it('shows the confirmation for the podcast first, and runs the backlog index only after Confirm', () => {
-    const { dialogOpen } = setup(true, { updated: true, episodeIds: [] });
+    const { dialogOpen } = setup({ requirePreview: false }, { updated: true, episodeIds: [] });
 
     expect(dialogOpen.mock.calls[0][0]).toBe(IndexBacklogConfirmDialogComponent);
     expect(dialogOpen.mock.calls[0][1].data).toEqual({ podcastName: 'Clothesline Desk' });
@@ -147,8 +212,67 @@ describe('confirmAndIndexPodcastBacklog', () => {
     expect(dialogOpen.mock.calls[1][1].data).toEqual({ kind: 'podcast', name: 'Clothesline Desk', backlog: true });
   });
 
+  it('asks the index to require the preview when the confirmation was of a kept preview (requirePreview: true)', () => {
+    const { dialogOpen } = setup({ requirePreview: true }, { updated: true, episodeIds: [] });
+
+    expect(dialogOpen.mock.calls[1][0]).toBe(IndexDialogComponent);
+    expect(dialogOpen.mock.calls[1][1].data).toEqual({
+      kind: 'podcast',
+      name: 'Clothesline Desk',
+      backlog: true,
+      requirePreview: true
+    });
+  });
+
+  it('does not require a preview on the "Count unavailable - index anyway" path (requirePreview: false)', () => {
+    const { dialogOpen } = setup({ requirePreview: false }, { updated: true, episodeIds: [] });
+
+    expect(dialogOpen.mock.calls[1][1].data).toEqual({ kind: 'podcast', name: 'Clothesline Desk', backlog: true });
+    expect(dialogOpen.mock.calls[1][1].data).not.toHaveProperty('requirePreview');
+  });
+
+  it('tells the curator to count again when the preview expired, and Count again reopens the confirmation', () => {
+    const { action, snackOpen, dialogOpen } = setup(
+      { requirePreview: true },
+      { previewExpired: true, message: 'The preview expired. Count again.' }
+    );
+
+    expect(snackOpen).toHaveBeenCalledWith('The preview expired. Count again.', 'Count again', { duration: 15000 });
+    expect(snackOpen).not.toHaveBeenCalledWith(
+      'Podcast indexing already running. Try again shortly.',
+      expect.anything(),
+      expect.anything()
+    );
+    expect(dialogOpen).toHaveBeenCalledTimes(2);
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of(false) });
+    action.next();
+    expect(dialogOpen).toHaveBeenCalledTimes(3);
+    expect(dialogOpen.mock.calls[2][0]).toBe(IndexBacklogConfirmDialogComponent);
+    expect(dialogOpen.mock.calls[2][1].data).toEqual({ podcastName: 'Clothesline Desk' });
+  });
+
+  it('still reports already running (not a re-count) for a 409 indexingInProgress', () => {
+    const { snackOpen } = setup({ requirePreview: true }, { alreadyRunning: true });
+
+    expect(snackOpen).toHaveBeenCalledWith('Podcast indexing already running. Try again shortly.', 'Ok', { duration: 10000 });
+    expect(snackOpen).not.toHaveBeenCalledWith(expect.anything(), 'Count again', expect.anything());
+  });
+
+  it('shows the Api message for a timed-out backlog index (504)', () => {
+    const { snackOpen } = setup(
+      { requirePreview: true },
+      { timedOut: true, message: 'The backlog index ran out of time. Confirm again within 10 minutes.' }
+    );
+
+    expect(snackOpen).toHaveBeenCalledWith(
+      'The backlog index ran out of time. Confirm again within 10 minutes.',
+      'Ok',
+      { duration: 10000 }
+    );
+  });
+
   it('does nothing when the confirmation is cancelled or dismissed', () => {
-    for (const confirm of [false, undefined]) {
+    for (const confirm of [false as const, undefined]) {
       const { dialogOpen, snackOpen, navigate } = setup(confirm);
 
       expect(dialogOpen).toHaveBeenCalledTimes(1);
@@ -158,7 +282,7 @@ describe('confirmAndIndexPodcastBacklog', () => {
   });
 
   it('offers Review after the index and opens the updated episodes in the review route', () => {
-    const { action, snackOpen, navigate } = setup(true, { updated: true, episodeIds: ['p/e1', 'p/e2'] });
+    const { action, snackOpen, navigate } = setup({ requirePreview: false }, { updated: true, episodeIds: ['p/e1', 'p/e2'] });
 
     expect(snackOpen).toHaveBeenCalledWith('Podcast Indexed. 2 episodes updated', 'Review', { duration: 10000 });
     action.next();
@@ -168,7 +292,7 @@ describe('confirmAndIndexPodcastBacklog', () => {
   it('closes the parent Edit/Add dialog before navigating when Review is clicked (#738 A1)', () => {
     const onBeforeReviewNavigate = vi.fn();
     const { action, navigate } = setup(
-      true,
+      { requirePreview: false },
       { updated: true, episodeIds: ['p/e1'] },
       { onBeforeReviewNavigate }
     );
@@ -180,7 +304,7 @@ describe('confirmAndIndexPodcastBacklog', () => {
   });
 
   it('reports a timed-out index with Ok and does not open a review', () => {
-    const { snackOpen, navigate } = setup(true, { timedOut: true });
+    const { snackOpen, navigate } = setup({ requirePreview: false }, { timedOut: true });
 
     expect(snackOpen).toHaveBeenCalledWith(
       'Podcast indexing ran out of time. Anything it saved will appear shortly; try again later.',
