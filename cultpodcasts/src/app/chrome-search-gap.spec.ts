@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHROME_COMPACT_SEARCH_HEIGHT_PX,
   CHROME_SEARCH_DOCK_INLINE_GAP_PX,
   CHROME_SEARCH_PIN_WIDTH_PX,
   CHROME_WIDE_PIN_MIN_WIDTH_PX,
@@ -32,6 +33,7 @@ describe('chrome search gap (toolbar Search vs +)', () => {
     expect(CHROME_SEARCH_PIN_WIDTH_PX).toBe(640);
     expect(CHROME_WIDE_PIN_MIN_WIDTH_PX).toBe(920);
     expect(CHROME_SEARCH_DOCK_INLINE_GAP_PX).toBe(12);
+    expect(CHROME_COMPACT_SEARCH_HEIGHT_PX).toBe(40);
   });
 
   it('measures the logo↔actions gap with the 12px inset', () => {

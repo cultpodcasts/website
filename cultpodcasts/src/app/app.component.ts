@@ -62,6 +62,7 @@ import { scheduleChromeSync } from './episode-form.util';
 
 import { homePinScrollY, nextHomeDocked, readHomeDockMetrics } from './home-chrome-dock';
 import {
+  CHROME_COMPACT_SEARCH_HEIGHT_PX,
   CHROME_SEARCH_DOCK_INLINE_GAP_PX,
   CHROME_WIDE_PIN_MIN_WIDTH_PX,
   chromeSearchGapFromAnchors,
@@ -415,7 +416,10 @@ export class AppComponent implements OnDestroy, AfterViewInit {
     this.homeScrollDocked.set(next);
     if (next) {
       if (this.compactDock()) {
+        // Height comes from the 40px compact constant, so this is safe before
+        // .chrome-stuck paints. Refine on the next frames once the class is on.
         this.layoutDockedSearch();
+        requestAnimationFrame(() => requestAnimationFrame(() => this.layoutDockedSearch()));
       } else {
         this.clearDockedSearchLayout(search);
       }
@@ -505,7 +509,9 @@ export class AppComponent implements OnDestroy, AfterViewInit {
       endLeft: endRect.left,
       viewportWidth: window.innerWidth,
       barHeight,
-      searchHeight: search.offsetHeight || 40,
+      searchHeight: isCompactDockViewport(window.innerWidth)
+        ? CHROME_COMPACT_SEARCH_HEIGHT_PX
+        : search.offsetHeight || 48,
       inset: CHROME_SEARCH_DOCK_INLINE_GAP_PX,
       endTop: verticalRect.top,
       endHeight: verticalRect.height

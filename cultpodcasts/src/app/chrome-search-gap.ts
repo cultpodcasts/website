@@ -18,6 +18,9 @@ export const CHROME_WIDE_PIN_MIN_WIDTH_PX = 920;
 /** Gap between the logo (or menu) anchor and the search box. */
 export const CHROME_SEARCH_DOCK_INLINE_GAP_PX = 12;
 
+/** Docked search/control height below the 920px pin. Matches --nflx-search-h in compact dock CSS. */
+export const CHROME_COMPACT_SEARCH_HEIGHT_PX = 40;
+
 export interface ChromeSearchGapAnchors {
   siteRight: number;
   endLeft: number;
