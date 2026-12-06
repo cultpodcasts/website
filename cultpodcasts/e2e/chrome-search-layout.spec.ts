@@ -181,8 +181,8 @@ async function layoutDockedSearch(page: Page): Promise<void> {
       return null;
     }
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const add = bar.querySelector("#add-podcast") as HTMLElement | null;
-    const avatar = bar.querySelector("#avatar") as HTMLElement | null;
+    const add = (bar.querySelector("#add-podcast") ?? bar.querySelector('img[alt="Add Podcast"]')) as HTMLElement | null;
+    const avatar = (bar.querySelector("#avatar") ?? bar.querySelector('img[alt="Profile"]')) as HTMLElement | null;
     const addVisible = !!add && add.getClientRects().length > 0;
     const avatarVisible = !!avatar && avatar.getClientRects().length > 0;
     const vertical = (addVisible ? add : avatarVisible ? avatar : end)!;

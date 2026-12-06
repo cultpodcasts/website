@@ -494,8 +494,8 @@ export class AppComponent implements OnDestroy, AfterViewInit {
     const barHeight = Math.max(bar.getBoundingClientRect().height, 52);
     // Vertical centre follows a visible icon (+ / avatar / menu). The social
     // cluster box includes padding-top and does not match the icon mid line.
-    const add = bar.querySelector('#add-podcast') as HTMLElement | null;
-    const avatar = bar.querySelector('#avatar') as HTMLElement | null;
+    const add = (bar.querySelector('#add-podcast') ?? bar.querySelector('img[alt="Add Podcast"]')) as HTMLElement | null;
+    const avatar = (bar.querySelector('#avatar') ?? bar.querySelector('img[alt="Profile"]')) as HTMLElement | null;
     const addVisible = !!add && add.getClientRects().length > 0;
     const avatarVisible = !!avatar && avatar.getClientRects().length > 0;
     const vertical = (addVisible ? add : avatarVisible ? avatar : end)!;
