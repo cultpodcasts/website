@@ -181,6 +181,12 @@ async function layoutDockedSearch(page: Page): Promise<void> {
       return null;
     }
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const add = bar.querySelector("#add-podcast") as HTMLElement | null;
+    const avatar = bar.querySelector("#avatar") as HTMLElement | null;
+    const addVisible = !!add && add.getClientRects().length > 0;
+    const avatarVisible = !!avatar && avatar.getClientRects().length > 0;
+    const vertical = (addVisible ? add : avatarVisible ? avatar : end)!;
+    const verticalRect = vertical.getBoundingClientRect();
     return {
       siteRight: siteAnchor.getBoundingClientRect().right,
       endLeft: end.getBoundingClientRect().left,
@@ -188,7 +194,9 @@ async function layoutDockedSearch(page: Page): Promise<void> {
       barHeight: Math.max(bar.getBoundingClientRect().height, 52),
       searchHeight: search.offsetHeight || 40,
       remPx: Number.isFinite(rem) && rem > 0 ? rem : 16,
-      narrowChrome: window.matchMedia("(max-width: 700px)").matches
+      narrowChrome: window.matchMedia("(max-width: 700px)").matches,
+      endTop: verticalRect.top,
+      endHeight: verticalRect.height
     };
   });
   if (!anchors) {
@@ -336,6 +344,54 @@ test.describe("homepage docked search width (CHROME-HIT-004 home)", () => {
       const gap = add.x - (cta.x + cta.w);
       if (gap < 8) {
         failures.push(`${width}px: Search/+ gap is only ${gap.toFixed(1)}px`);
+      }
+    }
+    expect(failures, failures.join("\n")).toEqual([]);
+  });
+});
+
+test.describe("docked search centre line (CHROME-HIT-004 valign)", () => {
+  test("CHROME-HIT-004: field, Search and + share a centre line at 768/800/900/919 on home and browse", async ({
+    page
+  }) => {
+    const mid = (b: Box) => b.y + b.h / 2;
+    const failures: string[] = [];
+    for (const shell of ["home", "browse"] as const) {
+      for (const width of [768, 800, 900, 919]) {
+        await page.setViewportSize({ width, height: 900 });
+        await openHarness(page, shell);
+        if (shell === "home") {
+          let stuck = false;
+          for (let y = 0; y <= 480; y += 24) {
+            await page.evaluate((sy) => window.scrollTo(0, sy), y);
+            await page.evaluate(() => (window as unknown as { __chromeSearchSync: () => void }).__chromeSearchSync());
+            stuck = await page.evaluate(
+              () => document.getElementById("body")?.classList.contains("chrome-stuck") === true
+            );
+            if (stuck) {
+              break;
+            }
+          }
+          if (!stuck) {
+            failures.push(`${shell} ${width}px: did not dock`);
+            continue;
+          }
+        }
+        await layoutDockedSearch(page);
+        const boxes = await collectToolbarBoxes(page);
+        const field = boxes.find((b) => b.id === "searchboxwrapper");
+        const cta = boxes.find((b) => b.id === "searchcta");
+        const add = boxes.find((b) => b.id === "add-podcast");
+        if (!field || !cta || !add || !visible(field) || !visible(cta) || !visible(add)) {
+          failures.push(`${shell} ${width}px: missing field, Search or +`);
+          continue;
+        }
+        const mids = { field: mid(field), search: mid(cta), add: mid(add) };
+        if (Math.abs(mids.field - mids.search) > 1 || Math.abs(mids.search - mids.add) > 1) {
+          failures.push(
+            `${shell} ${width}px: centres field=${mids.field.toFixed(2)} Search=${mids.search.toFixed(2)} +=${mids.add.toFixed(2)}`
+          );
+        }
       }
     }
     expect(failures, failures.join("\n")).toEqual([]);

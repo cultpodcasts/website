@@ -25,6 +25,9 @@ export interface ChromeSearchGapAnchors {
   barHeight: number;
   searchHeight: number;
   inset?: number;
+  /** Viewport-relative top of the end control (+ / profile / menu). */
+  endTop?: number;
+  endHeight?: number;
 }
 
 export interface ChromeSearchGap {
@@ -43,7 +46,14 @@ export function chromeSearchGapFromAnchors(anchors: ChromeSearchGapAnchors): Chr
   );
   const width = Math.max(120, right - left);
   const searchHeight = Math.min(anchors.searchHeight, anchors.barHeight - 8);
-  const top = Math.max(0, (anchors.barHeight - searchHeight) / 2);
+  // Centre on the end control (icons), not the bar box. On the homepage the
+  // bar rect does not match the toolbar's icon centre line.
+  const endHeight = anchors.endHeight ?? 0;
+  const endMid =
+    anchors.endTop != null && endHeight > 0
+      ? anchors.endTop + endHeight / 2
+      : searchHeight / 2 + Math.max(0, (anchors.barHeight - searchHeight) / 2);
+  const top = Math.max(0, endMid - searchHeight / 2);
   return { left, width, top };
 }
 

@@ -45,6 +45,13 @@ describe('PlayableDetailShellComponent Sass contracts', () => {
     expect(shellSass).toMatch(/@media screen and \(min-width: 900px\)\n\s+\.episode-backdrop\.has-edge-extend[\s\S]*?\.episode-backdrop__scrim\n\s+background: linear-gradient\(90deg/);
     expect(shellSass).toMatch(/@media screen and \(min-width: 900px\)[\s\S]*?\.episode-hero\n[\s\S]*?width: fit-content/);
     expect([...shellSass.matchAll(/@media screen and \(min-width: 900px\)/g)]).toHaveLength(1);
+    // The 900 block must follow the base `.episode-hero { width: 100% }` or
+    // `fit-content` loses (same 0,1,0 specificity).
+    const baseHero = shellSass.indexOf('.episode-hero\n    position: relative\n    z-index: 4');
+    const wideHero = shellSass.indexOf('@media screen and (min-width: 900px)');
+    expect(baseHero).toBeGreaterThanOrEqual(0);
+    expect(wideHero).toBeGreaterThan(baseHero);
+    expect(shellSass.indexOf('width: fit-content', wideHero)).toBeGreaterThan(wideHero);
     expect(shellSass).toMatch(/\.episode-billboard\n[\s\S]*?min-height: min\(56vh, 480px\)/);
     expect(shellSass).toMatch(/@media screen and \(min-width: 1280px\)\n\s+\.episode-billboard\n\s+min-height: min\(88vh, 720px\)/);
     expect(shellSass).not.toMatch(/1279\.98px/);

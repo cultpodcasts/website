@@ -160,6 +160,29 @@ test.describe("episode art band (#752)", () => {
 		expect(wide.heroTop).toBeGreaterThan(billboard!.y - 1);
 	});
 
+	test("wide: a short title hugs the copy card instead of filling the 640px hero", async ({ page }) => {
+		for (const width of [1100, 1400]) {
+			await page.setViewportSize({ width, height: 800 });
+			await openEpisode(page, { width: 1280, height: 720 });
+			await page.locator(".episode-hero").evaluate((hero) => {
+				const title = hero.querySelector(".episode-hero__title") as HTMLElement | null;
+				if (title) {
+					title.textContent = "Short";
+				}
+				for (const child of Array.from(hero.children)) {
+					if (!child.classList.contains("episode-hero__title")) {
+						(child as HTMLElement).style.display = "none";
+					}
+				}
+			});
+			const hero = await page.locator(".episode-hero").boundingBox();
+			expect(hero, `${width}px: missing hero`).toBeTruthy();
+			const full = 640 + width * 0.08;
+			expect(hero!.width, `${width}px: hero still at full measure ${hero!.width} (full ${full})`).toBeLessThan(400);
+			expect(hero!.width).toBeGreaterThan(80);
+		}
+	});
+
 	test("from 900px the billboard is wide: copy overlays the backdrop", async ({ page }) => {
 		await page.setViewportSize({ width: 1100, height: 800 });
 		await openEpisode(page, { width: 600, height: 600 });

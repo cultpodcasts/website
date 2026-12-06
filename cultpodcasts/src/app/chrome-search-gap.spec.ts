@@ -42,6 +42,30 @@ describe('chrome search gap (toolbar Search vs +)', () => {
     expect(gap.top).toBeGreaterThanOrEqual(0);
   });
 
+  it('centres the field on the end-control mid line, not the bar box', () => {
+    const gap = chromeSearchGapFromAnchors({
+      siteRight: 54,
+      endLeft: 700,
+      viewportWidth: 768,
+      barHeight: 58,
+      searchHeight: 40,
+      endTop: 11.5,
+      endHeight: 40,
+    });
+    expect(gap.top).toBe(11.5);
+  });
+
+  it('falls back to the bar mid line when the end control has no height', () => {
+    const gap = chromeSearchGapFromAnchors({
+      siteRight: 54,
+      endLeft: 700,
+      viewportWidth: 768,
+      barHeight: 58,
+      searchHeight: 40,
+    });
+    expect(gap.top).toBe((58 - 40) / 2);
+  });
+
   it('uses the compact dock below 920px (919) and the 640px pin at 920 and above', () => {
     expect(isCompactDockViewport(919)).toBe(true);
     expect(isCompactDockViewport(701)).toBe(true);

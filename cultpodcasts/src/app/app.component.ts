@@ -5,7 +5,6 @@ import {
   DestroyRef,
   ElementRef,
   Inject,
-  NgZone,
   OnDestroy,
   PLATFORM_ID,
   ViewChild,
@@ -134,7 +133,6 @@ export class AppComponent implements OnDestroy, AfterViewInit {
   private scrollRaf = 0;
   private narrowChromeQuery: MediaQueryList | undefined;
   private compactDockQuery: MediaQueryList | undefined;
-  private readonly ngZone = inject(NgZone);
   /** Remeasure docked search when toolbar end controls settle (e.g. avatar after auth). */
   private chromeEndControlsObserver: ResizeObserver | undefined;
 
@@ -201,7 +199,7 @@ export class AppComponent implements OnDestroy, AfterViewInit {
     this.compactDockQuery = window.matchMedia(AppComponent.COMPACT_DOCK_MQ);
     this.compactDock.set(this.compactDockQuery.matches);
     this.compactDockQuery.addEventListener('change', this.onCompactDockChange);
-    this.ngZone.runOutsideAngular(() => this.addScrollListener());
+    this.addScrollListener();
     window.addEventListener('resize', this.onWindowResize, { passive: true });
     this.router.events
       .pipe(
@@ -362,13 +360,13 @@ export class AppComponent implements OnDestroy, AfterViewInit {
   };
 
   private readonly onNarrowChromeChange = () => {
-    this.runInAngular(() => this.narrowChrome.set(!!this.narrowChromeQuery?.matches));
+    this.narrowChrome.set(!!this.narrowChromeQuery?.matches);
     this.syncChromeFromScroll();
     this.layoutChromeSearch();
   };
 
   private readonly onCompactDockChange = () => {
-    this.runInAngular(() => this.compactDock.set(!!this.compactDockQuery?.matches));
+    this.compactDock.set(!!this.compactDockQuery?.matches);
     this.layoutChromeSearch();
   };
 
@@ -376,19 +374,11 @@ export class AppComponent implements OnDestroy, AfterViewInit {
     return this.narrowChrome();
   }
 
-  private runInAngular(work: () => void): void {
-    if (NgZone.isInAngularZone()) {
-      work();
-      return;
-    }
-    this.ngZone.run(work);
-  }
-
   private syncChromeFromScroll(): void {
     const y = window.scrollY;
     const show = y > AppComponent.BACK_TO_TOP_THRESHOLD_PX;
     if (show !== this.showBackToTop()) {
-      this.runInAngular(() => this.showBackToTop.set(show));
+      this.showBackToTop.set(show);
     }
 
     const bar = this.chromeBar?.nativeElement;
@@ -401,7 +391,7 @@ export class AppComponent implements OnDestroy, AfterViewInit {
     // navigation, resize, and the toolbar observer call layoutChromeSearch().
     if (!this.isHomePage()) {
       if (this.homeScrollDocked()) {
-        this.runInAngular(() => this.homeScrollDocked.set(false));
+        this.homeScrollDocked.set(false);
       }
       return;
     }
@@ -409,7 +399,7 @@ export class AppComponent implements OnDestroy, AfterViewInit {
     // Narrow homepage: keep search in the header row (same as browse).
     if (this.isNarrowChrome()) {
       if (!this.homeScrollDocked()) {
-        this.runInAngular(() => this.homeScrollDocked.set(true));
+        this.homeScrollDocked.set(true);
         requestAnimationFrame(() => requestAnimationFrame(() => this.layoutDockedSearch()));
       }
       return;
@@ -422,7 +412,7 @@ export class AppComponent implements OnDestroy, AfterViewInit {
     if (next === docked) {
       return;
     }
-    this.runInAngular(() => this.homeScrollDocked.set(next));
+    this.homeScrollDocked.set(next);
     if (next) {
       if (this.compactDock()) {
         this.layoutDockedSearch();
@@ -502,13 +492,23 @@ export class AppComponent implements OnDestroy, AfterViewInit {
     const siteRect = siteAnchor.getBoundingClientRect();
     const endRect = end.getBoundingClientRect();
     const barHeight = Math.max(bar.getBoundingClientRect().height, 52);
+    // Vertical centre follows a visible icon (+ / avatar / menu). The social
+    // cluster box includes padding-top and does not match the icon mid line.
+    const add = bar.querySelector('#add-podcast') as HTMLElement | null;
+    const avatar = bar.querySelector('#avatar') as HTMLElement | null;
+    const addVisible = !!add && add.getClientRects().length > 0;
+    const avatarVisible = !!avatar && avatar.getClientRects().length > 0;
+    const vertical = (addVisible ? add : avatarVisible ? avatar : end)!;
+    const verticalRect = vertical.getBoundingClientRect();
     return chromeSearchGapFromAnchors({
       siteRight: siteRect.right,
       endLeft: endRect.left,
       viewportWidth: window.innerWidth,
       barHeight,
       searchHeight: search.offsetHeight || 40,
-      inset: CHROME_SEARCH_DOCK_INLINE_GAP_PX
+      inset: CHROME_SEARCH_DOCK_INLINE_GAP_PX,
+      endTop: verticalRect.top,
+      endHeight: verticalRect.height
     });
   }
 
