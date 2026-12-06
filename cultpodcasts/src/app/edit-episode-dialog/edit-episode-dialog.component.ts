@@ -12,7 +12,7 @@ import { PersonMatch } from '../person-match.interface';
 import { peopleFromDto, personMatchesFromDto } from '../person-dto.util';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonModule } from '@angular/material/button';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormGroup } from '@angular/forms';
 import { EpisodeForm } from '../episode-form.interface';
 import { EpisodePost } from '../episode-post.interface';
 import { EditEpisodeSendComponent } from '../edit-episode-send/edit-episode-send.component';
@@ -20,8 +20,6 @@ import { socialRetractFailed } from '../social-retract-result';
 import { Podcast } from '../podcast.interface';
 import { podcastGetPath } from '../podcast-get-path';
 import { buildEpisodeLanguageOptions } from '../language-options.util';
-import { FeatureSwitch } from '../feature-switch.enum';
-import { FeatureSwitchService } from '../feature-switch-service';
 import {
   buildEpisodeForm,
   episodeCataloguePeople,
@@ -68,8 +66,6 @@ import { staleYouTubeAlternatesMessage } from '../youtube-keep-list';
   styleUrl: './edit-episode-dialog.component.sass'
 })
 export class EditEpisodeDialogComponent {
-  protected FeatureSwitch = FeatureSwitch;
-
   episodeId: string;
   podcastIdentifier: string;
   readonly podcastName = signal<string>("");
@@ -106,7 +102,6 @@ export class EditEpisodeDialogComponent {
     private dialogRef: MatDialogRef<EditEpisodeDialogComponent, any>,
     @Inject(MAT_DIALOG_DATA) public data: { podcastIdentifier: string, episodeId: string },
     private dialog: MatDialog,
-    protected featureSwitchService: FeatureSwitchService,
     private cdr: ChangeDetectorRef,
     private router: Router,
     private snackBar: MatSnackBar,

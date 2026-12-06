@@ -16,6 +16,8 @@ import { MergeDuplicateEpisodesDialogComponent } from '../merge-duplicate-episod
 import { MoveEpisodeToPodcastDialogComponent } from '../move-episode-to-podcast-dialog/move-episode-to-podcast-dialog.component';
 import { EditEpisodeDialogComponent } from './edit-episode-dialog.component';
 import { addAdditionalUrlControl } from '../episode-form.util';
+import { ApprovalStatusDto } from '@cultpodcasts/contracts';
+import { Person } from '../person.interface';
 
 const podcastId = '4d3c2b1a-0f9e-4d8c-8b7a-6f5e4d3c2b1a';
 const episodeId = '8f7e6d5c-4b3a-4291-8e7d-6c5b4a392817';
@@ -113,10 +115,10 @@ describe('EditEpisodeDialogComponent layout', () => {
     await fixture.whenStable();
   }
 
-  async function loadAndFlush() {
+  async function loadAndFlush(overrides: Record<string, unknown> = {}) {
     fixture = TestBed.createComponent(EditEpisodeDialogComponent);
     fixture.detectChanges(); // runs ngOnInit
-    (await expectSoon(api(`/episode/${podcastId}/${episodeId}`))).flush(episode);
+    (await expectSoon(api(`/episode/${podcastId}/${episodeId}`))).flush({ ...episode, ...overrides });
     (await expectSoon(api('/subjects'))).flush([{ name: 'Arts' }]);
     (await expectSoon(api('/people'))).flush([]);
     (await expectSoon(api('/languages'))).flush({ en: 'English' });
@@ -237,6 +239,51 @@ describe('EditEpisodeDialogComponent layout', () => {
     expect(open).toHaveBeenCalledTimes(1);
     expect(open).toHaveBeenCalledWith(dialog, expect.objectContaining({ disableClose: true }));
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('Approve / Reject on a held split-off reach setApprovalDecision, flow back to the form, and go out on Submit', async () => {
+    await loadAndFlush({ approvalStatus: ApprovalStatusDto.AwaitingApproval, removed: true, podcastId });
+    const send = vi.spyOn(fixture.componentInstance, 'send').mockImplementation(() => undefined);
+    await openTab('Flags');
+    const approve = el().querySelector<HTMLButtonElement>('.approve-split-off');
+    const reject = el().querySelector<HTMLButtonElement>('.reject-split-off');
+    expect(approve).toBeTruthy();
+    expect(approve!.getAttribute('aria-pressed')).toBe('false');
+
+    approve!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.approvalDecision()).toBe('Approve');
+    expect(approve!.getAttribute('aria-pressed')).toBe('true');
+    expect(approve!.querySelector('mat-icon')?.textContent?.trim()).toBe('check');
+    expect(reject!.getAttribute('aria-pressed')).toBe('false');
+
+    reject!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.approvalDecision()).toBe('Reject');
+    expect(reject!.getAttribute('aria-pressed')).toBe('true');
+    expect(reject!.querySelector('mat-icon')?.textContent?.trim()).toBe('check');
+    expect(approve!.getAttribute('aria-pressed')).toBe('false');
+
+    el().querySelector<HTMLButtonElement>('mat-dialog-actions button:last-child')!.click();
+    expect(send).toHaveBeenCalledWith(podcastId, episodeId, { approvalDecision: 'Reject' });
+  });
+
+  it('reloadPeople returns an empty list on 404 and rejects on a 500', async () => {
+    await loadAndFlush();
+    const reload = (fixture.componentInstance as unknown as { reloadPeople: () => Promise<Person[] | undefined> }).reloadPeople;
+    const peopleUrl = api('/people');
+
+    const missing = reload();
+    (await expectSoon(peopleUrl)).flush(null, { status: 404, statusText: 'Not Found' });
+    await expect(missing).resolves.toEqual([]);
+
+    const failed = reload();
+    (await expectSoon(peopleUrl)).flush(null, { status: 500, statusText: 'Error' });
+    await expect(failed).rejects.toBeTruthy();
   });
 
   it('shows no Catalogue tab when parent-entity curation is off', async () => {
