@@ -2,11 +2,15 @@ import * as sass from "sass";
 import { join } from "node:path";
 
 const chromeSassPath = join(process.cwd(), "src", "app", "app.component.sass");
+const toolbarSassPath = join(process.cwd(), "src", "app", "toolbar", "toolbar.component.sass");
 
-/** Compile real app.component.sass for a light-DOM chrome/search harness. */
+/** Compile real app + toolbar Sass for a light-DOM chrome/search harness. */
 export function compileChromeSearchLayoutCss(): string {
   const compiled = sass.compile(chromeSassPath, { style: "expanded" }).css
     .replaceAll("::ng-deep", "");
+  const toolbar = sass.compile(toolbarSassPath, { style: "expanded" }).css
+    .replaceAll("::ng-deep", "")
+    .replace(/:host-context\(([^)]+)\)/g, "$1");
   return `
 html, body { margin: 0; background: #0b0b0b; color: #fff; }
 .app-toolbar {
@@ -41,40 +45,6 @@ html, body { margin: 0; background: #0b0b0b; color: #fff; }
   #menu { display: none !important; }
   #socialbuttons { display: flex !important; }
 }
-/* Wide 640px pin: logo / + / profile match the 48px Search control. */
-@media screen and (min-width: 920px) {
-  .chrome-stuck .app-toolbar,
-  .chrome-wide-pin .app-toolbar {
-    box-sizing: border-box;
-    height: var(--site-chrome-bar-h, 58px);
-    min-height: var(--site-chrome-bar-h, 58px);
-    padding-top: calc((var(--site-chrome-bar-h, 58px) - var(--nflx-search-h, 48px)) / 2);
-    padding-bottom: calc((var(--site-chrome-bar-h, 58px) - var(--nflx-search-h, 48px)) / 2);
-    align-items: center;
-    overflow: visible;
-  }
-  .chrome-stuck #site,
-  .chrome-stuck #site img,
-  .chrome-wide-pin #site,
-  .chrome-wide-pin #site img {
-    width: var(--nflx-search-h, 48px);
-    height: var(--nflx-search-h, 48px);
-  }
-  .chrome-stuck #socialbuttons,
-  .chrome-wide-pin #socialbuttons {
-    padding-top: 0;
-    align-items: center;
-  }
-  .chrome-stuck #socialbuttons .socialbutton,
-  .chrome-stuck #add-podcast,
-  .chrome-stuck #avatar,
-  .chrome-wide-pin #socialbuttons .socialbutton,
-  .chrome-wide-pin #add-podcast,
-  .chrome-wide-pin #avatar {
-    width: var(--nflx-search-h, 48px);
-    height: var(--nflx-search-h, 48px);
-  }
-}
 #searchcontainer { margin: 0; }
 #searchbar { display: flex; align-items: center; gap: 10px; margin: 0; }
 #searchboxwrapper {
@@ -98,6 +68,7 @@ html, body { margin: 0; background: #0b0b0b; color: #fff; }
 }
 .nflx { min-height: 2400px; background: #1a1a1a; }
 ${compiled}
+${toolbar}
 `;
 }
 
@@ -108,14 +79,10 @@ export function buildChromeSearchLayoutDocument(
   options: { ssrClasses?: boolean; scripts?: boolean } = {}
 ): string {
   const css = compileChromeSearchLayoutCss();
-  // SSR of a browse route emits chrome-wide-pin with no --docked class
-  // (fillHeaderSearchGap is false until client JS runs).
+  // SSR of a browse route is chrome-stuck with no --docked class; CSS media
+  // queries pick compact dock vs the 640px pin before JS runs.
   const bodyClass =
-    shell === "browse"
-      ? options.ssrClasses
-        ? "browse-shell chrome-stuck chrome-wide-pin"
-        : "browse-shell chrome-stuck"
-      : "home-shell";
+    shell === "browse" ? "browse-shell chrome-stuck" : "home-shell";
   return `<!DOCTYPE html>
 <html lang="en">
 <head>

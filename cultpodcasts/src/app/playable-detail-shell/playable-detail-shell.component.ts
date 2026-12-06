@@ -50,6 +50,9 @@ interface SubjectRail {
 const RELATED_RAIL_SIZE = 12;
 const MAX_SUBJECT_RAILS = 4;
 
+/** 16:9 floor for the stacked art band. Keep in sync with --episode-band-aspect in the Sass. */
+export const EPISODE_BAND_MIN_ASPECT = 16 / 9;
+
 /**
  * Shared playable detail billboard + related rails.
  * Kind policy (parent rail, aria copy, OData kind filter, actions label) comes from leaf inputs — no contentKind forks.
@@ -154,7 +157,7 @@ export class PlayableDetailShellComponent {
   /** Art narrower than 16:9 (square, 4:3, portrait): stacked band is capped and smear-filled. #752 */
   protected readonly isBoxyArt = computed(() => {
     const aspect = this.backdropAspect();
-    return aspect != null && aspect < 1.7;
+    return aspect != null && aspect < EPISODE_BAND_MIN_ASPECT;
   });
 
   protected readonly visibleSubjects = computed(() =>

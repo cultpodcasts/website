@@ -1,11 +1,11 @@
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
   Inject,
+  NgZone,
   OnDestroy,
   PLATFORM_ID,
   ViewChild,
@@ -64,8 +64,9 @@ import { scheduleChromeSync } from './episode-form.util';
 import { homePinScrollY, nextHomeDocked, readHomeDockMetrics } from './home-chrome-dock';
 import {
   CHROME_SEARCH_DOCK_INLINE_GAP_PX,
+  CHROME_WIDE_PIN_MIN_WIDTH_PX,
   chromeSearchGapFromAnchors,
-  shouldFillHeaderSearchGap
+  isCompactDockViewport
 } from './chrome-search-gap';
 
 @Component({
@@ -80,6 +81,8 @@ export class AppComponent implements OnDestroy, AfterViewInit {
   private static readonly BACK_TO_TOP_THRESHOLD_PX = 480;
   /** Match app.component.sass narrow chrome; search stays docked in the header row. */
   private static readonly NARROW_CHROME_MQ = '(max-width: 700px)';
+  /** Compact dock below the 640px pin. Matches `max-width: 919.98px` in Sass. */
+  private static readonly COMPACT_DOCK_MQ = `(max-width: ${CHROME_WIDE_PIN_MIN_WIDTH_PX - 0.02}px)`;
 
   private static isHomePath(url: string): boolean {
     const path = url.split('?')[0].split('#')[0];
@@ -125,17 +128,13 @@ export class AppComponent implements OnDestroy, AfterViewInit {
   protected readonly chromeStuck = computed(
     () => !this.isHomePage() || this.homeScrollDocked()
   );
-  /**
-   * Shrink search into the logo↔actions gap when the centred 640px pin would
-   * overlap toolbar icons. Narrow chrome always fills; mid widths fill only
-   * when the pin does not fit. Wide stays on the 640px pin.
-   */
-  private readonly headerSearchGapTight = signal(false);
-  protected readonly fillHeaderSearchGap = computed(
-    () => this.narrowChrome() || this.headerSearchGapTight()
-  );
+  /** Compact dock (below 920px). Driven by matchMedia, not per-frame gap reads. */
+  private readonly compactDock = signal(false);
+  protected readonly fillHeaderSearchGap = computed(() => this.compactDock());
   private scrollRaf = 0;
   private narrowChromeQuery: MediaQueryList | undefined;
+  private compactDockQuery: MediaQueryList | undefined;
+  private readonly ngZone = inject(NgZone);
   /** Remeasure docked search when toolbar end controls settle (e.g. avatar after auth). */
   private chromeEndControlsObserver: ResizeObserver | undefined;
 
@@ -148,7 +147,6 @@ export class AppComponent implements OnDestroy, AfterViewInit {
   @ViewChild('chromeSearch')
   private chromeSearch?: ElementRef<HTMLElement>;
 
-  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly webPushService = inject(WebPushService);
   private readonly swUpdatePrompt = inject(SwUpdatePromptService);
@@ -189,6 +187,7 @@ export class AppComponent implements OnDestroy, AfterViewInit {
       this.removeDragListeners();
       this.removeScrollListener();
       this.narrowChromeQuery?.removeEventListener('change', this.onNarrowChromeChange);
+      this.compactDockQuery?.removeEventListener('change', this.onCompactDockChange);
       window.removeEventListener('resize', this.onWindowResize);
       this.chromeEndControlsObserver?.disconnect();
     }
@@ -199,7 +198,10 @@ export class AppComponent implements OnDestroy, AfterViewInit {
     this.narrowChromeQuery = window.matchMedia(AppComponent.NARROW_CHROME_MQ);
     this.narrowChrome.set(this.narrowChromeQuery.matches);
     this.narrowChromeQuery.addEventListener('change', this.onNarrowChromeChange);
-    this.addScrollListener();
+    this.compactDockQuery = window.matchMedia(AppComponent.COMPACT_DOCK_MQ);
+    this.compactDock.set(this.compactDockQuery.matches);
+    this.compactDockQuery.addEventListener('change', this.onCompactDockChange);
+    this.ngZone.runOutsideAngular(() => this.addScrollListener());
     window.addEventListener('resize', this.onWindowResize, { passive: true });
     this.router.events
       .pipe(
@@ -209,7 +211,10 @@ export class AppComponent implements OnDestroy, AfterViewInit {
       )
       .subscribe(() => {
         // scrollPositionRestoration may settle after NavigationEnd; re-measure next frame.
-        requestAnimationFrame(() => this.syncChromeFromScroll());
+        requestAnimationFrame(() => {
+          this.syncChromeFromScroll();
+          this.layoutChromeSearch();
+        });
       });
     // Web views without service workers (e.g. the iOS app's WKWebView) have no navigator.serviceWorker.
     navigator.serviceWorker?.addEventListener('message', this.onSwMessage.bind(this));
@@ -357,17 +362,34 @@ export class AppComponent implements OnDestroy, AfterViewInit {
   };
 
   private readonly onNarrowChromeChange = () => {
-    this.narrowChrome.set(!!this.narrowChromeQuery?.matches);
+    this.runInAngular(() => this.narrowChrome.set(!!this.narrowChromeQuery?.matches));
     this.syncChromeFromScroll();
+    this.layoutChromeSearch();
+  };
+
+  private readonly onCompactDockChange = () => {
+    this.runInAngular(() => this.compactDock.set(!!this.compactDockQuery?.matches));
+    this.layoutChromeSearch();
   };
 
   private isNarrowChrome(): boolean {
     return this.narrowChrome();
   }
 
+  private runInAngular(work: () => void): void {
+    if (NgZone.isInAngularZone()) {
+      work();
+      return;
+    }
+    this.ngZone.run(work);
+  }
+
   private syncChromeFromScroll(): void {
     const y = window.scrollY;
-    this.showBackToTop.set(y > AppComponent.BACK_TO_TOP_THRESHOLD_PX);
+    const show = y > AppComponent.BACK_TO_TOP_THRESHOLD_PX;
+    if (show !== this.showBackToTop()) {
+      this.runInAngular(() => this.showBackToTop.set(show));
+    }
 
     const bar = this.chromeBar?.nativeElement;
     const search = this.chromeSearch?.nativeElement;
@@ -375,22 +397,20 @@ export class AppComponent implements OnDestroy, AfterViewInit {
       return;
     }
 
-    // Browse: chrome-stuck from first paint. 640px pin when it fits; otherwise fill the gap.
+    // Browse: chrome-stuck from first paint. Do not remeasure the gap on scroll;
+    // navigation, resize, and the toolbar observer call layoutChromeSearch().
     if (!this.isHomePage()) {
       if (this.homeScrollDocked()) {
-        this.homeScrollDocked.set(false);
+        this.runInAngular(() => this.homeScrollDocked.set(false));
       }
-      this.layoutDockedSearch();
       return;
     }
 
     // Narrow homepage: keep search in the header row (same as browse).
     if (this.isNarrowChrome()) {
       if (!this.homeScrollDocked()) {
-        this.homeScrollDocked.set(true);
+        this.runInAngular(() => this.homeScrollDocked.set(true));
         requestAnimationFrame(() => requestAnimationFrame(() => this.layoutDockedSearch()));
-      } else {
-        this.layoutDockedSearch();
       }
       return;
     }
@@ -400,17 +420,15 @@ export class AppComponent implements OnDestroy, AfterViewInit {
     const docked = this.homeScrollDocked();
     const next = nextHomeDocked(docked, y, this.homePinAtScrollY(bar, search));
     if (next === docked) {
-      if (docked) {
-        this.clearDockedSearchLayout(search);
-      } else {
-        this.layoutDroppedSearch();
-      }
       return;
     }
-    this.homeScrollDocked.set(next);
-    this.changeDetector.detectChanges();
+    this.runInAngular(() => this.homeScrollDocked.set(next));
     if (next) {
-      this.clearDockedSearchLayout(search);
+      if (this.compactDock()) {
+        this.layoutDockedSearch();
+      } else {
+        this.clearDockedSearchLayout(search);
+      }
     } else {
       this.layoutDroppedSearch();
     }
@@ -427,37 +445,23 @@ export class AppComponent implements OnDestroy, AfterViewInit {
 
   /**
    * Pin search between the logo mark and add/profile (or overflow menu) when
-   * the centred 640px field would overlap those actions. Wide viewports that
-   * have room keep the 640px pin — do not stretch a comfortable gap.
+   * the viewport is below 920px. Wide viewports keep the 640px CSS pin — no
+   * layout reads and no change detection on this path.
    */
   private layoutDockedSearch(): void {
     const search = this.chromeSearch?.nativeElement;
     if (!search || !this.chromeStuck()) {
       return;
     }
+    if (!this.compactDock() && !isCompactDockViewport(window.innerWidth)) {
+      this.clearDockedSearchLayout(search);
+      return;
+    }
     const gap = this.measureChromeSearchGap();
     if (!gap) {
       return;
     }
-    const remPx = this.readRootRemPx();
-    const fillGap = shouldFillHeaderSearchGap({
-      gap,
-      viewportWidth: window.innerWidth,
-      remPx,
-      narrowChrome: this.isNarrowChrome()
-    });
-    this.headerSearchGapTight.set(fillGap && !this.isNarrowChrome());
-    this.changeDetector.detectChanges();
-    if (!fillGap) {
-      this.clearDockedSearchLayout(search);
-      return;
-    }
     this.applySearchGapStyles(search, gap);
-  }
-
-  private readRootRemPx(): number {
-    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    return Number.isFinite(rem) && rem > 0 ? rem : 16;
   }
 
   /** scrollY at which the sticky overlay reaches its in-bar Y (no teleport). */

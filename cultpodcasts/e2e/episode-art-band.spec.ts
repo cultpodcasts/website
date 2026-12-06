@@ -68,7 +68,8 @@ async function geometry(page: Page) {
 			rightEdgeW: right.getBoundingClientRect().width,
 			leftEdgeShown: getComputedStyle(left).display !== "none",
 			titleTop: box(".episode-hero__title")!.top,
-			heroTop: box(".episode-hero")!.top
+			heroTop: box(".episode-hero")!.top,
+			flexDirection: getComputedStyle(billboard).flexDirection
 		};
 	});
 }
@@ -126,6 +127,39 @@ test.describe("episode art band (#752)", () => {
 		expect(g.focusW).toBeCloseTo(800, 0);
 	});
 
+	test("narrow: 2:3 portrait art keeps its 2:3 slot inside a 16:9 band with smeared sides", async ({ page }) => {
+		await page.setViewportSize({ width: 400, height: 800 });
+		await openEpisode(page, { width: 400, height: 600 });
+		const g = await geometry(page);
+		expect(g.backdropH).toBeCloseTo(400 / SIXTEEN_NINE, 0);
+		expect(g.backdropW).toBeCloseTo(400, 0);
+		// Focus slot keeps the art's 2:3 ratio, sitting in the shorter 16:9 band.
+		expect(g.focusH).toBeCloseTo(g.backdropH, 0);
+		expect(g.focusW).toBeCloseTo(g.backdropH * (2 / 3), 0);
+		expect(g.leftEdgeShown).toBe(true);
+		expect(g.leftEdgeW).toBeCloseTo((400 - g.focusW) / 2, 0);
+		expect(g.rightEdgeW).toBeCloseTo((400 - g.focusW) / 2, 0);
+		expect(g.titleTop).toBeLessThan(400);
+	});
+
+	test("at 899px the billboard is still stacked; at 900px copy overlays the backdrop", async ({ page }) => {
+		await page.setViewportSize({ width: 899, height: 800 });
+		await openEpisode(page, { width: 1280, height: 720 });
+		const stacked = await geometry(page);
+		expect(stacked.flexDirection).toBe("column");
+		expect(stacked.backdropH).toBeCloseTo(899 / SIXTEEN_NINE, 0);
+		expect(stacked.titleTop).toBeGreaterThan(stacked.heroTop);
+
+		await page.setViewportSize({ width: 900, height: 800 });
+		await expect(page.locator(".episode-billboard.has-art-aspect")).toHaveCount(1);
+		const wide = await geometry(page);
+		const billboard = await page.locator(".episode-billboard").boundingBox();
+		expect(wide.flexDirection).not.toBe("column");
+		expect(wide.backdropW).toBeCloseTo(900, 0);
+		expect(wide.backdropH).toBeCloseTo(billboard!.height, 0);
+		expect(wide.heroTop).toBeGreaterThan(billboard!.y - 1);
+	});
+
 	test("from 900px the billboard is wide: copy overlays the backdrop", async ({ page }) => {
 		await page.setViewportSize({ width: 1100, height: 800 });
 		await openEpisode(page, { width: 600, height: 600 });
@@ -134,5 +168,6 @@ test.describe("episode art band (#752)", () => {
 		expect(g.backdropW).toBeCloseTo(1100, 0);
 		expect(g.backdropH).toBeCloseTo(billboard!.height, 0);
 		expect(g.heroTop).toBeGreaterThan(billboard!.y - 1);
+		expect(g.flexDirection).not.toBe("column");
 	});
 });

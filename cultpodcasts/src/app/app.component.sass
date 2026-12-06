@@ -181,6 +181,7 @@
     right: 7rem
     top: calc((var(--site-chrome-bar-h) - var(--nflx-search-h)) / 2)
     width: auto
+    max-width: none
     height: var(--nflx-search-h)
     margin: 0
     z-index: 110
@@ -205,14 +206,19 @@
                 z-index: 120
         #searchbox
             min-width: 0
-        #searchcta
-            flex: 0 0 auto
-            min-width: 0 !important
-            width: auto
-            padding-left: 12px
-            padding-right: 12px
-            font-size: 0.8125rem
-            letter-spacing: 0
+
+@media screen and (max-width: 919.98px)
+    .chrome-stuck .chrome-search,
+    .chrome-search--docked
+        ::ng-deep
+            #searchcta
+                flex: 0 0 auto
+                min-width: 0 !important
+                width: auto
+                padding-left: 12px
+                padding-right: 12px
+                font-size: 0.8125rem
+                letter-spacing: 0
 
 @media screen and (max-width: 700px)
     .chrome-search
@@ -254,12 +260,6 @@
             #searchcontainer,
             #searchbar
                 pointer-events: auto
-            #searchcta
-                min-width: 6.5rem !important
-                padding-left: unset
-                padding-right: unset
-                font-size: unset
-                letter-spacing: 0.02em
 
 // Homepage at top: dark glass over the billboard.
 .home-shell:not(.chrome-stuck) .chrome-search

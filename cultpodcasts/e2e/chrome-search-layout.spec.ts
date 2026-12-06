@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { buildChromeSearchLayoutDocument } from "./chrome-search-layout/build-harness";
 import {
   chromeSearchGapFromAnchors,
-  shouldFillHeaderSearchGap
+  isCompactDockViewport
 } from "../src/app/chrome-search-gap";
 
 /**
@@ -195,21 +195,14 @@ async function layoutDockedSearch(page: Page): Promise<void> {
     return;
   }
   const gap = chromeSearchGapFromAnchors(anchors);
-  const fillGap = shouldFillHeaderSearchGap({
-    gap,
-    viewportWidth: anchors.viewportWidth,
-    remPx: anchors.remPx,
-    narrowChrome: anchors.narrowChrome
-  });
+  const fillGap = isCompactDockViewport(anchors.viewportWidth);
   await page.evaluate(
     ({ gap, fillGap }) => {
       const search = document.getElementById("chromeSearch");
-      const body = document.getElementById("body");
       if (!search) {
         return;
       }
       search.classList.toggle("chrome-search--docked", fillGap);
-      body?.classList.toggle("chrome-wide-pin", !fillGap && !!body?.classList.contains("chrome-stuck"));
       if (!fillGap) {
         search.style.left = "";
         search.style.right = "";
@@ -258,6 +251,91 @@ test.describe("toolbar Search vs add/profile (CHROME-HIT-004)", () => {
       const field = boxes.find((b) => b.id === "searchboxwrapper");
       if (cta && field && overlap(cta, field)) {
         failures.push(`${width}px: searchcta overlaps searchboxwrapper`);
+      }
+    }
+    expect(failures, failures.join("\n")).toEqual([]);
+  });
+});
+
+
+test.describe("homepage docked search width (CHROME-HIT-004 home)", () => {
+  test("CHROME-HIT-004: homepage field fills the logo↔menu gap at 390 and 560", async ({ page }) => {
+    const failures: string[] = [];
+    for (const width of [390, 560]) {
+      await page.setViewportSize({ width, height: 900 });
+      await openHarness(page, "home");
+      await page.evaluate(() => document.getElementById("body")?.classList.add("chrome-stuck"));
+      await layoutDockedSearch(page);
+      const search = await page.locator("#chromeSearch").boundingBox();
+      const cta = await page.locator("#searchcta").boundingBox();
+      const menu = await page.locator("#menu").boundingBox();
+      if (!search || !cta) {
+        failures.push(`${width}px: missing search`);
+        continue;
+      }
+      const gapWidth = await page.evaluate(() => {
+        const bar = document.getElementById("chromeBar");
+        const site = bar?.querySelector("#site") as HTMLElement | null;
+        const social = bar?.querySelector("#socialbuttons") as HTMLElement | null;
+        const menuEl = bar?.querySelector("button#menu") as HTMLElement | null;
+        const socialVisible = !!social && social.getClientRects().length > 0;
+        const end = socialVisible ? social : menuEl;
+        const siteAnchor = (site?.querySelector("img") as HTMLElement | null) ?? site;
+        if (!siteAnchor || !end) {
+          return null;
+        }
+        return Math.max(120, Math.round(end.getBoundingClientRect().left - 12) - Math.round(siteAnchor.getBoundingClientRect().right + 12));
+      });
+      if (gapWidth == null) {
+        failures.push(`${width}px: could not measure gap`);
+        continue;
+      }
+      if (Math.abs(search.width - gapWidth) > 4) {
+        failures.push(`${width}px: search width ${search.width.toFixed(1)} != gap ${gapWidth}`);
+      }
+      const clamped = width - 11 * 16;
+      if (search.width <= clamped + 1) {
+        failures.push(`${width}px: search still clamped to 100vw-11rem (${clamped})`);
+      }
+      if (menu && menu.width > 0.5 && cta.x + cta.width - 0.5 > menu.x) {
+        failures.push(`${width}px: Search overlaps the menu`);
+      }
+    }
+    expect(failures, failures.join("\n")).toEqual([]);
+  });
+
+  test("CHROME-HIT-004: homepage docked at 768/800 leaves a gap between Search and +", async ({ page }) => {
+    const failures: string[] = [];
+    for (const width of [768, 800]) {
+      await page.setViewportSize({ width, height: 900 });
+      await openHarness(page, "home");
+      let stuck = false;
+      for (let y = 0; y <= 480; y += 24) {
+        await page.evaluate((sy) => window.scrollTo(0, sy), y);
+        await page.evaluate(() => (window as unknown as { __chromeSearchSync: () => void }).__chromeSearchSync());
+        stuck = await page.evaluate(() => document.getElementById("body")?.classList.contains("chrome-stuck") === true);
+        if (stuck) {
+          break;
+        }
+      }
+      if (!stuck) {
+        failures.push(`${width}px: homepage did not dock`);
+        continue;
+      }
+      await layoutDockedSearch(page);
+      const boxes = await collectToolbarBoxes(page);
+      const cta = boxes.find((b) => b.id === "searchcta");
+      const add = boxes.find((b) => b.id === "add-podcast");
+      if (!cta || !add || !visible(cta) || !visible(add)) {
+        failures.push(`${width}px: missing Search or +`);
+        continue;
+      }
+      if (overlap(cta, add)) {
+        failures.push(`${width}px: Search overlaps + cta=${JSON.stringify(cta)} add=${JSON.stringify(add)}`);
+      }
+      const gap = add.x - (cta.x + cta.w);
+      if (gap < 8) {
+        failures.push(`${width}px: Search/+ gap is only ${gap.toFixed(1)}px`);
       }
     }
     expect(failures, failures.join("\n")).toEqual([]);

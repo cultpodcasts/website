@@ -1,7 +1,7 @@
 /**
- * Docked search width: keep the centred 640px pin when it fits between the
- * logo and the toolbar actions; otherwise shrink into that measured gap so
- * Search cannot overlap + / profile / the overflow menu.
+ * Docked search width: below 920px shrink into the logo↔actions gap so Search
+ * cannot overlap + / profile / the overflow menu. At 920px and up, CSS keeps
+ * the centred 640px pin.
  */
 
 /** Wide docked / dropped search pin (px). Matches app.component.sass. */
@@ -17,19 +17,6 @@ export const CHROME_WIDE_PIN_MIN_WIDTH_PX = 920;
 
 /** Gap between the logo (or menu) anchor and the search box. */
 export const CHROME_SEARCH_DOCK_INLINE_GAP_PX = 12;
-
-/**
- * CSS pin used by `.chrome-stuck .chrome-search` when not gap-filling:
- * `width: min(640px, 100% - 2.5rem)` and `max-width: min(640px, 100vw - 11rem)`.
- * For a full-viewport fixed element, 100% is the viewport width.
- */
-export function chromeSearchPinWidth(viewportWidth: number, remPx = 16): number {
-  return Math.min(
-    CHROME_SEARCH_PIN_WIDTH_PX,
-    viewportWidth - 2.5 * remPx,
-    viewportWidth - 11 * remPx
-  );
-}
 
 export interface ChromeSearchGapAnchors {
   siteRight: number;
@@ -60,19 +47,7 @@ export function chromeSearchGapFromAnchors(anchors: ChromeSearchGapAnchors): Chr
   return { left, width, top };
 }
 
-/**
- * True when CSS docks search into the logo↔actions gap: every viewport below
- * CHROME_WIDE_PIN_MIN_WIDTH_PX, and narrow chrome. The mode is decided by
- * viewport (same breakpoint as the Sass media query), not the measured gap.
- */
-export function shouldFillHeaderSearchGap(options: {
-  gap?: Pick<ChromeSearchGap, 'left' | 'width'>;
-  viewportWidth: number;
-  remPx?: number;
-  narrowChrome?: boolean;
-}): boolean {
-  if (options.narrowChrome) {
-    return true;
-  }
-  return options.viewportWidth < CHROME_WIDE_PIN_MIN_WIDTH_PX;
+/** True when the compact dock should be used (viewport below the 920px pin). */
+export function isCompactDockViewport(viewportWidth: number): boolean {
+  return viewportWidth < CHROME_WIDE_PIN_MIN_WIDTH_PX;
 }

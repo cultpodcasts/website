@@ -191,6 +191,26 @@
         background: linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0.12) 24%, transparent 48%), radial-gradient(ellipse at 88% 42%, transparent 28%, rgba(0, 0, 0, 0.28) 100%)
     .episode
         --rail-poster-w: 320px
+    // Opaque copy card behind the overlaid title (same idea as the homepage card).
+    .episode-hero
+        // Slightly tighter type on medium-wide so the card fits in the shorter band.
+        .episode-hero__title
+            font-size: clamp(1.85rem, 4.2vw, 2.75rem)
+        // Hug the copy, as the homepage card does, so a short title on a wide
+        // window does not sit on a card wider than the text it protects.
+        width: fit-content
+    .episode-hero::before
+        content: ''
+        position: absolute
+        top: 10px
+        // Leave the same 24px between text and card edge as the homepage.
+        right: calc(4vw - 24px)
+        bottom: 16px
+        left: calc(4vw - 24px)
+        border-radius: 14px
+        background: rgba(11, 11, 11, 0.93)
+        z-index: -1
+        pointer-events: none
 
 // Below 900: match homepage — media band at top; copy in flow below.
 // In-flow ::before reserves the band height so the absolute backdrop does not
@@ -213,10 +233,12 @@
         padding: 0 0 20px
         gap: 0
     .episode-billboard.has-art-aspect
+        // 16/9 floor — keep in sync with EPISODE_BAND_MIN_ASPECT in the TS.
         --episode-band-aspect: max(var(--hero-art-aspect), 1.777)
         // Boxy art only: also cap the band height so on wider stacked screens
         // (tablet portrait/landscape) a square still gives the fold back. 16:9+
         // art is never capped, so it keeps its full frame.
+        // 380px is reserved copy height below the band (toolbar is already subtracted).
         &.is-boxy-art
             --episode-band-max-h: clamp(200px, calc(100dvh - var(--site-chrome-bar-h, 58px) - 380px), 320px)
         &::before
@@ -417,32 +439,6 @@
     ::ng-deep
         .mat-mdc-icon-button
             color: #fff
-
-// Wide episode pages overlay copy on the sharp artwork, just like the homepage
-// hero. Artwork can carry its own title or a white cover card in this exact area,
-// so scrims and text shadows cannot guarantee separation. Place the same opaque,
-// deliberately edged surface behind the copy. Keep it inside the hero's existing
-// 4vw padding so title wrapping and action positions do not change.
-@media screen and (min-width: 900px)
-    .episode-hero
-        // Slightly tighter type on medium-wide so the card fits in the shorter band.
-        .episode-hero__title
-            font-size: clamp(1.85rem, 4.2vw, 2.75rem)
-        // Hug the copy, as the homepage card does, so a short title on a wide
-        // window does not sit on a card wider than the text it protects.
-        width: fit-content
-    .episode-hero::before
-        content: ''
-        position: absolute
-        top: 10px
-        // Leave the same 24px between text and card edge as the homepage.
-        right: calc(4vw - 24px)
-        bottom: 16px
-        left: calc(4vw - 24px)
-        border-radius: 14px
-        background: rgba(11, 11, 11, 0.93)
-        z-index: -1
-        pointer-events: none
 
 // Large desktop: restore the tall homepage-like billboard (title already fits).
 @media screen and (min-width: 1280px)

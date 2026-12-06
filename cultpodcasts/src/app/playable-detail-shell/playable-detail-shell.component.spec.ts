@@ -43,7 +43,8 @@ describe('PlayableDetailShellComponent Sass contracts', () => {
 
   it('switches to the wide billboard from 900px, desktop band restored at 1280 (#752)', () => {
     expect(shellSass).toMatch(/@media screen and \(min-width: 900px\)\n\s+\.episode-backdrop\.has-edge-extend[\s\S]*?\.episode-backdrop__scrim\n\s+background: linear-gradient\(90deg/);
-    expect(shellSass).toMatch(/@media screen and \(min-width: 900px\)\n\s+\.episode-hero\n[\s\S]*?width: fit-content/);
+    expect(shellSass).toMatch(/@media screen and \(min-width: 900px\)[\s\S]*?\.episode-hero\n[\s\S]*?width: fit-content/);
+    expect([...shellSass.matchAll(/@media screen and \(min-width: 900px\)/g)]).toHaveLength(1);
     expect(shellSass).toMatch(/\.episode-billboard\n[\s\S]*?min-height: min\(56vh, 480px\)/);
     expect(shellSass).toMatch(/@media screen and \(min-width: 1280px\)\n\s+\.episode-billboard\n\s+min-height: min\(88vh, 720px\)/);
     expect(shellSass).not.toMatch(/1279\.98px/);
