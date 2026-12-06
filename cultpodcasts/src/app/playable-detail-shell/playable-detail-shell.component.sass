@@ -15,10 +15,13 @@
     padding-bottom: min(52vh, 420px)
 
 // Billboard shell — mirrors homepage .billboard (media + copy in one band).
+// Default height is the *medium-wide* band: tall enough for art, short enough that
+// series pill + title + actions stay above the fold (#752). True desktop restores
+// the taller homepage-like band at min-width: 1280px.
 .episode-billboard
     position: relative
     width: 100%
-    min-height: min(88vh, 720px)
+    min-height: min(56vh, 480px)
     display: flex
     align-items: flex-end
     box-sizing: border-box
@@ -28,6 +31,8 @@
     padding: 56px 0 0
     --hero-art-aspect: 1.777
     --episode-ken-burns: 22s
+    // Narrow stacked band is never taller than 16:9 (see max-width: 899.98px). #752
+    --episode-band-aspect: 1.777
 
 .episode-backdrop
     position: absolute
@@ -159,34 +164,19 @@
     z-index: 3
     background: radial-gradient(ellipse at 70% 40%, transparent 20%, rgba(0, 0, 0, 0.45) 100%)
 
-@media screen and (min-width: 1280px)
-    .episode-backdrop.has-edge-extend
-        // Prefer a wide left fill under copy; pin sharp art to the right edge.
-        .episode-backdrop__edge--left
-            width: max(0px, calc(100% - min(100cqw, 100cqh * var(--hero-art-aspect))))
-        .episode-backdrop__edge--right
-            width: 0
-        .episode-backdrop__focus-slot
-            left: auto
-            right: 0
-            transform: translateY(-50%)
-            -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000)
-            mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000)
-        // Wide: Ken Burns on sharp art only (edge fills stay static).
-        &.is-kenburns .episode-backdrop__motion
-            animation: nflx-ken-burns var(--episode-ken-burns) ease-out forwards
-            transform-origin: 90% 40%
-    // Let the left edge blur read through under copy — avoid a solid black slab.
-    .episode-backdrop__scrim
-        background: linear-gradient(90deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.55) 18%, rgba(0, 0, 0, 0.28) 36%, rgba(0, 0, 0, 0.1) 52%, transparent 68%), linear-gradient(to top, #0b0b0b 0%, transparent 42%), linear-gradient(to bottom, rgba(0, 0, 0, 0.45) 0%, transparent 20%)
-    .episode-backdrop__vignette
-        background: linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0.12) 24%, transparent 48%), radial-gradient(ellipse at 88% 42%, transparent 28%, rgba(0, 0, 0, 0.28) 100%)
-
-// Below ~1280: match homepage — aspect media band at top; copy in flow below.
-// In-flow ::before reserves the art height so the absolute backdrop does not
+// Below 900: match homepage — media band at top; copy in flow below.
+// In-flow ::before reserves the band height so the absolute backdrop does not
 // collapse the shell (and we never use negative-margin pull-up + aspect sibling,
 // which left a tall black void between actions and the rails).
-@media screen and (max-width: 1279.98px)
+//
+// Band shape (#752): never taller than 16:9. Art narrower than 16:9 (square, 4:3,
+// portrait) used to make the band as tall as the art, pushing the title below the
+// fold. It now sits in a shorter 16:9 band (--episode-band-aspect) and the sides
+// are filled by the existing edge smear — the same blurred edge sample + scaleX(50)
+// the wide layout uses (.episode-backdrop__edge). Art 16:9 or wider keeps its own
+// aspect, so the band is unchanged for it. The contain slot and edge widths come
+// from the shared .has-edge-extend rules; nothing here re-implements the smear.
+@media screen and (max-width: 899.98px)
     .episode-billboard
         flex-direction: column
         justify-content: flex-start
@@ -195,11 +185,20 @@
         padding: 0 0 20px
         gap: 0
     .episode-billboard.has-art-aspect
+        // 16/9 floor — keep in sync with EPISODE_BAND_MIN_ASPECT in the TS.
+        --episode-band-aspect: max(var(--hero-art-aspect), 1.777)
+        // Boxy art only: also cap the band height so on wider stacked screens
+        // (tablet portrait/landscape) a square still gives the fold back. 16:9+
+        // art is never capped, so it keeps its full frame.
+        // 380px is reserved copy height below the band (toolbar is already subtracted).
+        &.is-boxy-art
+            --episode-band-max-h: clamp(200px, calc(100dvh - var(--site-chrome-bar-h, 58px) - 380px), 320px)
         &::before
             content: ''
             flex: 0 0 auto
             width: 100%
-            aspect-ratio: var(--hero-art-aspect)
+            aspect-ratio: var(--episode-band-aspect)
+            max-height: var(--episode-band-max-h, none)
             pointer-events: none
         .episode-backdrop
             inset: auto
@@ -209,20 +208,14 @@
             bottom: auto
             width: 100%
             height: auto
-            aspect-ratio: var(--hero-art-aspect)
-            .episode-backdrop__edge--left,
-            .episode-backdrop__edge--right
-                width: 0
-            .episode-backdrop__focus-slot
-                inset: 0
-                top: 0
-                left: 0
-                width: 100%
-                height: 100%
-                transform: none
-            .episode-backdrop__focus
-                background-size: cover
-                background-position: center center
+            aspect-ratio: var(--episode-band-aspect)
+            max-height: var(--episode-band-max-h, none)
+            // Smeared sides sit on the page, not under a left-to-right black
+            // scrim (which would swallow the left smear): seam fades only.
+            .episode-backdrop__scrim
+                background: linear-gradient(to top, #0b0b0b 0%, transparent 42%), linear-gradient(to bottom, rgba(0, 0, 0, 0.4) 0%, transparent 22%)
+            .episode-backdrop__vignette
+                background: radial-gradient(ellipse at 50% 40%, transparent 35%, rgba(0, 0, 0, 0.28) 100%)
     .episode-billboard:not(.has-art-aspect) .episode-backdrop
         inset: auto
         position: relative
@@ -280,6 +273,54 @@
     // Holds the measure where the hero itself goes full-bleed for its backdrop.
     > *
         max-width: 640px
+
+// Wide cusp at 900 — once the viewport can hold the ~640px hero card beside a
+// useful art strip, overlay beats stacked. Homepage stays stacked to 1280
+// (carousel/chrome); the episode page intentionally diverges. #752
+@media screen and (min-width: 900px)
+    .episode-backdrop.has-edge-extend
+        // Prefer a wide left fill under copy; pin sharp art to the right edge.
+        .episode-backdrop__edge--left
+            width: max(0px, calc(100% - min(100cqw, 100cqh * var(--hero-art-aspect))))
+        .episode-backdrop__edge--right
+            width: 0
+        .episode-backdrop__focus-slot
+            left: auto
+            right: 0
+            transform: translateY(-50%)
+            -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000)
+            mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000)
+        // Wide: Ken Burns on sharp art only (edge fills stay static).
+        &.is-kenburns .episode-backdrop__motion
+            animation: nflx-ken-burns var(--episode-ken-burns) ease-out forwards
+            transform-origin: 90% 40%
+    // Let the left edge blur read through under copy — avoid a solid black slab.
+    .episode-backdrop__scrim
+        background: linear-gradient(90deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.55) 18%, rgba(0, 0, 0, 0.28) 36%, rgba(0, 0, 0, 0.1) 52%, transparent 68%), linear-gradient(to top, #0b0b0b 0%, transparent 42%), linear-gradient(to bottom, rgba(0, 0, 0, 0.45) 0%, transparent 20%)
+    .episode-backdrop__vignette
+        background: linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0.12) 24%, transparent 48%), radial-gradient(ellipse at 88% 42%, transparent 28%, rgba(0, 0, 0, 0.28) 100%)
+    .episode
+        --rail-poster-w: 320px
+    // Opaque copy card behind the overlaid title (same idea as the homepage card).
+    .episode-hero
+        // Slightly tighter type on medium-wide so the card fits in the shorter band.
+        .episode-hero__title
+            font-size: clamp(1.85rem, 4.2vw, 2.75rem)
+        // Hug the copy, as the homepage card does, so a short title on a wide
+        // window does not sit on a card wider than the text it protects.
+        width: fit-content
+    .episode-hero::before
+        content: ''
+        position: absolute
+        top: 10px
+        // Leave the same 24px between text and card edge as the homepage.
+        right: calc(4vw - 24px)
+        bottom: 16px
+        left: calc(4vw - 24px)
+        border-radius: 14px
+        background: rgba(11, 11, 11, 0.93)
+        z-index: -1
+        pointer-events: none
 
 // Podcast pill and date/duration meta are shared with the homepage billboard
 // (.hero-show / .hero-pill / .hero-meta in styles.scss). Series-row layout:
@@ -399,37 +440,17 @@
         .mat-mdc-icon-button
             color: #fff
 
-// Wide episode pages overlay copy on the sharp artwork, just like the homepage
-// hero. Artwork can carry its own title or a white cover card in this exact area,
-// so scrims and text shadows cannot guarantee separation. Place the same opaque,
-// deliberately edged surface behind the copy. Keep it inside the hero's existing
-// 4vw padding so title wrapping and action positions do not change.
+// Large desktop: restore the tall homepage-like billboard (title already fits).
 @media screen and (min-width: 1280px)
-    .episode-hero
-        // Hug the copy, as the homepage card does, so a short title on a wide
-        // window does not sit on a card wider than the text it protects.
-        width: fit-content
-    .episode-hero::before
-        content: ''
-        position: absolute
-        top: 10px
-        // Leave the same 24px between text and card edge as the homepage.
-        right: calc(4vw - 24px)
-        bottom: 16px
-        left: calc(4vw - 24px)
-        border-radius: 14px
-        background: rgba(11, 11, 11, 0.93)
-        z-index: -1
-        pointer-events: none
+    .episode-billboard
+        min-height: min(88vh, 720px)
+    .episode-hero .episode-hero__title
+        font-size: clamp(2.3rem, 6.5vw, 3.85rem)
 
 @media (prefers-reduced-motion: reduce)
     .episode-backdrop.is-kenburns .episode-backdrop__motion
         animation: none
         transform: none
-
-@media screen and (min-width: 900px)
-    .episode
-        --rail-poster-w: 320px
 
 @media screen and (max-width: 700px)
     .episode-hero

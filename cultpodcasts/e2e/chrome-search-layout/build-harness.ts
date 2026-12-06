@@ -2,11 +2,15 @@ import * as sass from "sass";
 import { join } from "node:path";
 
 const chromeSassPath = join(process.cwd(), "src", "app", "app.component.sass");
+const toolbarSassPath = join(process.cwd(), "src", "app", "toolbar", "toolbar.component.sass");
 
-/** Compile real app.component.sass for a light-DOM chrome/search harness. */
+/** Compile real app + toolbar Sass for a light-DOM chrome/search harness. */
 export function compileChromeSearchLayoutCss(): string {
   const compiled = sass.compile(chromeSassPath, { style: "expanded" }).css
     .replaceAll("::ng-deep", "");
+  const toolbar = sass.compile(toolbarSassPath, { style: "expanded" }).css
+    .replaceAll("::ng-deep", "")
+    .replace(/:host-context\(([^)]+)\)/g, "$1");
   return `
 html, body { margin: 0; background: #0b0b0b; color: #fff; }
 .app-toolbar {
@@ -18,9 +22,28 @@ html, body { margin: 0; background: #0b0b0b; color: #fff; }
   box-sizing: border-box;
 }
 #site { display: inline-flex; width: 42px; height: 42px; background: #fff; border-radius: 50%; flex-shrink: 0; }
-#socialbuttons { margin-left: auto; display: flex; gap: 8px; }
-#socialbuttons span {
-  width: 40px; height: 40px; border-radius: 50%; background: #444; display: block;
+#site img { width: 42px; height: 42px; display: block; border-radius: 50%; }
+#socialbuttons { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+#socialbuttons .socialbutton {
+  width: 40px; height: 40px; border-radius: 50%; background: #444; display: block; flex-shrink: 0;
+}
+#menu {
+  display: none;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  flex-shrink: 0;
+  border: 0;
+  background: #444;
+  border-radius: 8px;
+}
+@media screen and (max-width: 599.9px) {
+  #socialbuttons { display: none !important; }
+  #menu { display: flex !important; }
+}
+@media screen and (min-width: 600px) {
+  #menu { display: none !important; }
+  #socialbuttons { display: flex !important; }
 }
 #searchcontainer { margin: 0; }
 #searchbar { display: flex; align-items: center; gap: 10px; margin: 0; }
@@ -36,6 +59,7 @@ html, body { margin: 0; background: #0b0b0b; color: #fff; }
 #searchcta {
   flex: 0 0 auto;
   height: var(--search-bar-control-h, 48px);
+  min-width: 6.5rem;
   pointer-events: auto;
   background: #e8a23a;
   border: 0;
@@ -44,14 +68,21 @@ html, body { margin: 0; background: #0b0b0b; color: #fff; }
 }
 .nflx { min-height: 2400px; background: #1a1a1a; }
 ${compiled}
+${toolbar}
 `;
 }
 
 export type ChromeSearchShell = "home" | "browse";
 
-export function buildChromeSearchLayoutDocument(shell: ChromeSearchShell = "home"): string {
+export function buildChromeSearchLayoutDocument(
+  shell: ChromeSearchShell = "home",
+  options: { ssrClasses?: boolean; scripts?: boolean } = {}
+): string {
   const css = compileChromeSearchLayoutCss();
-  const bodyClass = shell === "browse" ? "browse-shell chrome-stuck" : "home-shell";
+  // SSR of a browse route is chrome-stuck with no --docked class; CSS media
+  // queries pick compact dock vs the 640px pin before JS runs.
+  const bodyClass =
+    shell === "browse" ? "browse-shell chrome-stuck" : "home-shell";
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -65,8 +96,12 @@ export function buildChromeSearchLayoutDocument(shell: ChromeSearchShell = "home
   <div class="site-chrome">
     <div class="site-chrome__bar" id="chromeBar">
       <div class="app-toolbar">
-        <a id="site" href="#"></a>
-        <div id="socialbuttons"><span></span><span></span></div>
+        <a id="site" href="#"><img alt="Cult Podcasts" width="42" height="42" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" /></a>
+        <div id="socialbuttons">
+          <img class="socialbutton" id="add-podcast" alt="Add Podcast" width="40" height="40" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+          <img class="socialbutton" id="avatar" alt="Profile" width="40" height="40" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+        </div>
+        <button id="menu" type="button" aria-label="Open menu"></button>
       </div>
     </div>
     <div class="site-chrome__bar-spacer" aria-hidden="true"></div>
@@ -83,7 +118,7 @@ export function buildChromeSearchLayoutDocument(shell: ChromeSearchShell = "home
   </div>
   <div class="nflx"></div>
 </section>
-<script>
+${options.scripts === false ? "" : `<script>
 (function () {
   const body = document.getElementById("body");
   const bar = document.getElementById("chromeBar");
@@ -156,7 +191,7 @@ export function buildChromeSearchLayoutDocument(shell: ChromeSearchShell = "home
     };
   };
 })();
-</script>
+</script>`}
 </body>
 </html>`;
 }

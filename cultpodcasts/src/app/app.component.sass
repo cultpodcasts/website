@@ -172,84 +172,58 @@
     .home-shell .chrome-search
         margin-top: 0
 
-// Once sticky `top` has caught (home) — and on every browse/content route —
-// pin with fixed so the field stays 640px in the logo row on wide viewports.
-.chrome-stuck .chrome-search
-    position: fixed
-    left: 0
-    right: 0
-    top: calc((var(--site-chrome-bar-h) - var(--nflx-search-h)) / 2)
-    width: min(640px, calc(100% - 2.5rem))
-    max-width: min(640px, calc(100vw - 11rem))
-    margin: 0 auto
-    transform: none
-    height: auto
-    z-index: 110
-    pointer-events: auto
-
-@media screen and (max-width: 700px)
-    .chrome-search
-        width: min(640px, calc(100% - 1.5rem))
-
-// Docked into the sticky header between logo (left) and add/profile (right).
-// Left/width/top are set in AppComponent.layoutDockedSearch() from those anchors.
-// Extra class beats `.chrome-stuck .chrome-search` (same 640px pin) on narrow.
+// First paint: dock compact below 920px (CHROME_WIDE_PIN_MIN_WIDTH_PX). JS only
+// refines left/width. .chrome-search--docked shares the fallback for tests.
+.chrome-stuck .chrome-search,
 .chrome-stuck .chrome-search.chrome-search--docked
     position: fixed
-    // Fallback before the first measure — leave room for add/profile (JS tightens).
     left: 70px
     right: 7rem
     top: calc((var(--site-chrome-bar-h) - var(--nflx-search-h)) / 2)
     width: auto
     max-width: none
-    // Size the input row only — do not clip the typeahead listbox below.
     height: var(--nflx-search-h)
     margin: 0
-    // Above the frosted bar (102) so the field is visible in the logo↔actions gap.
-    // Must not steal clicks from add/profile: bar is a full-width sibling at z-index 102,
-    // so child z-index on #socialbuttons cannot win. Pass events through the wrapper.
     z-index: 110
     pointer-events: none
     transform: none
     --nflx-search-h: 40px
-    overflow: visible
-
     ::ng-deep
-        // Do NOT enable pointer-events on #searchcontainer / #searchbar — they span the
-        // full docked width and would still cover add/profile when measure is late/wide.
         #searchboxwrapper,
         #searchcta,
         #search-suggestions-listbox
             pointer-events: auto
+        #searchbar,
+        #searchcontainer
+            pointer-events: none
         #searchbar
             gap: 8px
             min-width: 0
-            pointer-events: none
-        #searchcontainer
-            pointer-events: none
         #searchboxwrapper
             flex: 1 1 auto
             min-width: 0
-            // Listbox is position:absolute under the field; keep it above page content.
             #search-suggestions-listbox
                 z-index: 120
         #searchbox
             min-width: 0
-        #searchcta
-            display: inline-flex !important
-            flex: 0 0 auto
-            min-width: 0 !important
-            width: auto
-            height: var(--nflx-search-h)
-            min-height: var(--nflx-search-h)
-            padding-left: 12px
-            padding-right: 12px
-            font-size: 0.8125rem
-            letter-spacing: 0
-            background: var(--nflx-accent, #e8a23a) !important
-            color: #111 !important
+
+@media screen and (max-width: 919.98px)
+    .chrome-stuck .chrome-search,
+    .chrome-search--docked
+        ::ng-deep
+            #searchcta
+                flex: 0 0 auto
+                min-width: 0 !important
+                width: auto
+                padding-left: 12px
+                padding-right: 12px
+                font-size: 0.8125rem
+                letter-spacing: 0
 
 @media screen and (max-width: 700px)
+    .chrome-search
+        width: min(640px, calc(100% - 1.5rem))
+    .chrome-stuck .chrome-search,
     .chrome-search--docked
         ::ng-deep
             #searchcta
@@ -258,8 +232,8 @@
                 font-size: 0.75rem
 
 @media screen and (max-width: 599.9px)
+    .chrome-stuck .chrome-search,
     .chrome-search--docked
-        // Between logo icon and overflow menu.
         left: 58px
         right: 3.5rem
         width: auto
@@ -270,6 +244,22 @@
                 padding-left: 6px
                 padding-right: 6px
                 font-size: 0.7rem
+
+@media screen and (min-width: 920px)
+    .chrome-stuck .chrome-search,
+    .chrome-stuck .chrome-search.chrome-search--docked
+        left: 0
+        right: 0
+        width: min(640px, calc(100% - 2.5rem))
+        max-width: min(640px, calc(100vw - 11rem))
+        height: auto
+        margin: 0 auto
+        pointer-events: auto
+        --nflx-search-h: 48px
+        ::ng-deep
+            #searchcontainer,
+            #searchbar
+                pointer-events: auto
 
 // Homepage at top: dark glass over the billboard.
 .home-shell:not(.chrome-stuck) .chrome-search

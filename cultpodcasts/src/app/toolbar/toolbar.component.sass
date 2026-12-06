@@ -146,3 +146,38 @@ button#menu
         clip: rect(0, 0, 0, 0)
     #site
         gap: 0
+
+// Wide viewports (CHROME_WIDE_PIN_MIN_WIDTH_PX = 920): logo / + / profile match
+// the 48px Search control from the first paint, including homepage at rest, so
+// icons do not jump when search docks into the bar.
+@media screen and (min-width: 920px)
+    .app-toolbar
+        box-sizing: border-box
+        height: var(--site-chrome-bar-h, 58px)
+        min-height: var(--site-chrome-bar-h, 58px)
+        padding-top: calc((var(--site-chrome-bar-h, 58px) - var(--nflx-search-h, 48px)) / 2)
+        padding-bottom: calc((var(--site-chrome-bar-h, 58px) - var(--nflx-search-h, 48px)) / 2)
+        align-items: center
+        overflow: visible
+        .mat-toolbar-row,
+        .mat-toolbar-single-row
+            box-sizing: border-box
+            height: 100%
+            min-height: 0
+            padding-top: 0
+            padding-bottom: 0
+            align-items: center
+            overflow: visible
+    #site img
+        width: var(--nflx-search-h, 48px)
+        height: var(--nflx-search-h, 48px)
+    .socialbutton
+        width: var(--nflx-search-h, 48px)
+        height: var(--nflx-search-h, 48px)
+    #socialbuttons
+        padding-top: 0
+        align-items: center
+        overflow: visible
+        #avatar
+            width: var(--nflx-search-h, 48px)
+            height: var(--nflx-search-h, 48px)
