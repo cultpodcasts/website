@@ -1,14 +1,9 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, Injector, signal } from "@angular/core";
 import { HttpErrorResponse } from "@angular/common/http";
-import { FormsModule } from "@angular/forms";
 import { MatButtonModule } from "@angular/material/button";
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from "@angular/material/dialog";
-import { MatFormFieldModule } from "@angular/material/form-field";
-import { MatInputModule } from "@angular/material/input";
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
-import { MatIconModule } from "@angular/material/icon";
 import { MatSnackBar } from "@angular/material/snack-bar";
-import { MatTabsModule } from "@angular/material/tabs";
 import { firstValueFrom, forkJoin } from "rxjs";
 import { ambiguousCandidateFromCatalogueParent } from "../ambiguous-name-candidate";
 import { hubParentLabel } from "../catalogue-hub";
@@ -30,7 +25,7 @@ import {
 import { catalogueParentSaveError } from "../catalogue-parent-save-error";
 import { CatalogueParentEditor } from "../catalogue-parent-editor";
 import { confirmCatalogueParentRemoval, forceFullCatalogueParentYouTubeWalk, loadNamedCatalogueParent } from "../catalogue-parent-edit-flow";
-import { CatalogueParentFieldsComponent } from "../catalogue-parent-fields/catalogue-parent-fields.component";
+import { NewsOrganisationEditFormComponent } from "./news-organisation-edit-form.component";
 import { CurationSubmitService } from "../curation-submit.service";
 import { buildPodcastLanguageOptions } from "../language-options.util";
 import { RegexPresetsService } from "../regex-presets.service";
@@ -48,17 +43,7 @@ import { bindTabBusy } from '../bind-tab-busy';
  */
 @Component({
   selector: "app-edit-news-organisation-dialog",
-  imports: [
-    FormsModule,
-    MatButtonModule,
-    MatDialogModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-    MatProgressSpinnerModule,
-    MatTabsModule,
-    CatalogueParentFieldsComponent
-  ],
+  imports: [MatButtonModule, MatDialogModule, MatProgressSpinnerModule, NewsOrganisationEditFormComponent],
   templateUrl: "./edit-news-organisation-dialog.component.html",
   styleUrl: "../catalogue-parent-edit-dialog.sass",
   changeDetection: ChangeDetectionStrategy.OnPush

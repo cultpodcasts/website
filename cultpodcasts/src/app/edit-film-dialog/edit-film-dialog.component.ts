@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ReactiveFormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { catchError, map, switchMap, throwError } from 'rxjs';
-import { PlayableEditFieldsComponent } from '../playable-edit-fields/playable-edit-fields.component';
+import { PlayableEditFormComponent } from '../playable-edit-form/playable-edit-form.component';
 import { PlayableEditDialogBase } from '../playable-edit-dialog.base';
 import { filmChanges, PlayableEditFormValue } from '../playable-edit-form.util';
 import { FilmChangeRequest, FilmDto } from '../playable-edit.interface';
@@ -26,7 +25,7 @@ export interface EditFilmDialogData {
  */
 @Component({
   selector: 'app-edit-film-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatProgressSpinnerModule, ReactiveFormsModule, PlayableEditFieldsComponent],
+  imports: [MatDialogModule, MatButtonModule, MatProgressSpinnerModule, PlayableEditFormComponent],
   templateUrl: './edit-film-dialog.component.html',
   styleUrl: './edit-film-dialog.component.sass',
   changeDetection: ChangeDetectionStrategy.OnPush

@@ -496,6 +496,29 @@ test.describe("TV show editor (hub menu)", () => {
 		expect(writes.filter((w) => !w.endsWith("/catalogue/identity/lookup"))).toEqual([]);
 	});
 
+	test("the Identity tab's open buttons open the IMDb, TheTVDB and TMDB pages in a new tab", async ({ page }) => {
+		const writes = recordWrites(page);
+		const dialog = await openShowEditor(page, {});
+		await dialog.getByRole("tab", { name: "Identity", exact: true }).click();
+		await page.evaluate(() => {
+			const opened: unknown[][] = [];
+			(window as unknown as { __opened: unknown[][] }).__opened = opened;
+			window.open = ((...args: unknown[]) => { opened.push(args); return null; }) as typeof window.open;
+		});
+		await dialog.getByRole("textbox", { name: "IMDb id" }).fill("tt0000001");
+		await dialog.getByRole("textbox", { name: "TheTVDB id" }).fill("321");
+		await dialog.getByRole("textbox", { name: "TMDB id" }).fill("255311");
+		await dialog.getByRole("button", { name: "Open IMDb page" }).click();
+		await dialog.getByRole("button", { name: "Open TheTVDB page" }).click();
+		await dialog.getByRole("button", { name: "Open TMDB page" }).click();
+		expect(await page.evaluate(() => (window as unknown as { __opened: unknown[][] }).__opened)).toEqual([
+			["https://www.imdb.com/title/tt0000001/", "_blank", "noopener,noreferrer"],
+			["https://www.thetvdb.com/dereferrer/series/321", "_blank", "noopener,noreferrer"],
+			["https://www.themoviedb.org/tv/255311", "_blank", "noopener,noreferrer"]
+		]);
+		expect(writes).toEqual([]);
+	});
+
 	test("an untouched dialog says No change and Close sends nothing", async ({ page }) => {
 		const writes = recordWrites(page);
 		const dialog = await openShowEditor(page, {});

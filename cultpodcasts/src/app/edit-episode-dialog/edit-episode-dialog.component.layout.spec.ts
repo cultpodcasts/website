@@ -15,6 +15,7 @@ import { MoveEpisodeToTvShowDialogComponent } from '../move-episode-to-tv-show-d
 import { MergeDuplicateEpisodesDialogComponent } from '../merge-duplicate-episodes-dialog/merge-duplicate-episodes-dialog.component';
 import { MoveEpisodeToPodcastDialogComponent } from '../move-episode-to-podcast-dialog/move-episode-to-podcast-dialog.component';
 import { EditEpisodeDialogComponent } from './edit-episode-dialog.component';
+import { addAdditionalUrlControl } from '../episode-form.util';
 
 const podcastId = '4d3c2b1a-0f9e-4d8c-8b7a-6f5e4d3c2b1a';
 const episodeId = '8f7e6d5c-4b3a-4291-8e7d-6c5b4a392817';
@@ -151,7 +152,7 @@ describe('EditEpisodeDialogComponent layout', () => {
 
   it('clears an extra-row image to empty text when Remove image is clicked', async () => {
     await loadAndFlush();
-    fixture.componentInstance.addAdditionalUrl();
+    addAdditionalUrlControl(fixture.componentInstance.form()!);
     const image = fixture.componentInstance.form()!.controls.additionalUrls.at(0)!.controls.image;
     image.setValue('https://cdn.example.test/art.jpg');
     await openTab('Images');
