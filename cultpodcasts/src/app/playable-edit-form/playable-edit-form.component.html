@@ -1,0 +1,10 @@
+<form id="edit" [formGroup]="form()" (ngSubmit)="submitted.emit()">
+    <app-playable-edit-fields [form]="form()" [parentLabel]="parentLabel()" [parentName]="parentName()"
+        [parentId]="parentId()" [parentImdbId]="parentImdbId()" [parentTmdbId]="parentTmdbId()"
+        [parentTvdbId]="parentTvdbId()" (parentIdentityFilled)="parentIdentityFilled.emit($event)"
+        [subjectNames]="subjectNames()" [defaultSubject]="defaultSubject()" [people]="people()"
+        [guestPeople]="guestPeople()" [guestSuggestions]="guestSuggestions()"
+        [languages]="languages()"
+        [variant]="variant()" [highlightDefaultLanguage]="highlightDefaultLanguage()"
+        [catalogueTab]="catalogueTab()"></app-playable-edit-fields>
+</form>

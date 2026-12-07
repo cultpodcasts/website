@@ -15,6 +15,7 @@ import { AddEpisodeSendComponent } from './add-episode-send/add-episode-send.com
 import { ApiEpisode } from './api-episode.interface';
 import { AuthServiceWrapper } from './auth-service-wrapper.class';
 import { EditEpisodeDialogComponent } from './edit-episode-dialog/edit-episode-dialog.component';
+import { EpisodeEditFormComponent } from './edit-episode-form/episode-edit-form.component';
 import { EditEpisodeSendComponent } from './edit-episode-send/edit-episode-send.component';
 import { FeatureSwitchService } from './feature-switch-service';
 import { SelectReorderDirective, SelectReorderListDirective } from './select-reorder';
@@ -176,18 +177,21 @@ describe.each(cases)('$name dialog: reorder selected subjects and guests', ({ co
 
   it('a drop on Subjects and on Guests reorders the form value and the regrouped options; Submit sends the new order', async () => {
     const dialog = fixture.componentInstance;
+    // The Edit dialog's subject and guest lists live in its episode form component; the Add dialog's in the dialog.
+    const lists = (fixture.debugElement.query(By.directive(EpisodeEditFormComponent))?.componentInstance ?? dialog) as
+      { selectedSubjects(): string[]; selectedGuests(): { name: string }[] };
 
     await showTab('Meta');
     const subjects = await dropOn('subjects', 2, 0);
     expect(dialog.form()!.controls.subjects.value).toEqual(['Sport', 'Arts', 'Politics']);
-    expect(dialog.selectedSubjects()).toEqual(['Sport', 'Arts', 'Politics']);
+    expect(lists.selectedSubjects()).toEqual(['Sport', 'Arts', 'Politics']);
     expect(subjects.options.map(o => o.value).slice(0, 3)).toEqual(['Sport', 'Arts', 'Politics']);
     await close(subjects);
 
     await showTab('Guests');
     const guests = await dropOn('guests', 0, 1);
     expect(dialog.form()!.controls.guests.value).toEqual(['Bob Sample', 'Ann Example']);
-    expect(dialog.selectedGuests().map(p => p.name)).toEqual(['Bob Sample', 'Ann Example']);
+    expect(lists.selectedGuests().map(p => p.name)).toEqual(['Bob Sample', 'Ann Example']);
     expect(guests.options.map(o => o.value).slice(0, 2)).toEqual(['Bob Sample', 'Ann Example']);
     await close(guests);
 

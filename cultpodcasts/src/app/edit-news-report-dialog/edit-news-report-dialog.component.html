@@ -9,14 +9,13 @@
     @if (submitError()) {
     <p id="submit-error" class="submit-error">{{submitError()}}</p>
     }
-    <form id="edit" [formGroup]="f" (ngSubmit)="onSubmit()">
-        <app-playable-edit-fields [form]="f" parentLabel="News Outlet" [parentName]="parentName()"
-            [subjectNames]="subjectNames()" [defaultSubject]="defaultSubject()" [people]="people()"
-            [guestPeople]="guestPeople()" [guestSuggestions]="guestSuggestions()"
-            [languages]="languages()"
-            [variant]="variant" [highlightDefaultLanguage]="data.highlightDefaultLanguage === true"
-            [catalogueTab]="canMove ? catalogueActions : null"></app-playable-edit-fields>
-    </form>
+    <app-playable-edit-form [form]="f" parentLabel="News Outlet" [parentName]="parentName()"
+        [subjectNames]="subjectNames()" [defaultSubject]="defaultSubject()" [people]="people()"
+        [guestPeople]="guestPeople()" [guestSuggestions]="guestSuggestions()"
+        [languages]="languages()"
+        [variant]="variant" [highlightDefaultLanguage]="data.highlightDefaultLanguage === true"
+        [catalogueTab]="canMove ? catalogueActions : null"
+        (submitted)="onSubmit()"></app-playable-edit-form>
     <ng-template #catalogueActions>
         <div class="catalogue-actions">
             <div class="catalogue-action">

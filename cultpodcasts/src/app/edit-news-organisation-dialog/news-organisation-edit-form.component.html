@@ -1,0 +1,63 @@
+<form id="edit" (ngSubmit)="submitted.emit()">
+    <mat-tab-group [selectedIndex]="selectedTabIndex()" (selectedIndexChange)="selectedTabIndex.set($event)">
+        <mat-tab label="Details">
+            <app-catalogue-parent-fields part="details" [model]="model()" [label]="label()"
+                [playlistHistory]="playlistHistory()" [indexingHints]="indexingHints()"
+                [clearingIndexingHints]="clearingIndexingHints()" [appleIdInvalid]="appleIdInvalid()"
+                [publicationDelayInvalid]="publicationDelayInvalid()"
+                (appleIdEdited)="appleIdEdited.emit()"
+                (publicationDelayEdited)="publicationDelayEdited.emit()"
+                (forceFullWalk)="forceFullWalk.emit()">
+                <div class="additional-channels" id="additional-youtube-channels">
+                    <p class="hint"><strong>Additional YouTube channels</strong></p>
+                    @for (channel of model().additionalYouTubeChannels; track $index) {
+                    <div class="additional-channel-row">
+                        <mat-form-field class="full-width">
+                            <mat-label>Additional YouTube channel id</mat-label>
+                            <input type="text" [name]="'additionalYouTubeChannelId' + $index" placeholder="UC…"
+                                [ngModel]="channel.youTubeChannelId"
+                                (ngModelChange)="channelEdited.emit({ index: $index, value: $event })" matInput>
+                            <button type="button" matIconButton matSuffix
+                                [attr.aria-label]="'Remove additional YouTube channel ' + ($index + 1)"
+                                (click)="removeChannel.emit($index)">
+                                <mat-icon>clear</mat-icon>
+                            </button>
+                        </mat-form-field>
+                        <mat-form-field class="full-width">
+                            <mat-label>YouTube Playlist Id (optional)</mat-label>
+                            <input type="text" [name]="'additionalYouTubePlaylistId' + $index" placeholder="PL…"
+                                [ngModel]="channel.youTubePlaylistId"
+                                (ngModelChange)="playlistEdited.emit({ index: $index, value: $event })" matInput>
+                        </mat-form-field>
+                    </div>
+                    }
+                    @if (additionalChannelsError(); as channelsError) {
+                    <p id="additional-youtube-channels-error" class="hint invalid" role="alert">{{ channelsError }}</p>
+                    }
+                    <button type="button" mat-stroked-button color="primary" class="add-additional-channel"
+                        (click)="addChannel.emit()">Add YouTube channel</button>
+                    <p class="hint">Without a playlist id an additional channel is indexed and matched as a whole
+                        channel; with one, only that playlist's videos belong to this organisation. The playlist id
+                        above applies only to the main channel.</p>
+                </div>
+            </app-catalogue-parent-fields>
+        </mat-tab>
+        <mat-tab label="Flags">
+            <app-catalogue-parent-fields part="flags" [model]="model()" [editor]="editor()" />
+        </mat-tab>
+        <mat-tab label="Subjects">
+            <app-catalogue-parent-fields part="subjects" [model]="model()" [editor]="editor()" />
+        </mat-tab>
+        <mat-tab label="Social">
+            <app-catalogue-parent-fields part="social" [model]="model()" />
+        </mat-tab>
+        <mat-tab label="Meta" [labelClass]="highlightDefaultLanguage() ? 'subjects-tab-highlight' : ''">
+            <app-catalogue-parent-fields part="meta" [model]="model()" [editor]="editor()"
+                [minimumDurationInvalid]="minimumDurationInvalid()"
+                (minimumDurationEdited)="minimumDurationEdited.emit()" />
+        </mat-tab>
+        <mat-tab label="Regexs">
+            <app-catalogue-parent-fields part="regexs" [model]="model()" [editor]="editor()" />
+        </mat-tab>
+    </mat-tab-group>
+</form>
