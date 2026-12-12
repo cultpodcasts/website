@@ -11,6 +11,9 @@
   <h2>Failed to load this news hub.</h2>
 </section>
 }
+@case ("tv-show") {
+<app-series-hub [seriesName]="name()" hub="tv" [organisation]="slug()" [ownerOrganisationId]="tvShowOrganisationId()" />
+}
 @default {
 <app-series-hub [seriesName]="name()" hub="news" [organisation]="slug()" [newsShowId]="showId()" />
 }

@@ -26,7 +26,7 @@ export interface KindEpisodePageState {
 }
 
 export function connectKindEpisode(options: {
-  parentHub: (slug: string, show?: string) => string[] | null;
+  parentHub: (slug: string, show?: string, organisation?: string) => string[] | null;
   seoName: (episode: SearchResult, slug: string) => string;
   contentKind?: string;
 }): KindEpisodePageState {
@@ -50,6 +50,8 @@ export function connectKindEpisode(options: {
   const parentHub = signal<string[] | null>(null);
   /** News only (RPP #1652): the `:show` segment of `/news/{outlet}/{show}/{id}`; `slug` stays the outlet. */
   let show: string | undefined;
+  /** TV only (RPP #1414): the `:organisation` segment of `/news/{org}/{name}/{t id}`; `slug` is then the TV show. */
+  let organisation: string | undefined;
 
   if (!isServer) {
     afterNextRender(() => showEpisodeSkeleton.set(true), { injector });
@@ -59,7 +61,8 @@ export function connectKindEpisode(options: {
     const name = params["slug"] ?? "";
     slug.set(name);
     show = params["show"] || undefined;
-    parentHub.set(options.parentHub(name, show));
+    organisation = params["organisation"] || undefined;
+    parentHub.set(options.parentHub(name, show, organisation));
     const episodeId = episodeIdFromRouteQuery(guids, params["query"] ?? "");
     isEpisode.set(episodeId !== "");
     episode.set(undefined);

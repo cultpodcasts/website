@@ -29,11 +29,16 @@ export class NewsHubListComponent {
   /** The show's own name for its heading (the URL may be a lower-case slug), else the organisation. */
   protected readonly name = computed(() => {
     const hub = this.hub();
-    return hub?.kind === "show" ? hub.showName : this.slug();
+    return hub?.kind === "show" || hub?.kind === "tv-show" ? hub.showName : this.slug();
   });
   protected readonly showId = computed(() => {
     const hub = this.hub();
     return hub?.kind === "show" ? hub.showId : undefined;
+  });
+  /** The owning organisation's id when the show is a TV show an organisation owns (RPP #1414). */
+  protected readonly tvShowOrganisationId = computed(() => {
+    const hub = this.hub();
+    return hub?.kind === "tv-show" ? hub.organisationId : undefined;
   });
   private readonly news = inject(NewsHubService);
   private readonly seo = inject(SeoService);
@@ -54,7 +59,7 @@ export class NewsHubListComponent {
         if (this.resolving === key) {
           this.hub.set(hub);
           // The shell titled the tab with the raw route segment; a show is titled with its own name, as SSR does.
-          if (hub.kind === "show" && hub.showName !== show) {
+          if ((hub.kind === "show" || hub.kind === "tv-show") && hub.showName !== show) {
             this.seo.AddMetaTags({ title: hub.showName });
           }
         }

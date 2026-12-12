@@ -64,7 +64,7 @@ describe("SeriesHubComponent", () => {
     fragment = null;
   });
 
-  async function createHub(hub: "tv" | "news", roles: string[] = [], newsShowId?: string): Promise<ComponentFixture<SeriesHubComponent>> {
+  async function createHub(hub: "tv" | "news", roles: string[] = [], newsShowId?: string, owner?: { organisation: string; id: string }): Promise<ComponentFixture<SeriesHubComponent>> {
     scrolled = new Subject<void>();
     oData.getEntities ??= vi.fn().mockReturnValue(of({ status: 200, metadata: new Map<string, number>(), entities: [] }));
     routeSnapshot = { fragment, params: { slug: "Nightly" }, queryParams: {} };
@@ -98,6 +98,10 @@ describe("SeriesHubComponent", () => {
     fixture.componentRef.setInput("hub", hub);
     if (newsShowId) {
       fixture.componentRef.setInput("newsShowId", newsShowId);
+    }
+    if (owner) {
+      fixture.componentRef.setInput("organisation", owner.organisation);
+      fixture.componentRef.setInput("ownerOrganisationId", owner.id);
     }
     fixture.detectChanges();
     await fixture.whenStable();
@@ -453,6 +457,47 @@ describe("SeriesHubComponent", () => {
 
       expect(oData.getEntitiesWithFacets).toHaveBeenCalledTimes(1);
       expect(navigate.mock.calls.at(-1)?.[1].fragment).toBeUndefined();
+    });
+  });
+
+  describe("TV show owned by a news organisation (RPP #1414)", () => {
+    const organisationId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const owner = { organisation: "Desk News", id: organisationId };
+
+    it("lists the TV show's episodes narrowed by the D1 newsOrganisationId facet, still by series name", async () => {
+      oData = { getEntitiesWithFacets: vi.fn().mockReturnValue(of(page({ entities: [entity("1")] }))) };
+      const fixture = await createHub("tv", [], undefined, owner);
+      expect(oData.getEntitiesWithFacets.mock.calls[0][1].filter).toBe(
+        `(contentKind eq 'TvShowEpisode') and (seriesName eq 'Nightly') and (newsOrganisationId eq '${organisationId}')`
+      );
+      expect(fixture.nativeElement.textContent).toContain("Nightly has 1 episode found by CultPodcasts.com");
+    });
+
+    it("keeps the facet with a subject chip", async () => {
+      oData = { getEntitiesWithFacets: vi.fn().mockReturnValue(of(page({ entities: [entity("1")] }))) };
+      const fixture = await createHub("tv", [], undefined, owner);
+      fixture.componentInstance.toggleSubject("World");
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(oData.getEntitiesWithFacets.mock.calls.at(-1)?.[1].filter).toBe(
+        `(contentKind eq 'TvShowEpisode') and (seriesName eq 'Nightly') and (newsOrganisationId eq '${organisationId}') and subjects/any(s: search.in(s, 'World', '£'))`
+      );
+    });
+
+    it("says the show is part of the organisation, linking to its hub, and does not list shows", async () => {
+      oData = { getEntitiesWithFacets: vi.fn().mockReturnValue(of(page({ entities: [entity("1")] }))) };
+      const fixture = await createHub("tv", [], undefined, owner);
+      const part = fixture.nativeElement.querySelector(".browse-parent");
+      expect(part?.textContent).toContain("Part of Desk News");
+      expect(part?.querySelector("a")?.getAttribute("href")).toBe("/news/Desk%20News");
+      expect(fixture.nativeElement.querySelector("app-news-organisation-shows")).toBeNull();
+    });
+
+    it("is the plain TV hub with no owner: no facet and no parent line", async () => {
+      oData = { getEntitiesWithFacets: vi.fn().mockReturnValue(of(page({ entities: [entity("1")] }))) };
+      const fixture = await createHub("tv");
+      expect(oData.getEntitiesWithFacets.mock.calls[0][1].filter).toBe("(contentKind eq 'TvShowEpisode') and (seriesName eq 'Nightly')");
+      expect(fixture.nativeElement.querySelector(".browse-parent")).toBeNull();
     });
   });
 

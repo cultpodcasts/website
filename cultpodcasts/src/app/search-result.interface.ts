@@ -31,6 +31,13 @@ export interface SearchResult {
    * news organisation; the show hub filters on this id. Absent on desk reports and every other kind.
    */
   newsShowId?: string | null;
+  /**
+   * TV episode only (RPP #1414): id of the news organisation that owns the show (D1 facet; the Api must return it).
+   * Absent for a show with no owner and every other kind.
+   */
+  newsOrganisationId?: string | null;
+  /** TV episode only: that organisation's display name, the first segment of `/news/{org}/{show}` (RPP #1414). */
+  newsOrganisationName?: string | null;
   /** News report only: the NewsShow name, the report's show segment (`/news/{seriesName}/{newsShowName}/{id}`, RPP #1652). */
   newsShowName?: string | null;
   /**

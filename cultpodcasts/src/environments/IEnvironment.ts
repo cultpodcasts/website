@@ -18,6 +18,14 @@ export interface IEnvironment {
      * - rename: the admin rename routes from the same PRs.
      */
     catalogueParentCuration: CatalogueParentCurationFlags;
+    /**
+     * TV shows owned by a news organisation (RPP #1414): the hub `/news/{org}/{name}`, the playable
+     * `/news/{org}/{name}/{shortId}`, and the 301 from `/tv/{name}`. Off everywhere until all of this holds, in order:
+     * the Api returns `newsOrganisationId` and `newsOrganisationName` on TV-episode search hits and filters on
+     * `newsOrganisationId` (Api#366 plus a retrievable follow-up), RPP `d1Search:SendNewsOrganisationId` is on, and a full D1
+     * rebuild has run. Off: no extra request on any path and the old `/tv` routes are canonical.
+     */
+    tvShowNewsOrganisation: boolean;
 }
 
 export interface CatalogueParentCurationFlags {

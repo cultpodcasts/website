@@ -6,7 +6,7 @@ import { ScrollDispatcher } from "@angular/cdk/scrolling";
 import { ODataService } from "../odata.service";
 import { environment } from "../../environments/environment";
 import { SearchResult } from "../search-result.interface";
-import { catalogueHubFilter, isUnknownContentKindField, nextLegacyNameLatch, newsShowHubFilter, normalizePlayableHit, subjectsAnySearchIn } from "../playable-search-hit";
+import { catalogueHubFilter, isUnknownContentKindField, nextLegacyNameLatch, newsShowHubFilter, normalizePlayableHit, ownedTvShowHubFilter, subjectsAnySearchIn } from "../playable-search-hit";
 import { NewsOrganisationShowsComponent } from "../news-organisation-shows/news-organisation-shows.component";
 import { CatalogueCardComponent } from "../catalogue-card/catalogue-card.component";
 import { SiteLoadingComponent } from "../site-loading/site-loading.component";
@@ -52,11 +52,17 @@ export class SeriesHubComponent {
   readonly newsShowId = input<string | undefined>(undefined);
   /** The outlet of a nested show hub (its route segment); the reports' `seriesName` is the fallback. */
   readonly organisation = input<string | undefined>(undefined);
+  /**
+   * `/news/{outlet}/{name}` for a TV show the organisation owns (RPP #1414), with `hub` = "tv": the organisation's id,
+   * which narrows the episode list with the D1 `newsOrganisationId` facet. Unset for `/tv/{name}` and news hubs.
+   */
+  readonly ownerOrganisationId = input<string | undefined>(undefined);
   protected readonly isShowHub = computed(() => this.hub() === "news" && !!this.newsShowId());
   protected readonly isOrganisationHub = computed(() => this.hub() === "news" && !this.newsShowId());
   /** The organisation a show hub belongs to: the nested route's outlet, else from its reports' `seriesName`. */
   protected readonly showOrganisation = computed(() =>
-    this.isShowHub() ? this.organisation() || this.results().find((hit) => hit.podcastName)?.podcastName || "" : "");
+    this.isShowHub() ? this.organisation() || this.results().find((hit) => hit.podcastName)?.podcastName || ""
+      : this.hub() === "tv" && this.ownerOrganisationId() ? this.organisation() || "" : "");
   protected readonly results = signal<SearchResult[]>([]);
   protected readonly count = signal(0);
   protected readonly isLoading = signal(true);
@@ -108,7 +114,7 @@ export class SeriesHubComponent {
       if (!name) {
         return;
       }
-      const key = `${hub}:${name}:${this.newsShowId() ?? ""}`;
+      const key = `${hub}:${name}:${this.newsShowId() ?? ""}:${this.ownerOrganisationId() ?? ""}`;
       if (key === this.loadedKey) {
         return;
       }
@@ -228,6 +234,10 @@ export class SeriesHubComponent {
 
   private hubFilter(name: string, hub: "tv" | "news"): string {
     const showId = untracked(this.newsShowId);
+    const ownerId = untracked(this.ownerOrganisationId);
+    if (hub === "tv" && ownerId) {
+      return ownedTvShowHubFilter(name, ownerId, this.legacyNames);
+    }
     return hub === "news" && showId
       ? newsShowHubFilter(showId)
       : catalogueHubFilter(name, hub, this.legacyNames);

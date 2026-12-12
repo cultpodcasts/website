@@ -141,3 +141,20 @@ flowchart TD
 - Hubs: `connectCatalogueHubSeo` (`src/app/catalogue-hub-seo.ts`) calls Api #175's `/pagedetails/{news|tv}/{name}` on the server. The list itself stays in the client `@defer`, so the server renders the loading placeholder.
 - Report / episode pages already had the server page-details branch in `kind-episode-page.ts`; it now runs.
 - `/film/*` is not routed to the Worker yet.
+
+## TV shows owned by a news organisation (RPP #1414)
+
+A TV show may belong to a news organisation (Panorama / BBC News). Jon, 2026-12-12: hub `/news/{org}/{name}`, playables `/news/{org}/{name}/{shortId}`, no literal kind segment; the hub lists what belongs to the organisation with the D1 facet filter `newsOrganisationId eq '<guid>'`. **Everything here is behind `environment.tvShowNewsOrganisation` (false in every environment).** Off: no extra request anywhere and every TV URL stays `/tv/...`.
+
+| URL | Page |
+|---|---|
+| `/news/{org}/{name}` | The org's NewsShow `{name}` if it has one (a NewsShow wins a name clash); otherwise the TV show `{name}` when the org owns it |
+| `/news/{org}/{name}/{t short id}` | A TV episode (`TvShowEpisodeComponent`; `newsTvShowEpisodeMatcher`, 4 segments, last is a `t`-prefixed short id). `{n id}` is a report under a NewsShow, as before |
+| `/tv/{name}` of an owned show | 301 once to `/news/{org}/{name}` (`redirectOwnedTvShowHub`, query and fragment kept) |
+| `/tv/{name}/{id}`, `/podcast/{name}/{id}` of an owned TV episode | 301 once to `/news/{org}/{name}/{t id}` (`movedKindRedirect`) |
+
+The owner is read from search hits, not from a curator endpoint: a TV-episode hit carries `newsOrganisationId` and `newsOrganisationName` (SearchResult). The hub accepts a TV show only when the newest episode hit's `newsOrganisationName` equals the `{org}` segment (exact and case-sensitive, like every news hub). The list is `contentKind eq 'TvShowEpisode' and seriesName eq '{name}' and newsOrganisationId eq '{guid}'` (`ownedTvShowHubFilter`). Cards, share links, the parent link and the canonical redirect all go through `owningNewsOrganisation(hit)` in `catalogue-links.ts`.
+
+**Needs, in order, before the flag is turned on:** Api#366 deployed (filter) and migration 0005 applied, an Api follow-up that returns `newsOrganisationId` and `newsOrganisationName` on TV-episode hits (not in Api#366), RPP `d1Search:SendNewsOrganisationId` on, a full D1 rebuild.
+
+**Not done yet:** the organisation page's strip of its TV shows (it needs the organisation's guid from its name, which no public endpoint gives), edge KV redirects for a show that gains an owner, and the review page's parent links.

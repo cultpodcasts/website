@@ -22,7 +22,8 @@ import { TvShowEpisodeComponent } from './tv-show-episode/tv-show-episode.compon
 import { NewsHubComponent } from './news-hub/news-hub.component';
 import { NewsReportComponent } from './news-report/news-report.component';
 import { redirectMovedKind } from './redirect-moved-kind.guard';
-import { newsDeskItemMatcher, newsShowHubMatcher } from './news-routes';
+import { redirectOwnedTvShowHub } from './redirect-owned-tv-show-hub.guard';
+import { newsDeskItemMatcher, newsShowHubMatcher, newsTvShowEpisodeMatcher } from './news-routes';
 
 export const routes: Routes = [
   { path: '', component: HomeComponent, title: "Cult Podcasts" },
@@ -31,11 +32,13 @@ export const routes: Routes = [
   { path: 'podcast/:podcastName/:query', component: PodcastComponent, canActivate: [redirectMovedKind] },
   { path: 'film/:slug/:query', component: FilmPageComponent },
   { path: 'tv/:slug/:query', component: TvShowEpisodeComponent },
-  { path: 'tv/:slug', component: TvShowComponent },
+  { path: 'tv/:slug', component: TvShowComponent, canActivate: [redirectOwnedTvShowHub] },
   // Nested news routes (RPP #1652). `slug` is always the outlet (organisation). The two 2-segment shapes are
   // told apart by the second segment: an item id is a desk report, anything else is a show hub (news-routes.ts).
   { matcher: newsDeskItemMatcher, component: NewsReportComponent },
   { matcher: newsShowHubMatcher, component: NewsHubComponent },
+  // A TV episode of a show an organisation owns (RPP #1414); the `t` short id tells it from a report under a show.
+  { matcher: newsTvShowEpisodeMatcher, component: TvShowEpisodeComponent },
   { path: 'news/:slug/:show/:query', component: NewsReportComponent },
   { path: 'news/:slug', component: NewsHubComponent },
   { path: 'subject/:subjectName', component: SubjectComponent },

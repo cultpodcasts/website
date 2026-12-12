@@ -28,6 +28,21 @@ export const newsDeskItemMatcher: UrlMatcher = (segments: UrlSegment[]) =>
     ? { consumed: segments, posParams: { slug: segments[1], query: segments[2] } }
     : null;
 
+/** Whether a segment is a TV episode's kind-prefixed short id (`t` + 22 characters), the kind carried by the id (RPP #1414). */
+export function isTvShowEpisodeShortId(segment: string): boolean {
+  return guids.parseCatalogueShortId(segment)?.contentKind === "TvShowEpisode";
+}
+
+/**
+ * `/news/{org}/{name}/{t short id}` (a TV episode of a show the organisation owns, RPP #1414): no literal kind segment, the
+ * short id carries the kind. Params follow the TV episode page (`slug` is the TV show), plus `organisation`. A report
+ * under a NewsShow has an `n` id and keeps `news/:slug/:show/:query`.
+ */
+export const newsTvShowEpisodeMatcher: UrlMatcher = (segments: UrlSegment[]) =>
+  segments.length === 4 && segments[0].path === newsPrefix && isTvShowEpisodeShortId(segments[3].path)
+    ? { consumed: segments, posParams: { organisation: segments[1], slug: segments[2], query: segments[3] } }
+    : null;
+
 /** `/news/{outlet}/{show}` (show hub): params `slug` (the outlet) and `show`. Not matched when `show` is an id. */
 export const newsShowHubMatcher: UrlMatcher = (segments: UrlSegment[]) =>
   segments.length === 3 && segments[0].path === newsPrefix && !isNewsItemId(segments[2].path)

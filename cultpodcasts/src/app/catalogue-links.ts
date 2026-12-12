@@ -7,6 +7,7 @@ import { GuidService } from "./guid.service";
 import { GUID_PATTERN, isGuidText } from "./guid-text";
 import { HomepageEpisode } from "./homepage-episode.interface";
 import { SearchResult } from "./search-result.interface";
+import { environment } from "../environments/environment";
 
 type CatalogueItem = HomepageEpisode | SearchResult;
 
@@ -77,9 +78,28 @@ export function newsReportItemCommands(item: { id: string; podcastName: string; 
   return newsReportPageCommands(item.podcastName, item.id, item.newsShowName);
 }
 
-/** A show hub (`/news/{org}/{show}`). */
+/** A show hub (`/news/{org}/{show}`): a NewsShow, or a TV show the organisation owns (RPP #1414). */
 export function newsShowHubCommands(organisation: string, show: string): string[] {
   return ["/news", organisation, show];
+}
+
+/**
+ * The news organisation that owns the show of a TV episode hit (RPP #1414): its display name, the first segment of the
+ * nested URL. Null unless `environment.tvShowNewsOrganisation` is on, the hit is a TV episode and the hit carries an
+ * owner. Everything that builds a TV URL asks this first, so with the flag off every TV URL is the old `/tv/...`.
+ */
+export function owningNewsOrganisation(
+  item: { contentKind?: string | null; podcastName?: string | null; newsOrganisationName?: string | null }
+): string | null {
+  const organisation = item.newsOrganisationName?.trim();
+  return environment.tvShowNewsOrganisation && item.contentKind === "TvShowEpisode" && organisation && item.podcastName?.trim()
+    ? organisation
+    : null;
+}
+
+/** A TV episode of a show a news organisation owns: `/news/{org}/{show}/{t short id}` (RPP #1414). */
+export function ownedTvShowEpisodeCommands(organisation: string, show: string, id: string): string[] {
+  return ["/news", organisation, show, catalogueShortPageId(id, "TvShowEpisode")];
 }
 
 /** Mixed lists choose a card with these paths. Podcast pages do not call this. Null for a film trailer whose film page cannot be built. */
@@ -87,8 +107,12 @@ export function cataloguePlayableLink(item: CatalogueItem): string[] | null {
   switch (item.contentKind) {
     case "Film":
       return filmPageCommands(item.episodeTitle, item.id);
-    case "TvShowEpisode":
-      return tvShowEpisodePageCommands(item.podcastName, item.id);
+    case "TvShowEpisode": {
+      const organisation = owningNewsOrganisation(item);
+      return organisation
+        ? ownedTvShowEpisodeCommands(organisation, item.podcastName, item.id)
+        : tvShowEpisodePageCommands(item.podcastName, item.id);
+    }
     case "NewsReport":
       return newsReportItemCommands(item);
     case FILM_TRAILER_CONTENT_KIND:
@@ -224,8 +248,13 @@ export function catalogueParentLink(item: CatalogueItem | undefined): string[] |
       return tvShowTrailerPage(item);
     case YOUTUBE_ALTERNATE_CONTENT_KIND:
       return youTubeAlternateParentLink(item);
-    case "TvShowEpisode":
-      return item.podcastName ? ["/tv", item.podcastName] : null;
+    case "TvShowEpisode": {
+      if (!item.podcastName) {
+        return null;
+      }
+      const organisation = owningNewsOrganisation(item);
+      return organisation ? newsShowHubCommands(organisation, item.podcastName) : ["/tv", item.podcastName];
+    }
     case "NewsReport":
       // The parent link is labelled with `podcastName` (the organisation), so it stays the organisation hub
       // even for a report under a show. The show hub is reached from the card / page link and the org hub's shows.
@@ -384,9 +413,15 @@ export function movedSeriesHubPath(
  */
 export function movedKindRedirect(
   currentPath: string,
-  episode: { id: string; contentKind?: string | null; episodeTitle: string; podcastName: string; newsShowName?: string | null },
+  episode: { id: string; contentKind?: string | null; episodeTitle: string; podcastName: string; newsShowName?: string | null; newsOrganisationName?: string | null },
   guids: GuidService
 ): string | null {
+  // A TV episode of a show a news organisation owns lives at /news/{org}/{show}/{t id}, never at /tv (RPP #1414).
+  const owner = owningNewsOrganisation(episode);
+  if (owner) {
+    const ownedPath = `/news/${encodeURIComponent(owner)}/${encodeURIComponent(episode.podcastName.trim())}/${guids.toCatalogueShortId(episode.id, "TvShowEpisode")}`;
+    return samePath(currentPath, ownedPath) ? null : ownedPath;
+  }
   // A report under a show lives at /news/{org}/{show}/{id}; a desk report at /news/{org}/{id}. So a report seen
   // at /news/{org}/{id} (or under a wrong show) leaves once for its nested page (RPP #1652).
   const slug = episode.contentKind === "Film" ? episode.episodeTitle : episode.podcastName;

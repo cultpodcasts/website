@@ -9,21 +9,31 @@ import { SearchEngine } from "./search-engine.enum";
 import {
   isUnknownSearchFieldError,
   isUnknownSeriesNameField,
+  catalogueHubFilter,
   newsOrganisationShowReportsFilter,
   newsShowByNameFilter,
+  normalizePlayableHit,
 } from "./playable-search-hit";
 
 /** A resolved `/news/{outlet}` or `/news/{outlet}/{show}` hub. */
 export type NewsShowHub = { kind: "show"; showId: string; showName: string };
 
 /**
+ * A TV show a news organisation owns (RPP #1414): `/news/{outlet}/{name}` lists the show's episodes, filtered by the
+ * organisation's id (the D1 `newsOrganisationId` facet) as well as the show name.
+ */
+export type NewsTvShowHub = { kind: "tv-show"; showName: string; organisationId: string };
+
+/**
  * What a news hub URL is: the organisation (`/news/{outlet}`: its shows and desk reports), one of its shows
- * (`/news/{outlet}/{show}`), a show the organisation does not have, or a lookup that could not be answered.
+ * (`/news/{outlet}/{show}`: a NewsShow, else a TV show the organisation owns), a show the organisation does not have,
+ * or a lookup that could not be answered.
  * A show that is not in the organisation is never the organisation's hub: the nested URL names a show or nothing.
  */
 export type NewsHub =
   | { kind: "organisation" }
   | NewsShowHub
+  | NewsTvShowHub
   | { kind: "unknown-show" }
   | { kind: "unavailable" };
 
@@ -198,7 +208,34 @@ export class NewsHubService {
         }
       }
     }
-    return failed ? { kind: "unavailable" } : { kind: "unknown-show" };
+    const owned = await this.ownedTvShow(organisation, show);
+    if (owned.hub) {
+      return owned.hub;
+    }
+    return failed || owned.failed ? { kind: "unavailable" } : { kind: "unknown-show" };
+  }
+
+  /**
+   * The TV show `show` when `organisation` owns it (RPP #1414), asked only after the organisation has no NewsShow of
+   * that name (a NewsShow wins a name clash). The owner comes from the show's newest episode hit
+   * (`newsOrganisationName`, compared exactly like the outlet segment of every news hub, and `newsOrganisationId`).
+   * Nothing is asked while `environment.tvShowNewsOrganisation` is off. Never throws.
+   */
+  private async ownedTvShow(organisation: string, show: string): Promise<{ hub?: NewsTvShowHub; failed?: boolean }> {
+    if (!environment.tvShowNewsOrganisation) {
+      return {};
+    }
+    try {
+      const found = await this.inOrganisation((legacyNames) => this.search(
+        request(catalogueHubFilter(show.trim(), "tv", legacyNames), 1)
+      ));
+      const hit = found.entities[0] ? normalizePlayableHit(found.entities[0]) : undefined;
+      return hit?.newsOrganisationId && hit.newsOrganisationName?.trim() === organisation
+        ? { hub: { kind: "tv-show", showName: hit.podcastName, organisationId: hit.newsOrganisationId } }
+        : {};
+    } catch {
+      return { failed: true };
+    }
   }
 
   /** Runs a search over an organisation's reports on `seriesName`, once more on `podcastName` when the index has no `seriesName`. */

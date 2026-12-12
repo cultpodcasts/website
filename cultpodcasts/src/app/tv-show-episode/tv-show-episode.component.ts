@@ -9,6 +9,7 @@ import { SiteLoadingComponent } from "../site-loading/site-loading.component";
 import { EpisodeLoadingSkeletonComponent } from "../episode-loading-skeleton/episode-loading-skeleton.component";
 import { PlayableDetailTvComponent } from "../playable-detail-tv/playable-detail-tv.component";
 import { connectKindEpisode } from "../kind-episode-page";
+import { newsShowHubCommands } from "../catalogue-links";
 
 @Component({
   selector: "app-tv-show-episode",
@@ -27,7 +28,8 @@ export class TvShowEpisodeComponent {
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
   private readonly page = connectKindEpisode({
-    parentHub: (slug) => slug ? ["/tv", slug] : null,
+    // `/news/{org}/{show}/{id}` (RPP #1414): a show an organisation owns points back at its nested hub.
+    parentHub: (slug, _show, organisation) => slug ? (organisation ? newsShowHubCommands(organisation, slug) : ["/tv", slug]) : null,
     seoName: (_episode, slug) => slug,
     contentKind: "TvShowEpisode",
   });

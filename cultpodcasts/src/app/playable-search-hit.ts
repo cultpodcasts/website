@@ -52,6 +52,19 @@ export function catalogueHubFilter(name: string, hub: "tv" | "news", legacyNames
   return `${contentKindEquals(hubContentKind(hub))} and ${series}`;
 }
 
+/** D1 facet (RPP #1414): the news organisation that owns a TV show; set on TV-episode documents only. */
+export function newsOrganisationIdEquals(organisationId: string): string {
+  return `(newsOrganisationId eq '${escapedOData(organisationId)}')`;
+}
+
+/**
+ * `/news/{org}/{name}` list for a TV show an organisation owns: the TV hub filter narrowed by the D1
+ * `newsOrganisationId` facet, so a same-named show of another owner (or none) never appears.
+ */
+export function ownedTvShowHubFilter(name: string, organisationId: string, legacyNames: boolean): string {
+  return `${catalogueHubFilter(name, "tv", legacyNames)} and ${newsOrganisationIdEquals(organisationId)}`;
+}
+
 /** Search field that holds a news report's show id (RPP #1616 slice 4). */
 export function newsShowIdEquals(showId: string): string {
   return `(newsShowId eq '${escapedOData(showId)}')`;
