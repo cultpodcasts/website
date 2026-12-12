@@ -93,12 +93,12 @@ Does **not** include admin-only ops (search reindex, homepage R2 publish, title-
 
 ### `supervise`
 
-**Purpose:** Review staged submissions that a supervised curator (`curate:supervised`) put up for approval (RPP #1685; behind `submitStaging:Enabled`, off by default).
+**Purpose:** Review staged submissions that a supervised curator (`curate:supervised`) put up for approval (RPP #1685; behind `submitStaging:Enabled`, off by default). The same permission also gates Worker discovery review: see [Supervised discovery (Oct 2026)](#supervised-discovery-oct-2026).
 
 | Layer | Gate |
 |-------|------|
 | **Azure** | `StagedSubmissionsController` `POST StagedSubmissions/{id}/approve` and `/return`: scopes **`supervise` or `admin`**, never `curate:supervised`; both need `If-Match` (428 without it) and `return` needs a reason. Approve applies the stored decision, return sends the item back to its submitter. |
-| **Worker** | No dedicated route yet: the Worker does not proxy these. |
+| **Worker** | No dedicated Worker route for staged submissions yet: the Worker does not proxy these (discovery routes are covered under Supervised discovery). |
 | **UI** | None yet; **Supervisor** role is assigned in Auth0 and `supervise` is already in the default login scopes. |
 
 Other staged-submission routes: read (`GET StagedSubmissions`, `GET StagedSubmissions/{id}`) accepts `curate`, `curate:supervised` or `submit`; `commit` accepts `curate` or `curate:supervised`; `discard` accepts `curate`, `curate:supervised` or `submit`; `commit-high-confidence` (bulk) accepts `curate` only.
