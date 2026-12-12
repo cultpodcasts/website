@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from "@angular/core
 import { SearchDisplayEpisode } from "../search-result-links";
 import { contentKindIcon } from "../content-kind-label";
 import { EpisodePosterComponent } from "../episode-poster/episode-poster.component";
-import { tvShowEpisodePageCommands } from "../catalogue-links";
+import { catalogueParentLink, cataloguePlayableLink, tvShowEpisodePageCommands } from "../catalogue-links";
 
 @Component({
   selector: "app-tv-show-episode-card",
@@ -26,9 +26,10 @@ export class TvShowEpisodeCardComponent {
   protected readonly kindIcon = contentKindIcon("TvShowEpisode");
   protected get playable(): string[] {
     const item = this.episode();
-    return tvShowEpisodePageCommands(item.podcastName, item.id);
+    // The nested /news/{org}/{show}/{id} path for a show a news organisation owns (RPP #1414), else /tv.
+    return cataloguePlayableLink({ ...item, contentKind: "TvShowEpisode" }) ?? tvShowEpisodePageCommands(item.podcastName, item.id);
   }
   protected get parent(): string[] {
-    return ["/tv", this.episode().podcastName];
+    return catalogueParentLink({ ...this.episode(), contentKind: "TvShowEpisode" }) ?? ["/tv", this.episode().podcastName];
   }
 }

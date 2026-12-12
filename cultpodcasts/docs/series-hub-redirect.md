@@ -157,4 +157,11 @@ The owner is read from search hits, not from a curator endpoint: a TV-episode hi
 
 **Needs, in order, before the flag is turned on:** Api#366 deployed (filter) and migration 0005 applied, an Api follow-up that returns `newsOrganisationId` and `newsOrganisationName` on TV-episode hits (not in Api#366), RPP `d1Search:SendNewsOrganisationId` on, a full D1 rebuild.
 
+**More enable preconditions (review cycle 1):**
+- **Name clash.** An organisation must not have a NewsShow and an owned TV show with the same name: the hub resolves the NewsShow first, but the `/tv` guard, `movedKindRedirect`, cards and the parent link canonicalise the TV show to the same `/news/{org}/{name}`, so its own episodes would be unreachable. The Api/curator must refuse such a name (Jon's open question 2 on #1414); the website does not check it, since the redirects are synchronous and a check would cost extra searches per request.
+- **SSR page details.** The nested hub's server SEO asks `/pagedetails/news/{org}/{show}`, which resolves NewsShows only, so an owned TV hub would lose its description and og image. Needs an Api page-details fallback for an owned TV show (ticket cultpodcasts/RedditPodcastPoster#1760).
+- **Cost.** With the flag on, the `/tv/{name}` guard adds one search per view, and the nested hub makes the NewsShow probe, the exact lookup and then the TV lookup.
+- Other `/tv/{name}` builders (search suggestions, the hub menu's navigation) still link to `/tv/...` and reach the nested path through the guard's 301. Cards, share links, the parent link and the episode page back-link use the nested path directly.
+- The route `/news/{org}/{name}/{t id}` is matched only while the flag is on; off, it is the report route as before.
+
 **Not done yet:** the organisation page's strip of its TV shows (it needs the organisation's guid from its name, which no public endpoint gives), edge KV redirects for a show that gains an owner, and the review page's parent links.

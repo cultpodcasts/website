@@ -1,6 +1,7 @@
 import { UrlMatcher, UrlSegment } from "@angular/router";
 import { GuidService } from "./guid.service";
 import { episodeIdFromRouteQuery } from "./playable-route";
+import { environment } from "../environments/environment";
 
 const guids = new GuidService();
 
@@ -35,11 +36,12 @@ export function isTvShowEpisodeShortId(segment: string): boolean {
 
 /**
  * `/news/{org}/{name}/{t short id}` (a TV episode of a show the organisation owns, RPP #1414): no literal kind segment, the
- * short id carries the kind. Params follow the TV episode page (`slug` is the TV show), plus `organisation`. A report
+ * short id carries the kind. Matches only while `environment.tvShowNewsOrganisation` is on; with it off the URL falls through
+ * to `news/:slug/:show/:query` exactly as before. Params follow the TV episode page (`slug` is the TV show), plus `organisation`. A report
  * under a NewsShow has an `n` id and keeps `news/:slug/:show/:query`.
  */
 export const newsTvShowEpisodeMatcher: UrlMatcher = (segments: UrlSegment[]) =>
-  segments.length === 4 && segments[0].path === newsPrefix && isTvShowEpisodeShortId(segments[3].path)
+  environment.tvShowNewsOrganisation && segments.length === 4 && segments[0].path === newsPrefix && isTvShowEpisodeShortId(segments[3].path)
     ? { consumed: segments, posParams: { organisation: segments[1], slug: segments[2], query: segments[3] } }
     : null;
 
