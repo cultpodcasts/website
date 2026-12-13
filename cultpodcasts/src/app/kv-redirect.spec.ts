@@ -195,6 +195,23 @@ describe('renamedSeriesRedirect: a renamed organisation keeps the rest of the pa
     expect(hub?.href).toBe(`${origin}/news/New%20Org?ref=x`);
   });
 
+  it('an id spelled with a percent escape is still an id: no show read (the router sees it decoded)', async () => {
+    const escaped = `%${reportId.charCodeAt(0).toString(16).toUpperCase()}${reportId.slice(1)}`;
+    expect(decodeURIComponent(escaped)).toBe(reportId);
+    const kv = store(org);
+    const target = await renamedSeriesRedirect(new URL(`${origin}/news/Old%20Org/${escaped}`), kv);
+    expect(target?.pathname).toBe(`/news/New%20Org/${escaped}`);
+    expect(kv.keys).toEqual(['news/Old Org']);
+  });
+
+  it('known limit (news-routes.ts): a show whose name is a 22-character base64url string reads as an id, so only the org key is read and a rename of that show is not redirected', async () => {
+    const idLike = guids.toBase64(playable);
+    expect(idLike).toHaveLength(22);
+    const kv = store({ [`newsshow/${idLike}`]: 'New Show' });
+    expect(await renamedSeriesRedirect(new URL(`${origin}/news/Same%20Org/${idLike}`), kv)).toBeNull();
+    expect(kv.keys).toEqual(['news/Same Org']);
+  });
+
   it('does not read the show key for the organisation hub, /news or /news/', async () => {
     for (const path of ['/news/Old%20Org', '/news', '/news/']) {
       const kv = store(org);

@@ -106,8 +106,9 @@ async function renamedNewsRedirect(url: URL, redirects: RedirectLookup, encodedO
     return null;
   }
   const restSegments = rest.split("/"); // "", show, ...remaining
-  const encodedShow = restSegments.length > 1 && restSegments[1] !== "" && !isNewsItemId(restSegments[1]) ? restSegments[1] : null;
-  const show = encodedShow === null ? null : decodeName(encodedShow);
+  // Decoded first, as the router sees the segment: an escaped id is still an id and costs no show read.
+  const decodedSecond = restSegments.length > 1 ? decodeName(restSegments[1]) : null;
+  const show = decodedSecond !== null && !isNewsItemId(decodedSecond) ? decodedSecond : null;
   const [newOrg, newShow] = await Promise.all([
     safeGet(redirects, `news/${org}`),
     show ? safeGet(redirects, `newsshow/${show}`) : null
