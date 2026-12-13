@@ -283,6 +283,59 @@ describe('EpisodesApiComponent (embedded)', () => {
     expect(hrefs).toContain(`/podcast/Synthetic%20Pod/${new GuidService().toBase64(guid)}`);
     expect(hrefs.filter(h => h.includes(guid))).toEqual([]);
   });
+  describe('hero promote control appears only for items the homepage will include (RPP #1727)', () => {
+    const HOUR = 3600_000;
+    const MIN = 60_000;
+    const kinds = [
+      ['podcast Episode', ContentKindDto.Episode],
+      ['TvShowEpisode', ContentKindDto.TvShowEpisode],
+      ['Film', ContentKindDto.Film],
+      ['NewsReport', ContentKindDto.NewsReport],
+    ] as const;
+    const rowId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const render = async (kind: string, releaseOffsetMs: number) => {
+      const fixture = TestBed.createComponent(EpisodesApiComponent);
+      fixture.componentRef.setInput('episodeIds', [rowId]);
+      fixture.componentRef.setInput('embedded', true);
+      fixture.detectChanges();
+      await flushTicks();
+      episodeReqs()[0].flush({
+        id: rowId, title: 'Synthetic', podcastName: 'Synthetic Pod', description: '', posted: false, tweeted: false,
+        ignored: false, removed: false, explicit: false, duration: '00:10:00', subjects: [], contentKind: kind,
+        release: new Date(Date.now() + releaseOffsetMs).toISOString(),
+      });
+      await flushTicks();
+      fixture.detectChanges();
+      return fixture;
+    };
+
+    it.each(kinds)('%s released an hour ago shows the promote star and clicking it promotes that id', async (_name, kind) => {
+      const toggle = TestBed.inject(HeroCurationService).toggleEpisode as ReturnType<typeof vi.fn>;
+      toggle.mockResolvedValue({ episodeIds: [rowId], updatedAt: null });
+      const fixture = await render(kind, -HOUR);
+      const button = (fixture.nativeElement as HTMLElement).querySelector('app-hero-promote-button button') as HTMLButtonElement | null;
+      expect(button).not.toBeNull();
+      button!.click();
+      await flushTicks();
+      expect(toggle).toHaveBeenCalledWith(rowId, [], null);
+    });
+
+    it.each(kinds)('%s released one minute in the future has no promote star (the homepage only includes release <= now)', async (_name, kind) => {
+      const fixture = await render(kind, MIN);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-hero-promote-button')).toBeNull();
+    });
+
+    it.each(kinds)('%s released 23 hours in the future has no promote star', async (_name, kind) => {
+      const fixture = await render(kind, 23 * HOUR);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-hero-promote-button')).toBeNull();
+    });
+
+    it.each(kinds)('%s released 8 days ago has no promote star (outside the 7 day homepage window)', async (_name, kind) => {
+      const fixture = await render(kind, -8 * 24 * HOUR);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-hero-promote-button')).toBeNull();
+    });
+  });
+
   describe('after an edit-podcast save', () => {
     const podId = '11111111-1111-4111-8111-111111111111';
     const otherPodId = '22222222-2222-4222-8222-222222222222';

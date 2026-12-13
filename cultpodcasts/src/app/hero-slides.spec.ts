@@ -1,6 +1,7 @@
 import { HomepageEpisode } from './homepage-episode.interface';
 import {
   HERO_POOL_SIZE,
+  HERO_WEEK_MS,
   buildAutofillPool,
   buildHeroSlides,
   isWithinHeroWeek,
@@ -46,12 +47,38 @@ describe('hero-slides', () => {
     });
   });
 
-  it('gates hero-week eligibility to the rolling past week', () => {
+  describe('isWithinHeroWeek: the promote window is the homepage window (release in the past 7 days, never in the future)', () => {
     const now = new Date('2026-08-01T12:00:00Z');
-    expect(isWithinHeroWeek(new Date('2026-07-30T12:00:00Z'), now)).toBe(true);
-    expect(isWithinHeroWeek(new Date('2026-07-25T12:00:00Z'), now)).toBe(true);
-    expect(isWithinHeroWeek(new Date('2026-07-25T11:59:00Z'), now)).toBe(false);
-    expect(isWithinHeroWeek(null, now)).toBe(false);
+    const at = (ms: number) => new Date(now.getTime() + ms);
+    const MIN = 60_000;
+    const HOUR = 60 * MIN;
+
+    it.each([
+      ['exactly now', 0, true],
+      ['one minute ago', -MIN, true],
+      ['exactly now minus 7 days', -HERO_WEEK_MS, true],
+      ['one minute inside the 7 day edge', -HERO_WEEK_MS + MIN, true],
+      ['one minute outside the 7 day edge', -HERO_WEEK_MS - MIN, false],
+      ['one millisecond in the future', 1, false],
+      ['one minute in the future', MIN, false],
+      ['23 hours in the future', 23 * HOUR, false],
+    ])('release %s is eligible: %s', (_label, offsetMs, expected) => {
+      expect(isWithinHeroWeek(at(offsetMs as number), now)).toBe(expected);
+    });
+
+    it('accepts an ISO string and rejects null, undefined and unparseable releases', () => {
+      expect(isWithinHeroWeek('2026-07-30T12:00:00Z', now)).toBe(true);
+      expect(isWithinHeroWeek('2026-08-01T12:01:00Z', now)).toBe(false);
+      expect(isWithinHeroWeek(null, now)).toBe(false);
+      expect(isWithinHeroWeek(undefined, now)).toBe(false);
+      expect(isWithinHeroWeek('not a date', now)).toBe(false);
+    });
+  });
+
+  it('prune keeps exactly the ids the homepage published and drops ids it did not, whatever the release is', () => {
+    const published = [ep('in-week', 1)];
+    const result = pruneCuratedIdsToWeek(['future-not-published', 'in-week'], published);
+    expect(result).toEqual({ ids: ['in-week'], pruned: true });
   });
 
   it('uses curated list alone when resolved count is at least pool size', () => {
