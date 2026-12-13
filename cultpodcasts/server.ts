@@ -4,7 +4,7 @@ import { KVNamespace, R2Bucket } from '@cloudflare/workers-types';
 import bootstrap from "./src/main.server";
 import { isAuthClientOnlyPath } from "./src/app/auth-client-only-path";
 import { renamedSeriesRedirect } from "./src/app/kv-redirect";
-import { serveSitemap } from "./src/app/sitemap-r2";
+import { serveSitemap, SitemapEnv } from "./src/app/sitemap-r2";
 
 interface Env {
 	ASSETS: { fetch: typeof fetch };
@@ -13,13 +13,33 @@ interface Env {
 	Content?: R2Bucket;
 }
 
+/**
+ * Narrows the real bindings to the sitemap handler's surface. Typed (no `as SitemapEnv`), so a change to R2Bucket or the
+ * handler's expectations fails the build. The one cast is the R2 body: workers-types and DOM declare different
+ * `ReadableStream` types for the same runtime object.
+ */
+function sitemapEnv(env: Env): SitemapEnv {
+	const bucket = env.Content;
+	return {
+		ASSETS: env.ASSETS,
+		Content: bucket && {
+			get: async (key: string) => {
+				const object = await bucket.get(key);
+				return object ? { httpEtag: object.httpEtag, body: object.body as unknown as ReadableStream } : null;
+			},
+			head: (key: string) => bucket.head(key)
+		}
+	};
+}
+
 // We attach the Cloudflare `fetch()` handler to the global scope
 // so that we can export it when we process the Angular output.
 // See tools/bundle.mjs
 async function workerFetchHandler(request: Request, env: Env) {
 	const url = new URL(request.url);
 
-	const sitemap = await serveSitemap(request, env as Parameters<typeof serveSitemap>[1]);
+	// Must stay first: sitemap paths never reach the KV redirect lookup or SSR (pinned in sitemap-r2.spec.ts).
+	const sitemap = await serveSitemap(request, sitemapEnv(env));
 	if (sitemap) {
 		return sitemap;
 	}

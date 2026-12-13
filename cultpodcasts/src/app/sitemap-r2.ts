@@ -36,7 +36,10 @@ export const sitemapIndexPath = '/sitemap.xml';
  */
 const sitemapPath = /^\/(sitemap\.xml|sitemap-hubs-[1-9][0-9]{0,5}\.xml)$/;
 
-/** Weekly files: an hour at the edge and in browsers is plenty and lets a fresh Sunday run show up the same day. */
+/**
+ * Weekly files: the browser/crawler cache TTL (one hour) lets a fresh Sunday run show up the same day. The Worker does not
+ * use the Cache API, so there is no edge cache: every fetch is a Worker invocation plus an R2 read.
+ */
 export const sitemapCacheControl = 'public, max-age=3600';
 /** The static fallback is short-lived so the R2 file takes over soon after it is first published. */
 export const sitemapFallbackCacheControl = 'public, max-age=300';

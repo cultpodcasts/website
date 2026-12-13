@@ -18,7 +18,7 @@ RedditPodcastPoster publishes a weekly hubs-only sitemap into the R2 `content` b
 | Header | Value |
 | --- | --- |
 | `Content-Type` | `application/xml; charset=utf-8` |
-| `Cache-Control` | `public, max-age=3600` (R2), `public, max-age=300` (static fallback), `no-store` (404) |
+| `Cache-Control` | `public, max-age=3600` (R2; browser/crawler TTL only, there is no edge cache: each fetch is a Worker invocation plus an R2 read), `public, max-age=300` (static fallback), `no-store` (404) |
 | `ETag` | the R2 object's `httpEtag`, passed through; a matching `If-None-Match` gets `304` |
 | `X-Content-Type-Options` | `nosniff` |
 | `X-Sitemap-Source` | `r2` or `static` (which source answered; for debugging) |
@@ -38,6 +38,10 @@ The static `src/sitemap.xml` stays in `angular.json` assets as the fallback; `ro
 
 ## Binding
 
-`wrangler.jsonc` declares the R2 binding `Content` (bucket `content`, the same binding name and bucket as the Api Worker) at the top level and in the `preview` and `production` environments. The Worker only reads (`get`/`head`), and only under the `sitemap/` prefix. The binding is applied to a deployment when Jon deploys; if the Pages project's dashboard bindings are managed separately, add `Content` -> `content` under Settings > Bindings > R2 for Production and Preview. Until then the Worker has no binding and serves the static file (fail open).
+`wrangler.jsonc` declares the R2 binding `Content` (bucket `content`, the same binding name and bucket as the Api Worker) at the top level and in the `preview` and `production` environments. The Worker only reads (`get`/`head`), and only under the `sitemap/` prefix. The binding applies with the Pages deploy of the wrangler config; if the project's bindings are dashboard-managed, add `Content` -> `content` by hand under Settings > Bindings > R2 for Production and Preview. Until then the Worker has no binding and serves the static file (fail open).
+
+Post-deploy check (shows which source answered): `curl -sI https://cultpodcasts.com/sitemap.xml` and look for `X-Sitemap-Source: r2` (binding present and the weekly file published) or `static` (binding missing or object not yet published).
+
+RPP `docs/sitemap.md` describes the routes as `/sitemap-*.xml`; the website handles only `/sitemap.xml` and `/sitemap-hubs-{n}.xml`.
 
 Tests: `src/app/sitemap-r2.spec.ts`.
