@@ -27,6 +27,13 @@ export interface SearchResult {
   lang?: string | null;
   contentKind?: string | null;
   /**
+   * News report only (RPP #1616 slice 4): id of the NewsShow the report sits under. `seriesName` stays the
+   * news organisation; the show hub filters on this id. Absent on desk reports and every other kind.
+   */
+  newsShowId?: string | null;
+  /** News report only: the NewsShow name, the report's show segment (`/news/{seriesName}/{newsShowName}/{id}`, RPP #1652). */
+  newsShowName?: string | null;
+  /**
    * Owning playable kind for an "Also on YouTube" rail card (`YouTubeAlternate`). Used so
    * catalogue links go to the owner's page, not a podcast URL built from the synthetic id.
    */

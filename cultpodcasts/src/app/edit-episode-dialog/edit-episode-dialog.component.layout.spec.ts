@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
-import { of, Subject } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { MoveEpisodeToFilmDialogComponent } from '../move-episode-to-film-dialog/move-episode-to-film-dialog.component';
@@ -13,7 +13,11 @@ import { AttachTrailerDialogComponent } from '../attach-trailer-dialog/attach-tr
 import { AttachTvShowTrailerDialogComponent } from '../attach-tv-show-trailer-dialog/attach-tv-show-trailer-dialog.component';
 import { MoveEpisodeToTvShowDialogComponent } from '../move-episode-to-tv-show-dialog/move-episode-to-tv-show-dialog.component';
 import { MergeDuplicateEpisodesDialogComponent } from '../merge-duplicate-episodes-dialog/merge-duplicate-episodes-dialog.component';
+import { MoveEpisodeToPodcastDialogComponent } from '../move-episode-to-podcast-dialog/move-episode-to-podcast-dialog.component';
 import { EditEpisodeDialogComponent } from './edit-episode-dialog.component';
+import { addAdditionalUrlControl } from '../episode-form.util';
+import { ApprovalStatusDto } from '@cultpodcasts/contracts';
+import { Person } from '../person.interface';
 
 const podcastId = '4d3c2b1a-0f9e-4d8c-8b7a-6f5e4d3c2b1a';
 const episodeId = '8f7e6d5c-4b3a-4291-8e7d-6c5b4a392817';
@@ -45,6 +49,7 @@ describe('EditEpisodeDialogComponent layout', () => {
   let fixture: ComponentFixture<EditEpisodeDialogComponent>;
   let open: ReturnType<typeof vi.fn>;
   let close: ReturnType<typeof vi.fn>;
+  let roles: BehaviorSubject<string[]>;
 
   beforeEach(async () => {
     Object.defineProperty(window, 'matchMedia', {
@@ -56,6 +61,7 @@ describe('EditEpisodeDialogComponent layout', () => {
     });
     open = vi.fn(() => ({ afterClosed: () => new Subject<unknown>().asObservable() }));
     close = vi.fn();
+    roles = new BehaviorSubject<string[]>([]);
     await TestBed.configureTestingModule({
       imports: [EditEpisodeDialogComponent],
       providers: [
@@ -67,7 +73,13 @@ describe('EditEpisodeDialogComponent layout', () => {
         provideRouter([]),
         { provide: MAT_DIALOG_DATA, useValue: { podcastIdentifier: podcastId, episodeId } },
         { provide: MatDialogRef, useValue: { close } },
-        { provide: AuthServiceWrapper, useValue: { authService: { getAccessTokenSilently: () => of('test-token') } } }
+        {
+          provide: AuthServiceWrapper,
+          useValue: {
+            authService: { getAccessTokenSilently: () => of('test-token') },
+            roles
+          }
+        }
       ]
     })
       .overrideProvider(MatDialog, { useValue: { open } })
@@ -103,10 +115,10 @@ describe('EditEpisodeDialogComponent layout', () => {
     await fixture.whenStable();
   }
 
-  async function loadAndFlush() {
+  async function loadAndFlush(overrides: Record<string, unknown> = {}) {
     fixture = TestBed.createComponent(EditEpisodeDialogComponent);
     fixture.detectChanges(); // runs ngOnInit
-    (await expectSoon(api(`/episode/${podcastId}/${episodeId}`))).flush(episode);
+    (await expectSoon(api(`/episode/${podcastId}/${episodeId}`))).flush({ ...episode, ...overrides });
     (await expectSoon(api('/subjects'))).flush([{ name: 'Arts' }]);
     (await expectSoon(api('/people'))).flush([]);
     (await expectSoon(api('/languages'))).flush({ en: 'English' });
@@ -142,7 +154,7 @@ describe('EditEpisodeDialogComponent layout', () => {
 
   it('clears an extra-row image to empty text when Remove image is clicked', async () => {
     await loadAndFlush();
-    fixture.componentInstance.addAdditionalUrl();
+    addAdditionalUrlControl(fixture.componentInstance.form()!);
     const image = fixture.componentInstance.form()!.controls.additionalUrls.at(0)!.controls.image;
     image.setValue('https://cdn.example.test/art.jpg');
     await openTab('Images');
@@ -173,6 +185,25 @@ describe('EditEpisodeDialogComponent layout', () => {
     ]);
   });
 
+  it('adds Move to podcast on the Catalogue tab for Admin only and opens its dialog (RPP #1670)', async () => {
+    roles.next(['Admin']);
+    await loadAndFlush();
+    await openCatalogueTab();
+    expect(texts('.catalogue-actions button')).toEqual([
+      'Move to film',
+      'Move to podcast',
+      'Attach as trailer',
+      'Attach as TV trailer/clip',
+      'Move to TV show',
+      'Merge duplicates'
+    ]);
+    el().querySelector<HTMLButtonElement>('.catalogue-actions .move-to-podcast')!.click();
+    expect(open).toHaveBeenCalledWith(
+      MoveEpisodeToPodcastDialogComponent,
+      expect.objectContaining({ disableClose: true })
+    );
+  });
+
   it('describes each Catalogue action by its hint', async () => {
     await loadAndFlush();
     await openCatalogueTab();
@@ -186,6 +217,8 @@ describe('EditEpisodeDialogComponent layout', () => {
       const text = hint?.textContent?.trim() ?? '';
       if (button.classList.contains('merge-duplicates')) {
         expect(text).toMatch(/^Merges other episodes in this podcast into this one/);
+      } else if (button.classList.contains('move-to-podcast')) {
+        expect(text).toMatch(/^Moves this episode into another podcast/);
       } else {
         expect(text).toMatch(/^Takes this episode out of the podcast and /);
       }
@@ -206,6 +239,51 @@ describe('EditEpisodeDialogComponent layout', () => {
     expect(open).toHaveBeenCalledTimes(1);
     expect(open).toHaveBeenCalledWith(dialog, expect.objectContaining({ disableClose: true }));
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('Approve / Reject on a held split-off reach setApprovalDecision, flow back to the form, and go out on Submit', async () => {
+    await loadAndFlush({ approvalStatus: ApprovalStatusDto.AwaitingApproval, removed: true, podcastId });
+    const send = vi.spyOn(fixture.componentInstance, 'send').mockImplementation(() => undefined);
+    await openTab('Flags');
+    const approve = el().querySelector<HTMLButtonElement>('.approve-split-off');
+    const reject = el().querySelector<HTMLButtonElement>('.reject-split-off');
+    expect(approve).toBeTruthy();
+    expect(approve!.getAttribute('aria-pressed')).toBe('false');
+
+    approve!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.approvalDecision()).toBe('Approve');
+    expect(approve!.getAttribute('aria-pressed')).toBe('true');
+    expect(approve!.querySelector('mat-icon')?.textContent?.trim()).toBe('check');
+    expect(reject!.getAttribute('aria-pressed')).toBe('false');
+
+    reject!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.approvalDecision()).toBe('Reject');
+    expect(reject!.getAttribute('aria-pressed')).toBe('true');
+    expect(reject!.querySelector('mat-icon')?.textContent?.trim()).toBe('check');
+    expect(approve!.getAttribute('aria-pressed')).toBe('false');
+
+    el().querySelector<HTMLButtonElement>('mat-dialog-actions button:last-child')!.click();
+    expect(send).toHaveBeenCalledWith(podcastId, episodeId, { approvalDecision: 'Reject' });
+  });
+
+  it('reloadPeople returns an empty list on 404 and rejects on a 500', async () => {
+    await loadAndFlush();
+    const reload = (fixture.componentInstance as unknown as { reloadPeople: () => Promise<Person[] | undefined> }).reloadPeople;
+    const peopleUrl = api('/people');
+
+    const missing = reload();
+    (await expectSoon(peopleUrl)).flush(null, { status: 404, statusText: 'Not Found' });
+    await expect(missing).resolves.toEqual([]);
+
+    const failed = reload();
+    (await expectSoon(peopleUrl)).flush(null, { status: 500, statusText: 'Error' });
+    await expect(failed).rejects.toBeTruthy();
   });
 
   it('shows no Catalogue tab when parent-entity curation is off', async () => {

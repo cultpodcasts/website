@@ -99,3 +99,55 @@ test("CHROME-DOCK-012: docked header state holds frame after frame across the do
 	expect(report.dockedAt!).toBeLessThanOrEqual(66);
 	expect(report.finalStuck).toBe(false);
 });
+
+test("CHROME-HIT-004: docked homepage field, Search and + share a centre line at 768/800/900/919", async ({ page }) => {
+	const failures: string[] = [];
+	for (const width of [768, 800, 900, 919]) {
+		await page.setViewportSize({ width, height: 900 });
+		await fakeApi(page);
+		await page.goto("/");
+		await expect(page.locator("#body")).toBeAttached();
+		await expect(page.locator("#searchcta")).toBeVisible();
+		let stuck = false;
+		for (let y = 0; y <= 800; y += 24) {
+			await page.evaluate((sy) => window.scrollTo(0, sy), y);
+			await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+			stuck = await page.evaluate(() => document.getElementById("body")?.classList.contains("chrome-stuck") === true);
+			if (stuck) {
+				break;
+			}
+		}
+		if (!stuck) {
+			failures.push(`${width}px: homepage did not dock`);
+			continue;
+		}
+		const midOf = (box: { y: number; height: number } | null) => (box ? box.y + box.height / 2 : null);
+		let mids: { field: number | null; search: number | null; add: number | null } = { field: null, search: null, add: null };
+		for (let i = 0; i < 20; i++) {
+			const field = await page.locator("#searchboxwrapper").boundingBox();
+			const search = await page.locator("#searchcta").boundingBox();
+			const add = await page.locator("#add-podcast").boundingBox();
+			mids = { field: midOf(field), search: midOf(search), add: midOf(add) };
+			if (
+				mids.field != null &&
+				mids.search != null &&
+				mids.add != null &&
+				Math.abs(mids.field - mids.search) <= 1 &&
+				Math.abs(mids.search - mids.add) <= 1
+			) {
+				break;
+			}
+			await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+		}
+		if (mids.field == null || mids.search == null || mids.add == null) {
+			failures.push(`${width}px: missing field, Search or + ${JSON.stringify(mids)}`);
+			continue;
+		}
+		if (Math.abs(mids.field - mids.search) > 1 || Math.abs(mids.search - mids.add) > 1) {
+			failures.push(
+				`${width}px: centres field=${mids.field.toFixed(2)} Search=${mids.search.toFixed(2)} +=${mids.add.toFixed(2)}`
+			);
+		}
+	}
+	expect(failures, failures.join("\n")).toEqual([]);
+});

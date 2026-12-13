@@ -6,6 +6,7 @@
     [style.align-items]="heroTopLockPx() != null ? 'flex-start' : null"
     [style.height.px]="billboardLockPx()"
     [class.has-art-aspect]="backdropAspect() != null"
+    [class.is-boxy-art]="isBoxyArt()"
     [style.--hero-art-aspect]="backdropAspect() ?? null">
 
     <div class="episode-backdrop" aria-hidden="true"

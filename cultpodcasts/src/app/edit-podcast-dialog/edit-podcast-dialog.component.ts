@@ -595,7 +595,9 @@ export class EditPodcastDialogComponent {
     if (!name || !this.isAdmin()) {
       return;
     }
-    confirmAndIndexPodcastBacklog(this.dialog, this.snackBar, this.router, name);
+    confirmAndIndexPodcastBacklog(this.dialog, this.snackBar, this.router, name, {
+      onBeforeReviewNavigate: () => this.dialogRef.close()
+    });
   }
 
   async transferKind() {

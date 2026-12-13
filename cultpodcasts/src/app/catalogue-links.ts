@@ -59,8 +59,27 @@ export function tvShowEpisodePageCommands(show: string, id: string): string[] {
   return ["/tv", show, catalogueShortPageId(id, "TvShowEpisode")];
 }
 
-export function newsReportPageCommands(organisation: string, id: string): string[] {
-  return ["/news", organisation, catalogueShortPageId(id, "NewsReport")];
+/**
+ * News report page (RPP #1652, nested): `/news/{org}/{show}/{short id}` for a report under a NewsShow, else the
+ * desk report `/news/{org}/{short id}`. The organisation is always the first segment, so a show name never stands
+ * alone (the flat `/news/{show}/{id}` is dropped). Same rule as RPP's `CataloguePlayableSiteLink`, so a card,
+ * a share and a social post all land on one canonical URL.
+ */
+export function newsReportPageCommands(organisation: string, id: string, show?: string | null): string[] {
+  const showName = show?.trim();
+  return showName
+    ? ["/news", organisation, showName, catalogueShortPageId(id, "NewsReport")]
+    : ["/news", organisation, catalogueShortPageId(id, "NewsReport")];
+}
+
+/** The page of a news report search hit: nested under its NewsShow (`newsShowName`) when it has one. */
+export function newsReportItemCommands(item: { id: string; podcastName: string; newsShowName?: string | null }): string[] {
+  return newsReportPageCommands(item.podcastName, item.id, item.newsShowName);
+}
+
+/** A show hub (`/news/{org}/{show}`). */
+export function newsShowHubCommands(organisation: string, show: string): string[] {
+  return ["/news", organisation, show];
 }
 
 /** Mixed lists choose a card with these paths. Podcast pages do not call this. Null for a film trailer whose film page cannot be built. */
@@ -71,7 +90,7 @@ export function cataloguePlayableLink(item: CatalogueItem): string[] | null {
     case "TvShowEpisode":
       return tvShowEpisodePageCommands(item.podcastName, item.id);
     case "NewsReport":
-      return newsReportPageCommands(item.podcastName, item.id);
+      return newsReportItemCommands(item);
     case FILM_TRAILER_CONTENT_KIND:
       // A trailer has no page. The film page is the only site link, and it uses the film id,
       // never the synthetic `{filmId}:trailer:{n}` id. Null when the title or film id is missing.
@@ -113,9 +132,10 @@ function cataloguePageUrl(page: string[] | null, siteOrigin: string): string | n
   if (!page) {
     return null;
   }
-  const [root, slug, id] = page;
-  // A TV show trailer links to the show hub (`/tv/{name}`), which has no short id.
-  return new URL(id ? `${root}/${encodeURIComponent(slug)}/${id}` : `${root}/${encodeURIComponent(slug)}`, siteOrigin).toString();
+  const [root, ...segments] = page;
+  // A TV show trailer links to the show hub (`/tv/{name}`), which has no short id; a news report under a show
+  // has a show segment (`/news/{org}/{show}/{id}`).
+  return new URL(`${root}/${segments.map(encodeURIComponent).join("/")}`, siteOrigin).toString();
 }
 
 /**
@@ -207,6 +227,8 @@ export function catalogueParentLink(item: CatalogueItem | undefined): string[] |
     case "TvShowEpisode":
       return item.podcastName ? ["/tv", item.podcastName] : null;
     case "NewsReport":
+      // The parent link is labelled with `podcastName` (the organisation), so it stays the organisation hub
+      // even for a report under a show. The show hub is reached from the card / page link and the org hub's shows.
       return item.podcastName ? ["/news", item.podcastName] : null;
     default:
       return item.podcastName ? ["/podcast", item.podcastName] : null;
@@ -355,21 +377,42 @@ export function movedSeriesHubPath(
   return samePath(currentPath, target) ? null : target;
 }
 
-/** Podcast page stays put. A guid stored as Film, TV, or News leaves for that path. */
+/**
+ * A guid stored as Film, TV, or News leaves for that path. An Episode whose search `podcastName` /
+ * seriesName no longer matches the URL podcast segment (admin Move to podcast, RPP #1670) 301s to
+ * `/podcast/{seriesName}/{sameShortId}`.
+ */
 export function movedKindRedirect(
   currentPath: string,
-  episode: { id: string; contentKind?: string | null; episodeTitle: string; podcastName: string },
+  episode: { id: string; contentKind?: string | null; episodeTitle: string; podcastName: string; newsShowName?: string | null },
   guids: GuidService
 ): string | null {
+  // A report under a show lives at /news/{org}/{show}/{id}; a desk report at /news/{org}/{id}. So a report seen
+  // at /news/{org}/{id} (or under a wrong show) leaves once for its nested page (RPP #1652).
   const slug = episode.contentKind === "Film" ? episode.episodeTitle : episode.podcastName;
   if (!slug) {
     return null;
   }
-  const target = guids.movedPlayablePath(slug, episode.id, episode.contentKind);
-  if (!target) {
+  const target = guids.movedPlayablePath(
+    slug,
+    episode.id,
+    episode.contentKind,
+    episode.contentKind === "NewsReport" ? episode.newsShowName : null
+  );
+  if (target) {
+    return samePath(currentPath, target) ? null : target;
+  }
+  if (episode.contentKind && episode.contentKind !== "Episode") {
     return null;
   }
-  return samePath(currentPath, target) ? null : target;
+  // Podcast→podcast name mismatch (RPP #1670): only rewrite when already on /podcast/…
+  // so a Film/TV/News page that falls back to an Episode by id is not yanked away.
+  const bare = currentPath.split("#")[0].split("?")[0];
+  if (!bare.startsWith("/podcast/") && !bare.startsWith("podcast/")) {
+    return null;
+  }
+  const episodePath = `/podcast/${encodeURIComponent(episode.podcastName.trim())}/${podcastEpisodeShortPageId(episode.id)}`;
+  return samePath(currentPath, episodePath) ? null : episodePath;
 }
 
 /**

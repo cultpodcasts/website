@@ -8,4 +8,6 @@ export interface SearchRequest {
     search: string | null;
     filter: string | null;
     orderby: string;
+    /** Comma-separated fields the full-text `search` is matched against (Azure `searchFields`). */
+    searchFields?: string;
 }

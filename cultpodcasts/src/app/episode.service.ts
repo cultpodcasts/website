@@ -7,6 +7,11 @@ import { firstValueFrom } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { contentKindEquals, isUnknownContentKindField, isUnknownSeriesNameField, normalizePlayableHit, podcastNameEquals, seriesNameEquals, escapedOData } from './playable-search-hit';
 
+/** A name as one page-details path segment: "'" pre-encoded as %27, as the Api expects. */
+function pageDetailsSegment(name: string): string {
+  return encodeURIComponent(name.replaceAll("'", "%27"));
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -16,19 +21,33 @@ export class EpisodeService {
     private http: HttpClient
   ) { }
 
-  public async getEpisodeDetailsFromKvViaApi(episodeId: string, podcastName: string): Promise<IPageDetails | undefined> {
+  /**
+   * SSR meta for an episode / playable: Api `GET /pagedetails/{podcastName}/{id}`. A news report under a NewsShow
+   * passes `newsShow` and is asked for as `GET /pagedetails/news/{outlet}/{show}/{id}` (RPP #1652): the Api refuses
+   * (400) a report that is not under that show, and the page then canonicalises the URL itself.
+   */
+  public async getEpisodeDetailsFromKvViaApi(
+    episodeId: string,
+    podcastName: string,
+    newsShow?: string
+  ): Promise<IPageDetails | undefined> {
     let host: string = environment.api;
-    const url = new URL(`/pagedetails/${encodeURIComponent(podcastName.replaceAll("'", "%27"))}/${episodeId}`, host).toString();
-    return await firstValueFrom(this.http.get<IPageDetails>(url));
+    const path = newsShow
+      ? `/pagedetails/news/${pageDetailsSegment(podcastName)}/${pageDetailsSegment(newsShow)}/${episodeId}`
+      : `/pagedetails/${pageDetailsSegment(podcastName)}/${episodeId}`;
+    return await firstValueFrom(this.http.get<IPageDetails>(new URL(path, host).toString()));
   }
 
   /**
-   * SSR meta for a news outlet / TV show hub: Api `GET /pagedetails/{news|tv}/{name}` (Api #175).
-   * Same name encoding as the episode call ("'" pre-encoded as %27). 400 when the hub has no items.
+   * SSR meta for a news outlet / TV show hub: Api `GET /pagedetails/{news|tv}/{name}` (Api #175), or a NewsShow hub
+   * `GET /pagedetails/news/{outlet}/{show}` when `show` is given (RPP #1652; unknown show is a 400, never the
+   * organisation). Same name encoding as the episode call ("'" pre-encoded as %27). 400 when the hub has no items.
    */
-  public async getHubPageDetailsViaApi(hub: "news" | "tv", name: string): Promise<IPageDetails | undefined> {
-    const url = new URL(`/pagedetails/${hub}/${encodeURIComponent(name.replaceAll("'", "%27"))}`, environment.api).toString();
-    return await firstValueFrom(this.http.get<IPageDetails>(url));
+  public async getHubPageDetailsViaApi(hub: "news" | "tv", name: string, show?: string): Promise<IPageDetails | undefined> {
+    const path = show
+      ? `/pagedetails/${hub}/${pageDetailsSegment(name)}/${pageDetailsSegment(show)}`
+      : `/pagedetails/${hub}/${pageDetailsSegment(name)}`;
+    return await firstValueFrom(this.http.get<IPageDetails>(new URL(path, environment.api).toString()));
   }
 
   public async GetEpisodeDetailsFromApi(

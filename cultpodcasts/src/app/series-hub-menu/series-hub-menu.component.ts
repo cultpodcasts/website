@@ -53,6 +53,12 @@ export class SeriesHubMenuComponent {
   readonly sort = model<SeriesHubSort>(seriesHubSortNewest);
   /** False on the empty hub: no sort items, and the trigger only appears when a curation item is available. */
   readonly sortable = input(true);
+  /**
+   * False on a `/news/{show-slug}` hub: Index / Edit / Submit / Rename call the news-organisation endpoints and
+   * would act on the wrong parent. The Api Worker has no NewsShow curator routes yet (an Edit NewsShow UI is
+   * a separate follow-up, #740 "confirm scope when groomed"), so a show hub offers sorting only.
+   */
+  readonly parentCuration = input(true);
   /** After an index, when the curator picks Review: the hub reloads its list. */
   readonly indexed = output<void>();
   /** After the curator saved the outlet / show in the editor (a TV show's trailers may have changed). */
@@ -70,10 +76,10 @@ export class SeriesHubMenuComponent {
   protected readonly isAdmin = computed(() => this.authRoles().includes("Admin"));
   protected readonly label = computed(() => hubParentLabel(this.hub()));
   protected readonly sortLabel = computed(() => (this.sort() === seriesHubSortOldest ? "Oldest first" : "Newest first"));
-  protected readonly showIndex = computed(() => this.flags.index && this.isCurator());
-  protected readonly showEdit = computed(() => this.flags.edit && this.isCurator());
-  protected readonly showSubmit = computed(() => this.flags.submit && this.isCurator());
-  protected readonly showRename = computed(() => this.flags.rename && this.isAdmin());
+  protected readonly showIndex = computed(() => this.parentCuration() && this.flags.index && this.isCurator());
+  protected readonly showEdit = computed(() => this.parentCuration() && this.flags.edit && this.isCurator());
+  protected readonly showSubmit = computed(() => this.parentCuration() && this.flags.submit && this.isCurator());
+  protected readonly showRename = computed(() => this.parentCuration() && this.flags.rename && this.isAdmin());
   protected readonly visible = computed(() => this.sortable() || this.showIndex() || this.showEdit() || this.showSubmit() || this.showRename());
   protected readonly triggerLabel = computed(() => (this.sortable() ? this.sortLabel() : "Curate"));
 

@@ -1,7 +1,9 @@
 import { Component, Inject, ViewEncapsulation, ChangeDetectionStrategy, signal } from '@angular/core';
 import { MAT_SNACK_BAR_DATA, MatSnackBarRef } from '@angular/material/snack-bar';
 import { EpisodePublishResponseAdaptor } from '../episode-publish-response-adaptor';
+import { isXBudgetExhausted } from '../episode-publish-response.interface';
 import { MatDialog } from '@angular/material/dialog';
+import { ManualTweetDialogData } from '../manual-tweet-episode-dialog/manual-tweet-dialog-data';
 import { ManualTweetEpisodeDialogComponent } from '../manual-tweet-episode-dialog/manual-tweet-episode-dialog.component';
 import { PostEpisodeDialogResponseWrapper } from '../post-episode-dialog-response-wrapper.interface';
 
@@ -54,12 +56,14 @@ export class EpisodePublishResponseSnackbarComponent {
   }
 
   async manualTweet() {
-    this.dialog.open<ManualTweetEpisodeDialogComponent, { tweet: string, episodeId: string }, any>(
+    const response = this.data.postEpisodeDialogResponse.response!;
+    this.dialog.open<ManualTweetEpisodeDialogComponent, ManualTweetDialogData, any>(
       ManualTweetEpisodeDialogComponent,
       {
         data: {
-          tweet: this.data.postEpisodeDialogResponse.response!.failedTweetContent!,
-          episodeId: this.data.episodeId
+          tweet: response.failedTweetContent!,
+          episodeId: this.data.episodeId,
+          xBudgetExhausted: isXBudgetExhausted(response)
         },
         disableClose: true, autoFocus: true
       });

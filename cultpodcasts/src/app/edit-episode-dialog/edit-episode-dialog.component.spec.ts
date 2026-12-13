@@ -6,7 +6,6 @@ import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { ApiEpisode } from '../api-episode.interface';
-import { FeatureSwitchService } from '../feature-switch-service';
 import { filmPageCommands, tvShowEpisodePageCommands } from '../catalogue-links';
 import { MoveEpisodeToFilmDialogComponent } from '../move-episode-to-film-dialog/move-episode-to-film-dialog.component';
 import { AttachTrailerDialogComponent, attachedAsTrailerMessage } from '../attach-trailer-dialog/attach-trailer-dialog.component';
@@ -50,7 +49,6 @@ describe('EditEpisodeDialogComponent curator moves', () => {
       dialogRef as unknown as MatDialogRef<EditEpisodeDialogComponent, any>,
       { podcastIdentifier: 'Synthetic Podcast', episodeId },
       { open } as unknown as MatDialog,
-      {} as FeatureSwitchService,
       {} as ChangeDetectorRef,
       { navigate } as unknown as Router,
       { open: snackBarOpen } as unknown as MatSnackBar);

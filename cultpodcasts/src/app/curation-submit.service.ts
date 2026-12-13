@@ -18,6 +18,7 @@ import { FilmCreateRequest, FilmCreateResponse } from './film-create.interface';
 import { EpisodeMergeRequest, EpisodeMergeResponse } from './episode-merge.interface';
 import { EpisodeTrailerAttachRequest, EpisodeTrailerAttachResponse } from './episode-trailer-attach.interface';
 import { EpisodeTvShowMoveRequest, EpisodeTvShowMoveResponse } from './episode-tv-show-move.interface';
+import { EpisodePodcastMoveRequest, EpisodePodcastMoveResponse } from './episode-podcast-move.interface';
 import { EpisodeTvShowTrailerAttachRequest, EpisodeTvShowTrailerAttachResponse } from './episode-tv-show-trailer-attach.interface';
 import {
   FilmApiDto,
@@ -57,6 +58,10 @@ export class CurationSubmitService {
 
   private curateContext(): HttpContext {
     return new HttpContext().set(AUTH_SCOPE, 'curate');
+  }
+
+  private adminContext(): HttpContext {
+    return new HttpContext().set(AUTH_SCOPE, 'admin');
   }
 
   patchEpisode(podcastId: string, episodeId: string, changes: EpisodePost) {
@@ -185,6 +190,17 @@ export class CurationSubmitService {
     });
   }
 
+  /** Admin: re-parent one podcast episode under another podcast (same id / shortId; RPP #1670). */
+  postEpisodeToPodcast(podcastId: string, episodeId: string, request: EpisodePodcastMoveRequest) {
+    const url = new URL(
+      `/episode/${encodeURIComponent(podcastId)}/${encodeURIComponent(episodeId)}/podcast`,
+      environment.api).toString();
+    return this.http.post<EpisodePodcastMoveResponse>(url, request, {
+      context: this.adminContext(),
+      observe: 'response'
+    });
+  }
+
   /** Curator: move one news report into an existing or new TV show (same id; RPP #1368). Same body and outcome as the episode move. */
   postNewsReportToTvShow(reportId: string, request: EpisodeTvShowMoveRequest) {
     const url = new URL(`/newsreport/${encodeURIComponent(reportId)}/tvshow`, environment.api).toString();
@@ -305,7 +321,7 @@ export class CurationSubmitService {
     const url = new URL(`/${hubApiRoot(hub)}/name/${encodeURIComponent(identifier)}`, environment.api).toString();
     const body: CatalogueParentRenameRequest = { newName };
     return this.http.post<CatalogueParentRenameResponse>(url, body, {
-      context: new HttpContext().set(AUTH_SCOPE, 'admin'),
+      context: this.adminContext(),
       observe: 'response'
     });
   }

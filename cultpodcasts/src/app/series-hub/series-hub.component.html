@@ -11,8 +11,16 @@
       @if (hub() === "tv" && identityEpisode(); as identityEpisode) {
       <app-episode-links class="browse-identity" [episode]="identityEpisode" [showShare]="false" identityKind="tv-show" [includeStreaming]="false" />
       }
-      <app-series-hub-menu [hub]="hub()" [seriesName]="seriesName()" [sort]="sort()" (sortChange)="setSort($event)" (indexed)="reload()" (edited)="showEdited()" />
+      <app-series-hub-menu [hub]="hub()" [seriesName]="seriesName()" [parentCuration]="!isShowHub()" [sort]="sort()" (sortChange)="setSort($event)" (indexed)="reload()" (edited)="showEdited()" />
     </div>
+
+    @if (showOrganisation(); as organisation) {
+    <p class="browse-parent">Part of <a [routerLink]="['/news', organisation]">{{ displayCatalogName(organisation) }}</a></p>
+    }
+
+    @if (isOrganisationHub()) {
+    <app-news-organisation-shows [organisation]="seriesName()" />
+    }
 
     @if (facets().subjects && facets().subjects!.length > 0) {
     <div class="browse-facet" aria-label="Filter by subject">
@@ -60,7 +68,7 @@
 } @else if (count() === 0 && !isLoading()) {
 <section class="browse-empty">
   <h2>There were no results for "{{ displayCatalogName(seriesName()) }}"</h2>
-  <app-series-hub-menu [hub]="hub()" [seriesName]="seriesName()" [sortable]="false" (indexed)="reload()" (edited)="showEdited()" />
+  <app-series-hub-menu [hub]="hub()" [seriesName]="seriesName()" [parentCuration]="!isShowHub()" [sortable]="false" (indexed)="reload()" (edited)="showEdited()" />
 </section>
 @if (hub() === "tv") {
 <app-tv-show-trailers [showName]="seriesName()" />

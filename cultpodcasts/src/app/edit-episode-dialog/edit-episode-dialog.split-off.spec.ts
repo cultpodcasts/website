@@ -8,7 +8,6 @@ import { ApiEpisode } from '../api-episode.interface';
 import { ApprovalStatusDto } from '@cultpodcasts/contracts';
 import { wireApiEpisode } from '../api-episode.fixture';
 import { buildEpisodeForm } from '../episode-form.util';
-import { FeatureSwitchService } from '../feature-switch-service';
 import { EditEpisodeDialogComponent } from './edit-episode-dialog.component';
 
 const podcastId = '3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
@@ -48,7 +47,6 @@ describe('EditEpisodeDialogComponent split-off review', () => {
       dialogRef as unknown as MatDialogRef<EditEpisodeDialogComponent, any>,
       { podcastIdentifier: 'Synthetic Podcast', episodeId },
       { open: vi.fn() } as unknown as MatDialog,
-      {} as FeatureSwitchService,
       {} as ChangeDetectorRef,
       { navigate: vi.fn() } as unknown as Router,
       { open: vi.fn() } as unknown as MatSnackBar);

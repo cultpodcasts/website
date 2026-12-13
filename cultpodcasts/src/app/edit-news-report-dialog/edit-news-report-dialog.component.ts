@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { ReactiveFormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -13,7 +12,7 @@ import { MoveEpisodeToFilmDialogClose, MoveEpisodeToFilmDialogData } from '../ep
 import { MoveEpisodeToTvShowDialogClose, MoveEpisodeToTvShowDialogData } from '../episode-tv-show-move.interface';
 import { MoveEpisodeToFilmDialogComponent } from '../move-episode-to-film-dialog/move-episode-to-film-dialog.component';
 import { MoveEpisodeToTvShowDialogComponent } from '../move-episode-to-tv-show-dialog/move-episode-to-tv-show-dialog.component';
-import { PlayableEditFieldsComponent } from '../playable-edit-fields/playable-edit-fields.component';
+import { PlayableEditFormComponent } from '../playable-edit-form/playable-edit-form.component';
 import { PlayableEditDialogBase } from '../playable-edit-dialog.base';
 import { PlayableEditFormValue, playableFieldsChanges } from '../playable-edit-form.util';
 import { NewsReportChangeRequest, NewsReportDto } from '../playable-edit.interface';
@@ -62,7 +61,7 @@ export function announceNewsReportMove(
 /** Curator edit of a news report (GET/PATCH `newsreport/{id}`), laid out like the podcast Edit Episode dialog. */
 @Component({
   selector: 'app-edit-news-report-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatProgressSpinnerModule, ReactiveFormsModule, PlayableEditFieldsComponent],
+  imports: [MatDialogModule, MatButtonModule, MatProgressSpinnerModule, PlayableEditFormComponent],
   templateUrl: './edit-news-report-dialog.component.html',
   styleUrl: './edit-news-report-dialog.component.sass',
   changeDetection: ChangeDetectionStrategy.OnPush

@@ -1,14 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
 import { HttpErrorResponse } from "@angular/common/http";
-import { FormArray, FormsModule } from "@angular/forms";
+import { FormArray } from "@angular/forms";
 import { MatButtonModule } from "@angular/material/button";
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from "@angular/material/dialog";
-import { MatFormFieldModule } from "@angular/material/form-field";
-import { MatInputModule } from "@angular/material/input";
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
-import { MatIconModule } from "@angular/material/icon";
 import { MatSnackBar } from "@angular/material/snack-bar";
-import { MatTabsModule } from "@angular/material/tabs";
 import { firstValueFrom, forkJoin } from "rxjs";
 import { ambiguousCandidateFromCatalogueParent } from "../ambiguous-name-candidate";
 import { hubParentLabel } from "../catalogue-hub";
@@ -31,11 +27,9 @@ import {
 import { catalogueParentSaveError } from "../catalogue-parent-save-error";
 import { CatalogueParentEditor } from "../catalogue-parent-editor";
 import { confirmCatalogueParentRemoval, forceFullCatalogueParentYouTubeWalk, loadNamedCatalogueParent } from "../catalogue-parent-edit-flow";
-import { CatalogueParentFieldsComponent } from "../catalogue-parent-fields/catalogue-parent-fields.component";
-import { TrailersEditComponent } from "../trailers-edit/trailers-edit.component";
+import { TvShowEditFormComponent, TvShowIdentityField } from "./tv-show-edit-form.component";
 import { CurationSubmitService } from "../curation-submit.service";
-import { openExternalUrl } from "../episode-form.util";
-import { TrailerEditGroup, imdbTitleUrl, newTrailerGroup, tmdbTvShowUrl, tvdbSeriesUrl } from "../playable-edit-form.util";
+import { TrailerEditGroup, newTrailerGroup } from "../playable-edit-form.util";
 import { buildPodcastLanguageOptions } from "../language-options.util";
 import { RegexPresetsService } from "../regex-presets.service";
 import {
@@ -61,18 +55,7 @@ export { EditCatalogueParentDialogData, EditCatalogueParentDialogResponse } from
  */
 @Component({
   selector: "app-edit-tv-show-dialog",
-  imports: [
-    FormsModule,
-    MatButtonModule,
-    MatDialogModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-    MatProgressSpinnerModule,
-    MatTabsModule,
-    CatalogueParentFieldsComponent,
-    TrailersEditComponent
-  ],
+  imports: [MatButtonModule, MatDialogModule, MatProgressSpinnerModule, TvShowEditFormComponent],
   templateUrl: "./edit-tv-show-dialog.component.html",
   styleUrl: "../catalogue-parent-edit-dialog.sass",
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -103,12 +86,8 @@ export class EditTvShowDialogComponent {
   protected readonly publicationDelayInvalid = signal(false);
   protected readonly lookingUpIdentity = signal(false);
   protected readonly identityLookupMessage = signal("");
-  protected readonly openExternalUrl = openExternalUrl;
-  protected readonly imdbUrl = imdbTitleUrl;
-  protected readonly tvdbUrl = tvdbSeriesUrl;
-  protected readonly tmdbUrl = tmdbTvShowUrl;
 
-  protected clearIdentityField(field: "imdbId" | "tvdbId" | "tmdbId"): void {
+  protected clearIdentityField(field: TvShowIdentityField): void {
     const model = this.model();
     if (!model) {
       return;

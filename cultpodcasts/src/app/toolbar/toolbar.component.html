@@ -3,7 +3,7 @@
     <a routerLink="/" id="site" (click)="onSiteClick()"><img src="/assets/cultpodcasts.svg"
         alt="image"><span>Cult Podcasts</span></a>
     <div id="socialbuttons">
-      <img src="/assets/add-podcast.svg" alt="Add Podcast" class="socialbutton button" (click)="openSubmitPodcast()">
+      <img src="/assets/add-podcast.svg" id="add-podcast" alt="Add Podcast" class="socialbutton button" (click)="openSubmitPodcast()">
       @if (featureSwitchService.IsEnabled(FeatureSwitch.auth0)) {
       @if (showSignedInChrome()) {
       <div class="socialbutton button" [matBadge]="$safeNavigationMigration(disoveryInfo()?.documentCount)"
