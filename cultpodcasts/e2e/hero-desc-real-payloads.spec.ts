@@ -9,11 +9,11 @@ import { catalogueE2eOrigin as appOrigin } from "./catalogue-origin";
  * Real-payload hero description regressions (#703).
  * Documents and YouTube stills were captured from api-preview (D1) for the
  * episodes Jon reproduced on the 5ba62750 preview. Viewports: 1160x800 and
- * 1024x768 (his screenshots) plus 1440x900 (wide overlay / homepage fitWideDesc).
+ * 1024x768 (his screenshots) plus 1440x900 (wide overlay).
  *
  * Previous containment tests used short synthetic copy, a 16x9 stub PNG, and
  * only 1440 — they passed while the real pages broke. These fixtures are the
- * real search + homepage payloads.
+ * real search payloads (homepage payloads supply the stills only; the homepage hero is not part of this change).
  */
 
 const fx = (...parts: string[]) => join(process.cwd(), "e2e/fixtures/hero-desc-real", ...parts);
@@ -93,39 +93,12 @@ async function installFakes(page: Page, opts: { item?: Record<string, unknown>; 
 
 const itemDesc = (page: Page) => page.locator("app-hero-description .hero-desc__text");
 const itemToggle = (page: Page) => page.locator("app-hero-description button.hero-desc__toggle");
-const homeDesc = (page: Page) => page.locator(".billboard__desc");
-const homeToggle = (page: Page) => page.locator("button.billboard__desc-toggle");
 
 async function openItem(page: Page, doc: Record<string, unknown>): Promise<void> {
 	await installFakes(page, { item: doc });
 	await page.goto(podcastPath(String(doc.seriesName), String(doc.id)));
 	await expect(page.locator("h1.episode-hero__title")).toHaveText(String(doc.title));
 	await expect(itemDesc(page)).toBeVisible();
-}
-
-async function goHome(page: Page): Promise<void> {
-	await installFakes(page, { homepage: [gbHome, cherylHome, criticismHome] });
-	await page.goto("/");
-	await expect(page.locator(".billboard__title")).toBeVisible();
-	await page.locator("section.billboard").hover();
-}
-
-async function showHomeSlide(page: Page, title: RegExp): Promise<void> {
-	const n = await page.locator("button.billboard__dot").count();
-	expect(n, "homepage should have billed slides").toBeGreaterThan(0);
-	for (let i = 0; i < n; i++) {
-		await page.evaluate((i) => {
-			document.querySelectorAll<HTMLButtonElement>("button.billboard__dot")[i]?.click();
-		}, i);
-		await page.waitForFunction((i) => {
-			const dots = [...document.querySelectorAll("button.billboard__dot")];
-			return !!dots[i]?.classList.contains("is-active");
-		}, i, { timeout: 5_000 });
-		await page.waitForTimeout(400);
-		const text = (await page.locator(".billboard__title").textContent()) ?? "";
-		if (title.test(text)) return;
-	}
-	throw new Error(`homepage slide not found: ${title}`);
 }
 
 async function clampInfo(page: Page, descSel: string): Promise<{ clamp: number | "none"; overflowPx: number; linesVar: string }> {
@@ -524,104 +497,5 @@ test.describe("real-payload hero description (#703)", () => {
 		expect(artCollapsedAgain.objectPosition).toBe(artBefore.objectPosition);
 		const collapsedAgainPng = decodePng(await page.screenshot({ clip: rightArtClip }));
 		expect(pngMeanAbsDiff(beforePng, collapsedAgainPng), "1440 right-side pixels differed after collapse").toBeLessThanOrEqual(2);
-	});
-
-	test("homepage 1440x900 & 1160x800: expanding the criticism episode keeps the hero art identical in size, framing and pixels", async ({ page }) => {
-		await page.setViewportSize(VP_1440);
-		await goHome(page);
-		await waitFontsAndArt(page, "home");
-		await showHomeSlide(page, /When Criticism Becomes a Spiritual Threat/i);
-		await waitFontsAndArt(page, "home");
-		await expect(homeToggle(page)).toBeVisible();
-		const home1440Before = await measureArtState(page, "home");
-		expect(home1440Before.loaded).toBe(true);
-		if (shots) await page.screenshot({ path: `${shots}/real-home-criticism-1440-collapsed.png` });
-		const homeRightClip = { x: 790, y: 90, width: 620, height: 580 };
-		const homeBeforePng = decodePng(await page.screenshot({ clip: homeRightClip }));
-		await homeToggle(page).click();
-		await expect(homeDesc(page)).toHaveClass(/is-expanded/);
-		if (shots) await page.screenshot({ path: `${shots}/real-home-criticism-1440-expanded.png` });
-		const home1440After = await measureArtState(page, "home");
-		expect(Math.abs(home1440After.billboardH - home1440Before.billboardH)).toBeLessThanOrEqual(1);
-		expectSameBox(home1440Before.stageDocBox, home1440After.stageDocBox, "home stage (1440)");
-		expectSameBox(home1440Before.slotDocBox, home1440After.slotDocBox, "home focus-slot (1440)");
-		expect(home1440After.bgSize).toBe(home1440Before.bgSize);
-		expect(home1440After.bgPosition).toBe(home1440Before.bgPosition);
-		expect(home1440After.objectPosition).toBe(home1440Before.objectPosition);
-		const homeAfterPng = decodePng(await page.screenshot({ clip: homeRightClip }));
-		expect(pngMeanAbsDiff(homeBeforePng, homeAfterPng)).toBeLessThanOrEqual(2);
-
-		await page.setViewportSize(VP_1160);
-		await goHome(page);
-		await waitFontsAndArt(page, "home");
-		await showHomeSlide(page, /When Criticism Becomes a Spiritual Threat/i);
-		await waitFontsAndArt(page, "home");
-		await expect(homeToggle(page)).toBeVisible();
-		const home1160Before = await measureArtState(page, "home");
-		expect(home1160Before.loaded).toBe(true);
-		expect(home1160Before.slotViewportVisiblePx).toBeGreaterThan(200);
-		if (shots) await page.screenshot({ path: `${shots}/real-home-criticism-1160-collapsed.png` });
-		const home1160StatsBefore = pngStats(decodePng(await page.screenshot({ clip: { x: 180, y: 80, width: 800, height: 220 } })));
-		expect(home1160StatsBefore.maxChannel).toBeGreaterThan(40);
-		expect(home1160StatsBefore.meanLuma).toBeGreaterThan(18);
-		await scrollToggleIntoViewMinimally(page, "button.billboard__desc-toggle");
-		await homeToggle(page).click();
-		await expect(homeDesc(page)).toHaveClass(/is-expanded/);
-		if (shots) await page.screenshot({ path: `${shots}/real-home-criticism-1160-expanded.png` });
-		const home1160After = await measureArtState(page, "home");
-		expect(home1160After.slotViewportVisiblePx).toBeGreaterThan(200);
-		const home1160StatsAfter = pngStats(decodePng(await page.screenshot({ clip: { x: 180, y: 80, width: 800, height: 220 } })));
-		expect(home1160StatsAfter.maxChannel).toBeGreaterThan(40);
-		expect(home1160StatsAfter.meanLuma).toBeGreaterThan(18);
-		expect(Math.abs(home1160After.billboardH - home1160Before.billboardH)).toBeLessThanOrEqual(1);
-		expectSameBox(home1160Before.stageDocBox, home1160After.stageDocBox, "home stage (1160)");
-		expectSameBox(home1160Before.slotDocBox, home1160After.slotDocBox, "home focus-slot (1160)");
-		expect(home1160After.bgSize).toBe(home1160Before.bgSize);
-		expect(home1160After.bgPosition).toBe(home1160Before.bgPosition);
-		expect(home1160After.objectPosition).toBe(home1160Before.objectPosition);
-	});
-
-	test("homepage 1024x768: after a long overflowing slide, the short Cheryl Rainfield description has no expander", async ({ page }) => {
-		await page.setViewportSize(VP_1024);
-		await goHome(page);
-		await showHomeSlide(page, /When Criticism Becomes a Spiritual Threat/i);
-		await expect(homeToggle(page)).toBeVisible();
-		await showHomeSlide(page, /Gaslight us the Way Cult did/i);
-		await expect(homeDesc(page)).toContainText(/Cult created personalities who would gaslight us the way cult did/i);
-		if (shots) await page.screenshot({ path: `${shots}/real-home-cheryl-1024.png` });
-		await expect(homeToggle(page), "expander shown for a short Cheryl description that fits the clamp").toHaveCount(0);
-		const info = await clampInfo(page, ".billboard__desc");
-		expect(info.overflowPx, `Cheryl description is not overflowing (${info.overflowPx}px) so the chevron must hide`).toBeLessThanOrEqual(1);
-	});
-
-	test("homepage 1440x900: the short Cheryl Rainfield description has no expander (it fits in 3 of 5 lines)", async ({ page }) => {
-		await page.setViewportSize(VP_1440);
-		await goHome(page);
-		await showHomeSlide(page, /When Criticism Becomes a Spiritual Threat/i);
-		await expect(homeToggle(page)).toBeVisible();
-		await showHomeSlide(page, /Gaslight us the Way Cult did/i);
-		await expect(homeDesc(page)).toContainText(/Cult created personalities who would gaslight us the way cult did/i);
-		if (shots) await page.screenshot({ path: `${shots}/real-home-cheryl-1440.png` });
-		await expect(homeToggle(page), "expander shown for Cheryl's short description at 1440").toHaveCount(0);
-		const info = await clampInfo(page, ".billboard__desc");
-		expect(info.overflowPx).toBeLessThanOrEqual(1);
-	});
-
-	test("1440x900: homepage and episode page use the same clamp and expander for the Surviving Paradise GB update", async ({ page }) => {
-		await page.setViewportSize(VP_1440);
-		await goHome(page);
-		await showHomeSlide(page, /Governing Body Update: More Moldy Food/i);
-		await expect(page.locator(".billboard__title")).toContainText(/Governing Body Update: More Moldy Food/i);
-		if (shots) await page.screenshot({ path: `${shots}/real-home-gb-1440.png` });
-		const home = await clampInfo(page, ".billboard__desc");
-		const homeToggleCount = await homeToggle(page).count();
-
-		await openItem(page, gbSearch);
-		if (shots) await page.screenshot({ path: `${shots}/real-ep-gb-1440.png` });
-		const item = await clampInfo(page, "app-hero-description .hero-desc__text");
-		const itemToggleCount = await itemToggle(page).count();
-
-		expect(home.clamp, `homepage clamp ${home.clamp} (linesVar ${home.linesVar}) vs episode clamp ${item.clamp}`).toEqual(item.clamp);
-		expect(homeToggleCount, `homepage expander count ${homeToggleCount} vs episode ${itemToggleCount}`).toBe(itemToggleCount);
 	});
 });

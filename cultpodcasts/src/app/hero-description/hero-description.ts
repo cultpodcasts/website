@@ -1,9 +1,11 @@
-/**
- * Shared pieces of the hero description expander: the homepage "Now featuring" hero
- * (HERO-DSC-001) and the item page hero (app-hero-description on the episode, film,
- * TV episode and news report pages). Same labels, icons and overflow rule in both.
- */
 
+
+/**
+ * Pieces of the item page hero description expander (app-hero-description, used for D1 hits on
+ * the episode, film, TV episode and news report pages). The labels and icons match the homepage
+ * "Now featuring" hero's expander (HERO-DSC-001), but the homepage does not use this file: it
+ * keeps its own copy, so this change leaves the homepage untouched.
+ */
 /** Accessible name of the description expander. */
 export enum HeroDescToggleLabel {
   Expand = 'Expand description',

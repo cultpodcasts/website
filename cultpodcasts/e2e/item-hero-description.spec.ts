@@ -96,7 +96,7 @@ async function openItem(page: Page, item: Kind, description: string, engine = Se
 	await fakeSearch(page, item, description, engine);
 	await page.goto(item.path(item.id));
 	await expect(page.locator("h1.episode-hero__title")).toHaveText(item.title);
-	await expect(desc(page)).toBeVisible();
+	await expect(engine === SearchEngine.D1 ? desc(page) : page.locator("p.episode-hero__desc")).toBeVisible();
 }
 
 async function lineCount(page: Page): Promise<number> {
@@ -288,9 +288,12 @@ test.describe("item page hero description (#703)", () => {
 		test(`${item.name}: an Azure hit stays unclamped with no expander (#702)`, async ({ page }) => {
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await openItem(page, item, VERY_LONG_DESC, SearchEngine.Azure);
-			await expect(desc(page)).not.toHaveClass(/is-clamped/);
-			await expect(toggle(page)).toHaveCount(0);
-			const text = (await desc(page).textContent()) ?? "";
+			// Not routed through the component: the plain paragraph, exactly as before #703.
+			await expect(page.locator("app-hero-description")).toHaveCount(0);
+			const plain = page.locator("p.episode-hero__desc");
+			await expect(plain).toBeVisible();
+			await expect(page.locator("button.hero-desc__toggle")).toHaveCount(0);
+			const text = (await plain.textContent()) ?? "";
 			expect(text.length, "Azure keeps the 180-character card cap").toBeLessThanOrEqual(180);
 			expect(text.endsWith("\u2026")).toBe(true);
 		});

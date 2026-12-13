@@ -171,19 +171,45 @@ describe('PlayableDetailShellComponent description clamp (#702 / #703)', () => {
     return host as HTMLElement;
   }
 
-  it('renders an Azure hit unclamped with no expander', async () => {
-    const host = await renderDesc(playable(SearchEngine.Azure));
-    expect(host.classList.contains('is-clamped')).toBe(false);
-    expect(host.querySelector('.hero-desc__text')?.textContent).toBe('A short description.');
-    expect(host.querySelector('button.hero-desc__toggle')).toBeNull();
+  /** Non-D1 hits must render exactly as before #703: a plain paragraph, no component host, no extra bindings. */
+  async function renderPlain(result: SearchResult) {
+    const fixture = await renderShell(result, true);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-hero-description')).toBeNull();
+    const desc = root.querySelector('.episode-hero__desc') as HTMLElement;
+    expect(desc).not.toBeNull();
+    return { root, desc };
+  }
+
+  it('renders an Azure hit as the plain paragraph (no component, no expander, no extra attributes)', async () => {
+    const { root, desc } = await renderPlain(playable(SearchEngine.Azure));
+    expect(desc.tagName).toBe('P');
+    expect(desc.textContent).toBe('A short description.');
+    expect(desc.getAttributeNames().filter((n) => !n.startsWith('_ngcontent'))).toEqual(['class']);
+    expect(desc.className).toBe('episode-hero__desc');
+    expect(root.querySelector('button.hero-desc__toggle')).toBeNull();
+    // The billboard and hero carry no expand state or inline locks for a non-D1 hit.
+    const billboard = root.querySelector('.episode-billboard') as HTMLElement;
+    const hero = root.querySelector('.episode-hero') as HTMLElement;
+    expect(billboard.classList.contains('is-desc-expanded')).toBe(false);
+    expect(billboard.hasAttribute('style')).toBe(false);
+    expect(hero.classList.contains('is-desc-expanded')).toBe(false);
+    expect(hero.hasAttribute('style')).toBe(false);
   });
 
-  it('renders a missing-engine hit unclamped (older API deploys)', async () => {
-    const host = await renderDesc(playable());
-    expect(host.classList.contains('is-clamped')).toBe(false);
+  it('renders a missing-engine hit as the plain paragraph (older API deploys)', async () => {
+    const { desc } = await renderPlain(playable());
+    expect(desc.tagName).toBe('P');
+    expect(desc.getAttributeNames().filter((n) => !n.startsWith('_ngcontent'))).toEqual(['class']);
   });
 
-  it('clamps a D1 hit with the homepage hero clamp', async () => {
+  it('keeps the 180-character Azure formatter on the plain paragraph', async () => {
+    const long = { ...playable(SearchEngine.Azure), episodeDescription: 'word '.repeat(100) };
+    const { desc } = await renderPlain(long);
+    expect(desc.textContent!.length).toBeLessThanOrEqual(180);
+  });
+
+  it('clamps a D1 hit with the hero clamp (app-hero-description)', async () => {
     const host = await renderDesc(playable(SearchEngine.D1));
     expect(host.classList.contains('is-clamped')).toBe(true);
     expect(host.querySelector('.hero-desc__text')?.classList.contains('is-clamped')).toBe(true);

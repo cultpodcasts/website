@@ -93,11 +93,15 @@
         }
       </p>
 
-      <!-- Homepage hero clamp + expander for D1's full descriptions; Azure text stays as before (#702). -->
+      <!-- D1 only: the full description with a clamp + expander (#703). Azure / missing engine keep the plain paragraph exactly as before (#702). -->
+      @if (descriptionClamped()) {
       <app-hero-description class="episode-hero__desc"
         [text]="playable().episodeDescription | searchDescription:playable().searchEngine"
-        [clamped]="descriptionClamped()"
+        [clamped]="true"
         (expandedChange)="onDescExpandedChange($event)" />
+      } @else {
+      <p class="episode-hero__desc">{{ playable().episodeDescription | searchDescription:playable().searchEngine }}</p>
+      }
 
       @if (visibleSubjects().length > 0) {
       <div class="episode-hero__subjects" aria-label="Subjects">
