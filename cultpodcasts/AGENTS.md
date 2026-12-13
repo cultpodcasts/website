@@ -25,6 +25,13 @@ ID-token **roles** (`Curator`, `Submitter`, `Admin`) gate SPA UI; access-token *
 - Docs: [`docs/auth0-roles-and-permissions.md`](docs/auth0-roles-and-permissions.md)
 - Submit UX detail: [`docs/submit-url-flows.md`](docs/submit-url-flows.md)
 
+## Review gate (HARD)
+
+`.github/workflows/review-gate.yml` publishes the commit status `review-gate` on every PR head SHA, mirrored byte-identical from RedditPodcastPoster (#1555 / #1754 / #1755; website#763). A head is acceptable only when a trusted account (OWNER, MEMBER or COLLABORATOR) posts a PR comment or review whose rendered text has `Acceptable to merge on head <full 40-char head sha>` on its own line plus substantive review text (200+ characters, 25+ distinct words). The hidden marker and a bare Approve never turn it green; raw HTML beyond the small allow-list fails closed. Pure merge-from-base tips carry an earlier visible acceptance. Only the reviewer posts the verdict and adds `review-acceptable`; the implementor never does. Change the gate here only by re-mirroring RPP.
+
+- Authoritative: `RedditPodcastPoster/AGENTS.md` § Review gate (HARD, #1507 / #1563)
+- Tests: `.github/scripts/review-gate.test.cjs`, `.github/scripts/merge-only-tip.test.cjs` (`node --test '.github/scripts/*.test.cjs'`)
+
 ## Planned catalogue content types epic (not scheduled)
 
 Search cards, facets, and detail routes by `contentKind` (`Episode | TvShowEpisode | Film | NewsReport`). Film = made-as-film one-off (cinema or TV; no parent). Routes: `/podcast/{name}/{shortId}` (unprefixed 22-char id; full GUID URLs 301 once to it), `/film/{slug}/{shortId}`, `/tv/{slug}`, `/tv/{slug}/{shortId}`, `/news/{outlet}` (organisation hub), `/news/{outlet}/{show}` (NewsShow hub, nested under its outlet: RPP #1652; the flat `/news/{show}` is dropped; a second segment that parses as an item id is a desk report, anything else a show: see [docs/series-hub-redirect.md](docs/series-hub-redirect.md)), `/news/{outlet}/{shortId}` (desk report), `/news/{outlet}/{show}/{shortId}` (report under a show). Submit lookup will generalize `parentName` + kind hint (Film: title only) — **planning only** until a phase is explicitly started. Phase 0 sign-off 2026-09-23.
