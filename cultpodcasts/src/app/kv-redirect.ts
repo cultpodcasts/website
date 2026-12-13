@@ -1,4 +1,5 @@
 import { GuidService } from "./guid.service";
+import { isNewsItemId } from "./news-routes";
 
 /** The `redirects` KV binding, narrowed to what the redirect lookup needs. */
 export interface RedirectLookup {
@@ -6,8 +7,10 @@ export interface RedirectLookup {
 }
 
 const podcastPrefix = "/podcast/";
-/** Exact hub paths only: /news/{name} or /tv/{name}, optional trailing slash. Not /{hub}/{name}/{id}, not /film/. */
-const hubPath = /^\/(news|tv)\/([^/]+)\/?$/;
+/** Exact TV hub path: /tv/{name}, optional trailing slash. Not /tv/{name}/{id}, not /film/. */
+const tvHubPath = /^\/tv\/([^/]+)\/?$/;
+/** Any news path under an organisation: /news/{org} plus an optional rest (`/{show}`, `/{show}/{id}`, `/{id}`, ...). */
+const newsPath = /^\/news\/([^/]+)(\/.*)?$/;
 /** A TV item path: /tv/{name}/{id}, optional trailing slash. Only a TV show moved to news redirects these. */
 const tvItemPath = /^\/tv\/([^/]+)\/([^/]+)\/?$/;
 /**
@@ -29,7 +32,9 @@ const guids = new GuidService();
 /**
  * 301 target for a renamed series, or null.
  * - /podcast/{old}[/…] uses KV key `{old}` and keeps the rest of the path (unchanged behaviour).
- * - /news/{old} and /tv/{old} use KV keys `news/{old}` and `tv/{old}`, written by the admin rename (RPP #1053).
+ * - /tv/{old} uses KV key `tv/{old}`, written by the admin rename (RPP #1053).
+ * - /news/{old}[/rest] uses KV key `news/{old}` and keeps the rest of the path; a show segment also reads
+ *   `newsshow/{old}` (RPP #1414): see {@link renamedNewsRedirect}.
  * - A TV show that became a NewsShow (Panorama, #1616 / #1652) has KV key `tv/{old}` with value `news/{org}/{show}`:
  *   /tv/{old} goes to /news/{org}/{show}, and /tv/{old}/{id} to /news/{org}/{show}/{id}. The TV episode short id
  *   is re-prefixed as a news report id (the playable GUID is preserved by the migration), so the move is one hop.
@@ -62,28 +67,82 @@ export async function renamedSeriesRedirect(url: URL, redirects: RedirectLookup)
     return movedToNewsTarget(url, await redirects.get(`tv/${name}`), tvItem[2]);
   }
 
-  const hub = hubPath.exec(url.pathname);
+  const news = newsPath.exec(url.pathname);
+  if (news) {
+    return renamedNewsRedirect(url, redirects, news[1], news[2] ?? "");
+  }
+
+  const hub = tvHubPath.exec(url.pathname);
   if (!hub) {
     return null;
   }
-  const [, kind, encodedName] = hub;
-  const name = decodeName(encodedName);
+  const name = decodeName(hub[1]);
   if (!name) {
     return null;
   }
-  const newName = await redirects.get(`${kind}/${name}`);
-  if (kind === "tv") {
-    const moved = movedToNewsTarget(url, newName, null);
-    if (moved) {
-      return moved;
-    }
+  const newName = await redirects.get(`tv/${name}`);
+  const moved = movedToNewsTarget(url, newName, null);
+  if (moved) {
+    return moved;
   }
   if (!newName || newName === name || newName.includes("/")) {
     return null;
   }
-  const target = new URL(`/${kind}/${encodeURIComponent(newName)}`, new URL("/", url));
+  const target = new URL(`/tv/${encodeURIComponent(newName)}`, new URL("/", url));
   target.search = url.search;
   return target;
+}
+
+/**
+ * /news/{org}[/rest] (RPP #1414). The organisation rename key `news/{old}` redirects every path under it, keeping the
+ * rest byte for byte (as podcasts do). When the rest starts with a show segment (not an item id, so a desk report path
+ * costs no extra read), the show rename key `newsshow/{old}` (org-independent, bare new name) is read in the same
+ * round trip and that segment is rewritten too, in one 301. Reads fail open: an error or a missing binding is "no
+ * rename". Never chained beyond one hop.
+ */
+async function renamedNewsRedirect(url: URL, redirects: RedirectLookup, encodedOrg: string, rest: string): Promise<URL | null> {
+  const org = decodeName(encodedOrg);
+  if (!org) {
+    return null;
+  }
+  const restSegments = rest.split("/"); // "", show, ...remaining
+  const encodedShow = restSegments.length > 1 && restSegments[1] !== "" && !isNewsItemId(restSegments[1]) ? restSegments[1] : null;
+  const show = encodedShow === null ? null : decodeName(encodedShow);
+  const [newOrg, newShow] = await Promise.all([
+    safeGet(redirects, `news/${org}`),
+    show ? safeGet(redirects, `newsshow/${show}`) : null
+  ]);
+  const orgSegment = usableRename(org, newOrg);
+  const showSegment = usableRename(show, newShow);
+  if (orgSegment === null && showSegment === null) {
+    return null;
+  }
+  // `/news/{org}/` has no rest worth keeping: the hub redirect has never kept the trailing slash.
+  let tail = rest === "/" ? "" : rest;
+  if (showSegment !== null) {
+    restSegments[1] = showSegment;
+    tail = restSegments.join("/");
+  }
+  const target = new URL(`/news/${orgSegment ?? encodedOrg}${tail}`, new URL("/", url));
+  target.search = url.search;
+  return target;
+}
+
+/** The encoded replacement segment when a KV value is a usable rename of `name`, else null. */
+function usableRename(name: string | null, value: string | null): string | null {
+  if (!name || !value || !value.trim() || value === name || value.includes("/")) {
+    return null;
+  }
+  return encodeURIComponent(value);
+}
+
+/** KV read that fails open: a rejected read, a synchronous throw or a missing binding is no rename. */
+async function safeGet(redirects: RedirectLookup, key: string): Promise<string | null> {
+  try {
+    return await redirects.get(key);
+  } catch {
+    return null;
+  }
 }
 
 /** Decoded, non-blank route segment, or null for a malformed escape or an empty name. */

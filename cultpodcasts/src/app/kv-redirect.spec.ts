@@ -52,9 +52,9 @@ describe('renamedSeriesRedirect', () => {
     expect(kv.keys).toEqual(['news/Old Desk']);
   });
 
-  it('ignores news item paths, /film/ and other prefixes without a KV read', async () => {
+  it('ignores /film/, /news and other prefixes without a KV read', async () => {
     const kv = store({ 'news/Desk': 'Other', 'film/Desk': 'Other', 'tv/Desk': 'Other' });
-    for (const path of ['/news/Desk/report-1', '/film/Desk', '/news/', '/news', '/subject/Desk']) {
+    for (const path of ['/film/Desk', '/news/', '/news', '/subject/Desk']) {
       expect(await renamedSeriesRedirect(new URL(origin + path), kv)).toBeNull();
     }
     expect(kv.keys).toEqual([]);
@@ -115,7 +115,12 @@ describe('renamedSeriesRedirect: a TV show that became a NewsShow (RPP #1652, ne
     expect(await renamedSeriesRedirect(new URL(`${origin}/tv/Other%20Show`), store3)).toBeNull();
     expect(await renamedSeriesRedirect(new URL(`${origin}/news/BBC%20News/Panorama`), store3)).toBeNull();
     expect(await renamedSeriesRedirect(new URL(`${origin}/news/BBC%20News/Panorama/episode-1`), store3)).toBeNull();
-    expect(store3.keys).toEqual(['tv/Other Show', 'tv/Other Show']);
+    // A nested news path now probes the organisation and show keys (RPP #1414); neither is in this store.
+    expect(store3.keys).toEqual([
+      'tv/Other Show', 'tv/Other Show',
+      'news/BBC News', 'newsshow/Panorama',
+      'news/BBC News', 'newsshow/Panorama'
+    ]);
   });
 
   it('ignores a value that is neither news/{org}/{show} nor the legacy news/{show}, and a malformed escape', async () => {
@@ -144,5 +149,110 @@ describe('renamedSeriesRedirect: the legacy flat news/{show} KV value (transitio
   it('prefers the nested reading when the value has two names', async () => {
     const target = await renamedSeriesRedirect(new URL(`${origin}/tv/bbc-panorama`), store({ 'tv/bbc-panorama': 'news/BBC News/Panorama' }));
     expect(target?.pathname).toBe('/news/BBC%20News/Panorama');
+  });
+});
+
+describe('renamedSeriesRedirect: a renamed organisation keeps the rest of the path; a renamed show is looked up (RPP #1414)', () => {
+  const guids = new GuidService();
+  const playable = '00112233-4455-4677-8899-aabbccddeeff';
+  const reportId = guids.toCatalogueShortId(playable, 'NewsReport');
+  const org = { 'news/Old Org': 'New Org' };
+  const show = { 'newsshow/Old Show': 'New Show' };
+
+  const cases: { name: string; path: string; kv: Record<string, string>; expected: string | null; keys: string[] }[] = [
+    { name: 'org only', path: '/news/Old%20Org', kv: org, expected: '/news/New%20Org', keys: ['news/Old Org'] },
+    { name: 'org/show, org renamed', path: '/news/Old%20Org/Some%20Show', kv: org, expected: '/news/New%20Org/Some%20Show', keys: ['news/Old Org', 'newsshow/Some Show'] },
+    { name: 'org/show/id, org renamed', path: `/news/Old%20Org/Some%20Show/${reportId}`, kv: org, expected: `/news/New%20Org/Some%20Show/${reportId}`, keys: ['news/Old Org', 'newsshow/Some Show'] },
+    { name: 'org/id (desk report), org renamed: no show probe', path: `/news/Old%20Org/${reportId}`, kv: org, expected: `/news/New%20Org/${reportId}`, keys: ['news/Old Org'] },
+    { name: 'org/unprefixed id (desk report): no show probe', path: `/news/Old%20Org/${guids.toBase64(playable)}`, kv: org, expected: `/news/New%20Org/${guids.toBase64(playable)}`, keys: ['news/Old Org'] },
+    { name: 'both renamed, org/show', path: '/news/Old%20Org/Old%20Show', kv: { ...org, ...show }, expected: '/news/New%20Org/New%20Show', keys: ['news/Old Org', 'newsshow/Old Show'] },
+    { name: 'both renamed, org/show/id', path: `/news/Old%20Org/Old%20Show/${reportId}`, kv: { ...org, ...show }, expected: `/news/New%20Org/New%20Show/${reportId}`, keys: ['news/Old Org', 'newsshow/Old Show'] },
+    { name: 'only the show renamed, org kept', path: `/news/Same%20Org/Old%20Show/${reportId}`, kv: show, expected: `/news/Same%20Org/New%20Show/${reportId}`, keys: ['news/Same Org', 'newsshow/Old Show'] },
+    { name: 'only the show renamed, show hub', path: '/news/Same%20Org/Old%20Show', kv: show, expected: '/news/Same%20Org/New%20Show', keys: ['news/Same Org', 'newsshow/Old Show'] },
+    { name: 'neither renamed', path: '/news/Same%20Org/Some%20Show/x', kv: {}, expected: null, keys: ['news/Same Org', 'newsshow/Some Show'] },
+    { name: 'encoded names with ampersand and non-ASCII', path: '/news/Caf%C3%A9%20%26%20Co/Law%20%26%20Order', kv: { 'news/Café & Co': 'Brasserie & Co', 'newsshow/Law & Order': 'Law & Order: SVU' }, expected: '/news/Brasserie%20%26%20Co/Law%20%26%20Order%3A%20SVU', keys: ['news/Café & Co', 'newsshow/Law & Order'] },
+    { name: 'trailing slash after the org only is dropped, as the hub always did', path: '/news/Old%20Org/', kv: org, expected: '/news/New%20Org', keys: ['news/Old Org'] },
+    { name: 'trailing slash after a deeper path is kept', path: '/news/Old%20Org/Some%20Show/', kv: org, expected: '/news/New%20Org/Some%20Show/', keys: ['news/Old Org', 'newsshow/Some Show'] },
+    { name: 'a segment after the id is kept byte for byte', path: `/news/Old%20Org/Some%20Show/${reportId}/extra`, kv: org, expected: `/news/New%20Org/Some%20Show/${reportId}/extra`, keys: ['news/Old Org', 'newsshow/Some Show'] },
+    { name: 'unusable values (blank, same, with a slash) are ignored', path: '/news/A/B', kv: { 'news/A': 'A', 'newsshow/B': 'x/y' }, expected: null, keys: ['news/A', 'newsshow/B'] },
+    { name: 'blank values are ignored', path: '/news/A/B', kv: { 'news/A': '  ', 'newsshow/B': '' }, expected: null, keys: ['news/A', 'newsshow/B'] }
+  ];
+
+  for (const c of cases) {
+    it(`301s once: ${c.name}`, async () => {
+      const kv = store(c.kv);
+      const target = await renamedSeriesRedirect(new URL(origin + c.path), kv);
+      expect(target ? target.pathname : null).toBe(c.expected);
+      expect(kv.keys).toEqual(c.keys);
+    });
+  }
+
+  it('keeps the query string on every path shape', async () => {
+    const kv = store({ ...org, ...show });
+    const target = await renamedSeriesRedirect(new URL(`${origin}/news/Old%20Org/Old%20Show/${reportId}?ref=x&t=1`), kv);
+    expect(target?.href).toBe(`${origin}/news/New%20Org/New%20Show/${reportId}?ref=x&t=1`);
+    const hub = await renamedSeriesRedirect(new URL(`${origin}/news/Old%20Org?ref=x`), store(org));
+    expect(hub?.href).toBe(`${origin}/news/New%20Org?ref=x`);
+  });
+
+  it('does not read the show key for the organisation hub, /news or /news/', async () => {
+    for (const path of ['/news/Old%20Org', '/news', '/news/']) {
+      const kv = store(org);
+      await renamedSeriesRedirect(new URL(origin + path), kv);
+      expect(kv.keys.filter(k => k.startsWith('newsshow/'))).toEqual([]);
+    }
+  });
+
+  it('a malformed escape in the organisation segment is ignored; in the show segment only the show is skipped', async () => {
+    const bad = store(show);
+    expect(await renamedSeriesRedirect(new URL(`${origin}/news/%E0%A4%A/Old%20Show`), bad)).toBeNull();
+    expect(bad.keys).toEqual([]);
+    const kv = store(org);
+    const target = await renamedSeriesRedirect(new URL(`${origin}/news/Old%20Org/%E0%A4%A`), kv);
+    expect(target?.pathname).toBe('/news/New%20Org/%E0%A4%A');
+    expect(kv.keys).toEqual(['news/Old Org']);
+  });
+
+  it('reads both keys in parallel, before either result is awaited', async () => {
+    const started: string[] = [];
+    const lookup: RedirectLookup = {
+      get: key => {
+        started.push(key);
+        return new Promise(() => {});
+      }
+    };
+    void renamedSeriesRedirect(new URL(`${origin}/news/Old%20Org/Old%20Show`), lookup);
+    await Promise.resolve();
+    expect(started).toEqual(['news/Old Org', 'newsshow/Old Show']);
+  });
+
+  it('fails open: a KV error or a missing binding passes the request through', async () => {
+    const throwing: RedirectLookup = { get: () => Promise.reject(new Error('kv down')) };
+    const syncThrowing: RedirectLookup = { get: () => { throw new Error('boom'); } };
+    for (const lookup of [throwing, syncThrowing, undefined as unknown as RedirectLookup]) {
+      expect(await renamedSeriesRedirect(new URL(`${origin}/news/Old%20Org/Old%20Show/${reportId}`), lookup)).toBeNull();
+      expect(await renamedSeriesRedirect(new URL(`${origin}/news/Old%20Org`), lookup)).toBeNull();
+    }
+  });
+
+  it('one failing read does not stop the other from redirecting', async () => {
+    const lookup: RedirectLookup = {
+      get: async key => {
+        if (key.startsWith('newsshow/')) {
+          throw new Error('kv down');
+        }
+        return 'New Org';
+      }
+    };
+    const target = await renamedSeriesRedirect(new URL(`${origin}/news/Old%20Org/Some%20Show`), lookup);
+    expect(target?.pathname).toBe('/news/New%20Org/Some%20Show');
+  });
+
+  it('does not change podcast, tv or film behaviour', async () => {
+    const kv = store({ 'Old Show': 'New Show', 'tv/Old': 'New', 'news/Old': 'x', 'film/Old': 'y' });
+    expect((await renamedSeriesRedirect(new URL(`${origin}/podcast/Old%20Show/e1`), kv))?.pathname).toBe('/podcast/New%20Show/e1');
+    expect((await renamedSeriesRedirect(new URL(`${origin}/tv/Old`), kv))?.pathname).toBe('/tv/New');
+    expect(await renamedSeriesRedirect(new URL(`${origin}/tv/Old/e1`), kv)).toBeNull();
+    expect(await renamedSeriesRedirect(new URL(`${origin}/film/Old/e1`), kv)).toBeNull();
   });
 });
