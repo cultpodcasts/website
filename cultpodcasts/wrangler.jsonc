@@ -16,6 +16,13 @@
           "binding": "redirects",
           "id": "19eea88f0cb14548bcab925238a68cc4"
         }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "Content",
+          "bucket_name": "content",
+          "preview_bucket_name": "content"
+        }
       ]
     },
     "production": {
@@ -27,6 +34,13 @@
           "binding": "redirects",
           "id": "19eea88f0cb14548bcab925238a68cc4"
         }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "Content",
+          "bucket_name": "content",
+          "preview_bucket_name": "content"
+        }
       ]
     }
   },
@@ -34,6 +48,13 @@
     {
       "binding": "redirects",
       "id": "19eea88f0cb14548bcab925238a68cc4"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "Content",
+      "bucket_name": "content",
+      "preview_bucket_name": "content"
     }
   ]
 }

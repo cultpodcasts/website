@@ -4,10 +4,13 @@ import { KVNamespace, R2Bucket } from '@cloudflare/workers-types';
 import bootstrap from "./src/main.server";
 import { isAuthClientOnlyPath } from "./src/app/auth-client-only-path";
 import { renamedSeriesRedirect } from "./src/app/kv-redirect";
+import { serveSitemap } from "./src/app/sitemap-r2";
 
 interface Env {
 	ASSETS: { fetch: typeof fetch };
 	redirects: KVNamespace;
+	/** R2 `content` bucket (sitemap files, website#769). Optional: unbound in local dev. */
+	Content?: R2Bucket;
 }
 
 // We attach the Cloudflare `fetch()` handler to the global scope
@@ -15,6 +18,11 @@ interface Env {
 // See tools/bundle.mjs
 async function workerFetchHandler(request: Request, env: Env) {
 	const url = new URL(request.url);
+
+	const sitemap = await serveSitemap(request, env as Parameters<typeof serveSitemap>[1]);
+	if (sitemap) {
+		return sitemap;
+	}
 
 	console.log("render SSR", url.href);
 	const redirectTarget = await renamedSeriesRedirect(url, env.redirects);
