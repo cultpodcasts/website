@@ -38,7 +38,7 @@ function sitemapEnv(env: Env): SitemapEnv {
 async function workerFetchHandler(request: Request, env: Env) {
 	const url = new URL(request.url);
 
-	// Must stay first: sitemap paths never reach the KV redirect lookup or SSR (pinned in sitemap-r2.spec.ts).
+	// Must stay first: sitemap paths never reach the KV redirect lookup or SSR.
 	const sitemap = await serveSitemap(request, sitemapEnv(env));
 	if (sitemap) {
 		return sitemap;

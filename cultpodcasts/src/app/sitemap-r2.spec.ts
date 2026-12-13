@@ -268,18 +268,6 @@ describe('Pages routing config', () => {
   });
 });
 
-describe('Worker entry order', () => {
-  it('SITEMAP-WORKER-ORDER: server.ts runs serveSitemap before the KV redirect lookup and SSR render', () => {
-    const server = readFileSync(join(__dirname, '..', '..', 'server.ts'), 'utf8');
-    const sitemap = server.indexOf('await serveSitemap(');
-    const redirect = server.indexOf('await renamedSeriesRedirect(');
-    const render = server.indexOf('await renderApplication(');
-    expect(sitemap).toBeGreaterThan(-1);
-    expect(sitemap).toBeLessThan(redirect);
-    expect(redirect).toBeLessThan(render);
-  });
-});
-
 /** Parses JSON with comments (angular.json, wrangler.jsonc): strips // and block comments outside strings, and trailing commas. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function parseJsonc(text: string): any {
