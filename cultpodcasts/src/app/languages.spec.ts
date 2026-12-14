@@ -119,6 +119,8 @@ describe("languages", () => {
     // Codes the full runtime has no own-locale data for are covered by their own spec below.
     const supplementedCodes = Object.keys(SUPPLEMENTARY_LANGUAGE_NAMES).filter(code =>
       new Intl.DisplayNames([code], { type: "language" }).resolvedOptions().locale.split("-")[0] === code);
+    // Guard against the filter failing open: the CLDR-sourced codes must still be compared.
+    expect(supplementedCodes).toEqual(expect.arrayContaining(["ki", "ti", "is", "mk", "nn", "si", "sq", "yi"]));
     const trimmedRealIntl: LanguageDisplayNamesFactory = locale => {
       const lacksLocaleData = supplementedCodes.includes(locale);
       const real = new Intl.DisplayNames([lacksLocaleData ? "en-US" : locale], { type: "language" });
@@ -144,8 +146,13 @@ describe("languages", () => {
       ["ts", "Tsonga (Xitsonga)"]
     ];
 
+    const label = createLanguageLabeler(
+      trimmedIcu(["en"], { en: { ss: "Swati", ts: "Tsonga" } }),
+      SUPPLEMENTARY_LANGUAGE_NAMES
+    );
+
     // Act
-    const labels = cases.map(([code]) => languageLabel(code, "en"));
+    const labels = cases.map(([code]) => label(code, "en"));
 
     // Assert
     expect(labels).toEqual(cases.map(([, expected]) => expected));
