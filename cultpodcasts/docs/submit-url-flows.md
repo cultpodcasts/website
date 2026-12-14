@@ -58,6 +58,8 @@ See also [`streaming-submit-orchestration.md`](./streaming-submit-orchestration.
 
 Name **409** is a **shared podcast name**, not URL membership. Do not confuse the two.
 
+POST `submit-url` also refuses a new organisation, TV show or film whose name is a live redirect source (RPP #1800): **409** `{ message, retryable: false, redirectKey, redirectTarget }` (an object body, never the UUID-array picker) and **503** `{ message, retryable: true }` when the redirect store cannot be read. The dialog shows `message` as plain text (the 503 adds "You can try again." unless the message already says so); `submitUrlErrorDisplay` in `submit-url-rejection.ts`. A 503 without that body stays the generic error.
+
 ## Map
 
 Every valid URL is matched locally, then (optionally) probed, then **one** `POST /submit`. Branching is which probes run, not a different command.

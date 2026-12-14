@@ -4,6 +4,8 @@ import {
   isSubmitUrlLookupRejected,
   submitUrlErrorDisplay,
   submitUrlHttpRejectionMessage,
+  submitUrlRedirectConflictMessage,
+  submitUrlRetryableUnavailableMessage,
   submitUrlLookupRejectionMessage
 } from './submit-url-rejection';
 
@@ -83,5 +85,49 @@ describe('submitUrlHttpRejectionMessage / submitUrlErrorDisplay', () => {
       GENERIC_SUBMIT_URL_ERROR
     );
     expect(submitUrlErrorDisplay(new Error('boom'))).toBe(GENERIC_SUBMIT_URL_ERROR);
+  });
+});
+
+describe('submit-url redirect refusal (RPP #1800)', () => {
+  function err(status: number, body: unknown) {
+    return new HttpErrorResponse({ status, error: body, url: 'https://api.example/submit' });
+  }
+  const refusal = 'The name "Old Show" is a redirect to "New Show" and cannot be created.';
+
+  it('shows the API message for a 409 whose object body carries redirectKey', () => {
+    const error = err(409, { message: `  ${refusal} `, retryable: false, redirectKey: 'tv/old-show', redirectTarget: '/tv/new-show' });
+    expect(submitUrlRedirectConflictMessage(error)).toBe(refusal);
+    expect(submitUrlErrorDisplay(error)).toBe(refusal);
+  });
+
+  it('keeps a 409 UUID array (ambiguous-podcast picker) off the redirect message and generic', () => {
+    const error = err(409, ['3f2b7e1a-0c4d-4b8e-9a51-2d6f7c8e9b10', '8a1c5d2e-7b3f-4e90-a6d4-1c2b3a4f5e60']);
+    expect(submitUrlRedirectConflictMessage(error)).toBeUndefined();
+    expect(submitUrlErrorDisplay(error)).toBe(GENERIC_SUBMIT_URL_ERROR);
+  });
+
+  it('keeps the generic error for a 409 object without redirectKey or without a message', () => {
+    expect(submitUrlErrorDisplay(err(409, { message: refusal }))).toBe(GENERIC_SUBMIT_URL_ERROR);
+    expect(submitUrlErrorDisplay(err(409, { redirectKey: 'tv/old-show', message: '  ' }))).toBe(GENERIC_SUBMIT_URL_ERROR);
+  });
+
+  it('shows the API message and says it can be retried for a 503 with retryable: true', () => {
+    const error = err(503, { message: 'The redirect store could not be read.', retryable: true });
+    expect(submitUrlRetryableUnavailableMessage(error)).toBe('The redirect store could not be read. You can try again.');
+    expect(submitUrlErrorDisplay(error)).toBe('The redirect store could not be read. You can try again.');
+  });
+
+  it('does not repeat retry wording the API message already carries', () => {
+    expect(submitUrlErrorDisplay(err(503, { message: 'Please retry shortly.', retryable: true }))).toBe('Please retry shortly.');
+  });
+
+  it('keeps the generic error for a 503 without a body or without retryable: true', () => {
+    expect(submitUrlErrorDisplay(err(503, null))).toBe(GENERIC_SUBMIT_URL_ERROR);
+    expect(submitUrlErrorDisplay(err(503, 'Service Unavailable'))).toBe(GENERIC_SUBMIT_URL_ERROR);
+    expect(submitUrlErrorDisplay(err(503, { message: 'x', retryable: false }))).toBe(GENERIC_SUBMIT_URL_ERROR);
+  });
+
+  it('keeps the generic error for an unrelated 500, even with a redirectKey or retryable body', () => {
+    expect(submitUrlErrorDisplay(err(500, { message: refusal, redirectKey: 'k', retryable: true }))).toBe(GENERIC_SUBMIT_URL_ERROR);
   });
 });

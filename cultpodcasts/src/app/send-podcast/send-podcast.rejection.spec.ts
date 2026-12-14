@@ -94,4 +94,30 @@ describe('SendPodcastComponent BBC News rejection', () => {
     expect(component.submitError()).toBe(true);
     expect(component.submitErrorMessage()).toBe(GENERIC_SUBMIT_URL_ERROR);
   });
+
+  it('shows the redirect-refusal message (not the picker or generic error) for a 409 carrying redirectKey', async () => {
+    const fixture = TestBed.createComponent(SendPodcastComponent);
+    const component = fixture.componentInstance;
+    const done = component.submit(share);
+    const req = await vi.waitFor(() => http.expectOne(new URL('/submit', environment.api).toString()));
+    req.flush(
+      { message: 'That name is a redirect source.', retryable: false, redirectKey: 'tv/old', redirectTarget: '/tv/new' },
+      { status: 409, statusText: 'Conflict' }
+    );
+    await done;
+    expect(component.submitError()).toBe(true);
+    expect(component.submitErrorMessage()).toBe('That name is a redirect source.');
+    expect(component.conflictDismissed()).toBe(false);
+  });
+
+  it('shows the message with a retry hint for a retryable 503', async () => {
+    const fixture = TestBed.createComponent(SendPodcastComponent);
+    const component = fixture.componentInstance;
+    const done = component.submit(share);
+    const req = await vi.waitFor(() => http.expectOne(new URL('/submit', environment.api).toString()));
+    req.flush({ message: 'Redirects unavailable.', retryable: true }, { status: 503, statusText: 'Service Unavailable' });
+    await done;
+    expect(component.submitError()).toBe(true);
+    expect(component.submitErrorMessage()).toBe('Redirects unavailable. You can try again.');
+  });
 });
