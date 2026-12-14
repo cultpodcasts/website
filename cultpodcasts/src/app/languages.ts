@@ -29,7 +29,13 @@ export const SUPPLEMENTARY_LANGUAGE_NAMES: Readonly<Record<string, Supplementary
   nn: { native: "Norsk nynorsk" },
   si: { native: "සිංහල" },
   sq: { native: "Shqip" },
-  yi: { native: "ייִדיש" }
+  yi: { native: "ייִדיש" },
+  // Southern Bantu languages with no CLDR data in their own locale (Intl answers
+  // in English, so the native name is dropped). Not copied from CLDR: these are
+  // the native names Windows CultureInfo reports (and ISO 639-3 / the RPP
+  // companion cultpodcasts/RedditPodcastPoster#1799 lists), Part of RPP#1793.
+  ss: { native: "siSwati" },
+  ts: { native: "Xitsonga" }
 };
 
 /** Creates `Intl.DisplayNames` for a locale; injectable so tests can simulate trimmed ICU data. */
@@ -146,7 +152,7 @@ export function createLanguageLabeler(
       return null;
     }
     const nativeName = nameIn(base, base, true)
-      ?? (extra?.native ? capitaliseFirst(extra.native, base) : undefined);
+      ?? extra?.native; // verbatim: endonyms such as "siSwati" start lower-case
     if (!nativeName || nativeName.toLowerCase() === viewerName.toLowerCase()) {
       return viewerName;
     }

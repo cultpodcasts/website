@@ -54,7 +54,7 @@ describe("languages", () => {
 
   it("fills a missing native name from the supplementary names", () => {
     // Arrange
-    const label = createLanguageLabeler(fakeRuntime, { xb: { native: "betalingo" } });
+    const label = createLanguageLabeler(fakeRuntime, { xb: { native: "Betalingo" } });
 
     // Act
     const forEnglishViewer = label("xb", "en");
@@ -65,7 +65,7 @@ describe("languages", () => {
 
   it("names a language the runtime does not know from the supplementary names", () => {
     // Arrange
-    const label = createLanguageLabeler(fakeRuntime, { xd: { english: "Deltaish", native: "deltalingo" } });
+    const label = createLanguageLabeler(fakeRuntime, { xd: { english: "Deltaish", native: "Deltalingo" } });
 
     // Act
     const forSpanishViewer = label("xd", "es");
@@ -116,7 +116,9 @@ describe("languages", () => {
 
   it("gives the same labels from the supplementary names as a runtime with full language data", () => {
     // Arrange
-    const supplementedCodes = Object.keys(SUPPLEMENTARY_LANGUAGE_NAMES);
+    // Codes the full runtime has no own-locale data for are covered by their own spec below.
+    const supplementedCodes = Object.keys(SUPPLEMENTARY_LANGUAGE_NAMES).filter(code =>
+      new Intl.DisplayNames([code], { type: "language" }).resolvedOptions().locale.split("-")[0] === code);
     const trimmedRealIntl: LanguageDisplayNamesFactory = locale => {
       const lacksLocaleData = supplementedCodes.includes(locale);
       const real = new Intl.DisplayNames([lacksLocaleData ? "en-US" : locale], { type: "language" });
@@ -133,5 +135,19 @@ describe("languages", () => {
 
     // Assert
     expect(trimmed).toEqual(full);
+  });
+
+  it("shows the native name for languages with no own-locale CLDR data", () => {
+    // Arrange
+    const cases: [string, string][] = [
+      ["ss", "Swati (siSwati)"],
+      ["ts", "Tsonga (Xitsonga)"]
+    ];
+
+    // Act
+    const labels = cases.map(([code]) => languageLabel(code, "en"));
+
+    // Assert
+    expect(labels).toEqual(cases.map(([, expected]) => expected));
   });
 });
