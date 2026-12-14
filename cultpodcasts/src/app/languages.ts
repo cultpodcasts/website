@@ -10,16 +10,23 @@ export const DEFAULT_VIEWER_LOCALE = "en";
 export interface SupplementaryLanguageName {
   /** CLDR English name, used for any viewer when the runtime has no name at all. */
   english?: string;
-  /** CLDR native name (endonym), used when the runtime lacks that locale's data. */
+  /**
+   * Native name (endonym), used when the runtime lacks that locale's data. CLDR, except `ss` and
+   * `ts` (see {@link SUPPLEMENTARY_LANGUAGE_NAMES}).
+   */
   native?: string;
 }
 
 /**
  * Gap-filler for Chromium / Cloudflare workerd, whose ICU data is trimmed
  * (Node and Firefox/Safari ship full CLDR). Only consulted when Intl cannot
- * name the language itself; values are copied from full-ICU CLDR so the label
- * is identical on every runtime. Add a code here only when a supported
- * language shows its bare code or loses its native name in Chrome.
+ * name the language itself. Values are copied from full-ICU CLDR so the label
+ * is identical on every runtime, with one explicit exception: `ss` and `ts`
+ * have no own-locale CLDR data, so their native names come from Windows
+ * CultureInfo (codes per ISO 639-3; RPP #1799) and the label differs from a
+ * full-ICU runtime only if that runtime later gains own data for them. Add a
+ * code here only when a supported language shows its bare code or loses its
+ * native name in Chrome.
  */
 export const SUPPLEMENTARY_LANGUAGE_NAMES: Readonly<Record<string, SupplementaryLanguageName>> = {
   ki: { english: "Kikuyu", native: "Gikuyu" },
@@ -29,7 +36,13 @@ export const SUPPLEMENTARY_LANGUAGE_NAMES: Readonly<Record<string, Supplementary
   nn: { native: "Norsk nynorsk" },
   si: { native: "සිංහල" },
   sq: { native: "Shqip" },
-  yi: { native: "ייִדיש" }
+  yi: { native: "ייִדיש" },
+  // Southern Bantu languages with no CLDR data in their own locale (Intl answers
+  // in English, so the native name is dropped). Not copied from CLDR: these are
+  // the native names Windows CultureInfo reports (and ISO 639-3 / the RPP
+  // companion cultpodcasts/RedditPodcastPoster#1799 lists), Part of RPP#1793.
+  ss: { native: "siSwati" },
+  ts: { native: "Xitsonga" }
 };
 
 /** Creates `Intl.DisplayNames` for a locale; injectable so tests can simulate trimmed ICU data. */
@@ -146,7 +159,7 @@ export function createLanguageLabeler(
       return null;
     }
     const nativeName = nameIn(base, base, true)
-      ?? (extra?.native ? capitaliseFirst(extra.native, base) : undefined);
+      ?? extra?.native; // verbatim: endonyms such as "siSwati" start lower-case
     if (!nativeName || nativeName.toLowerCase() === viewerName.toLowerCase()) {
       return viewerName;
     }

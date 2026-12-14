@@ -15,7 +15,9 @@ for any ISO 639 code at runtime with `Intl.DisplayNames`: the name in the visito
 the language's own name ("Spanish (Español)" for an English visitor, "Inglés (English)" for a Spanish
 visitor), or a single name when they match. Region subtags fall back to the base language; unknown
 codes show the raw code. A small CLDR-sourced `SUPPLEMENTARY_LANGUAGE_NAMES` map fills gaps in
-Chromium / Cloudflare workerd's trimmed ICU data only. The visitor locale comes from
+Chromium / Cloudflare workerd's trimmed ICU data, plus two Southern Bantu native names (`ss`, `ts`)
+that CLDR has no own-locale data for (sourced from Windows CultureInfo, #771). The visitor locale
+comes from
 `ViewerLocaleService` (`cultpodcasts/src/app/viewer-locale.ts`): `en` on the server and for the first
 client render (so hydration matches), then `navigator.languages[0]` after the first browser render.
 
