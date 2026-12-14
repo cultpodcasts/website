@@ -60,7 +60,11 @@ body {
   font-family: 'Twemoji Country Flags', var(--cp-font-ui);
 }
 
-.curator-card__meta {
+/* Date / duration line + language flag on every curator card (episode, film, TV episode,
+   news report). Material's `.mat-mdc-card-subtitle { display: block }` is injected after this
+   sheet at runtime, so a bare `.curator-card__meta` lost and the gap never applied (#759):
+   the second class lifts specificity above it. */
+.mat-mdc-card-subtitle.curator-card__meta {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
