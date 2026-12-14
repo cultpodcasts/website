@@ -91,6 +91,20 @@ Does **not** include admin-only ops (search reindex, homepage R2 publish, title-
 
 ---
 
+### `read:mcp`
+
+**Purpose:** Read-only MCP tools on the Api Worker (Api#359). Held only by the M2M client **`mcp-read-tools`** (`client_credentials`, audience: the Api `https://api.cultpodcasts.com/`). Not a user permission: no SPA scope, no UI role. The Auth0 permission, an `MCP Reader` role (assigned to nobody) and the client are created by Terraform in cultpodcasts/Api#373 (open at the time of writing); until that is applied no token carries `read:mcp` and every call is 403.
+
+| Layer | Gate |
+|-------|------|
+| **Worker** | `mcpReadRefusal` (`Api/src/mcpReadAccess.ts`): `POST /mcp`, `GET /search/lookup/episode/{service}/{id}` and `GET /search/docs/{id}`. Missing or invalid token: **401**. A person's token (even carrying `read:mcp`) or an M2M token without `read:mcp`: **403**. `admin` and `curate` do **not** grant access. |
+| **Azure** | None: the tools read the D1 search index, not the Azure proxies. |
+| **UI** | None. |
+
+See Api [`docs/mcp-read-tools.md`](../../../Api/docs/mcp-read-tools.md).
+
+---
+
 ### `supervise`
 
 **Purpose:** Review staged submissions that a supervised curator (`curate:supervised`) put up for approval (RPP #1685; behind `submitStaging:Enabled`, off by default). The same permission also gates Worker discovery review: see [Supervised discovery (Oct 2026)](#supervised-discovery-oct-2026).
@@ -172,6 +186,7 @@ Per-feature token requests:
 | **`submit`** / Azure submit | `GET /submit/lookup`, `POST /submit` when JWT has **`submit` or `curate`** (`canCallAzureSubmitBackend`). |
 | **`curate`** | `/discovery-curation`, `/episode/*`, `/episodes/outgoing`, `/podcast/*` (most), `/subject/*`, `/person/*`, `/publish` (catalogue), `/hero-curation/*`, `/flairs`, `/people`, `/subjects` (curator variants), `/languages` (with admin), proxy to Azure submit when curate present |
 | **`admin`** | `/searchindex/run`, `/publish/homepage`, `/supported-languages*`, `/title-casing-rules/*`, `/discovery-schedule`, `/pushsubscription`, `/podcast/name/:name`, `DELETE /episode/*` |
+| **`read:mcp`** (M2M only) | `POST /mcp`, `GET /search/lookup/episode/{service}/{id}`, `GET /search/docs/{id}` (`mcpReadRefusal`, `mcpReadAccess.ts`) |
 | **Auth only (`sub`)** | `/bookmarks`, `/bookmark/:episodeId` |
 | **Public** | `/homepage`, `/search`, `/pagedetails/*`, `/og-image`, `/public/episode/:id`, unsigned `POST /submit` (D1) |
 
@@ -295,6 +310,7 @@ Existing sessions need an **interactive re-login** to pick up the new login scop
 | [preview-production-secrets.md](./preview-production-secrets.md) | Pages env vars / Auth0 client IDs |
 | [worker-secrets.md](../../../Api/docs/worker-secrets.md) | Worker secrets for Azure proxy endpoints |
 | [Api `hasPermission.ts`](../../../Api/src/hasPermission.ts) | Worker permission helper |
+| [Api `mcp-read-tools.md`](../../../Api/docs/mcp-read-tools.md) | `read:mcp` M2M client, `POST /mcp` and the two search read routes |
 | [Api `submitAccess.ts`](../../../Api/src/submitAccess.ts) | Submit Azure gate (`submit` or `curate`) |
 | [RPP `docs/index-removed.md`](../../../cultpodcasts/RedditPodcastPoster/docs/index-removed.md) | Index-removed semantics; SPA Admin UI vs curator API PATCH |
 
