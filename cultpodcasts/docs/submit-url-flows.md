@@ -58,7 +58,10 @@ See also [`streaming-submit-orchestration.md`](./streaming-submit-orchestration.
 
 Name **409** is a **shared podcast name**, not URL membership. Do not confuse the two.
 
-POST `submit-url` also refuses a new organisation, TV show or film whose name is a live redirect source (RPP #1800): **409** `{ message, retryable: false, redirectKey, redirectTarget }` (an object body, never the UUID-array picker) and **503** `{ message, retryable: true }` when the redirect store cannot be read. The dialog shows `message` as plain text (the 503 adds "You can try again." unless the message already says so); `submitUrlErrorDisplay` in `submit-url-rejection.ts`. A 503 without that body stays the generic error.
+POST `submit-url` also refuses a new organisation, TV show or film whose name is a live redirect source (RPP #1800). RPP answers **409** `{ message, retryable: false, redirectKey, redirectTarget }` (an object body, never the UUID-array picker) and **503** `{ message, retryable: true }` when the redirect store cannot be read. The browser calls the Cloudflare Api Worker, whose submit proxy (`Api` `src/submit.ts`) forwards only `[400, 404, 409, 422]`; `src/proxyToAzure.ts` rewrites any other non-success upstream status to a Worker 500 `{ error: "Error" }` (and `submit.ts` retries once on an upstream 502/503 first). So:
+
+- **409 works end to end now:** the dialog shows `message` as plain text (`submitUrlErrorDisplay` in `submit-url-rejection.ts`).
+- **503 works once cultpodcasts/Api#380 lands** (forward a retryable 503 through the submit proxy). Until then the Worker returns a generic 500 and the dialog shows the generic error. The website code already shows the `message` plus "You can try again." (unless the message already says retry) for a 503 `{ message, retryable: true }`; a 503 without that body stays generic.
 
 ## Map
 

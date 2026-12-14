@@ -110,7 +110,7 @@ describe('SendPodcastComponent BBC News rejection', () => {
     expect(component.conflictDismissed()).toBe(false);
   });
 
-  it('shows the message with a retry hint for a retryable 503', async () => {
+  it('contract (status 503, body retryable true, flushed directly, not via the Worker): shows the message with a retry hint', async () => {
     const fixture = TestBed.createComponent(SendPodcastComponent);
     const component = fixture.componentInstance;
     const done = component.submit(share);

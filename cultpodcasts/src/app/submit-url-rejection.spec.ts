@@ -111,7 +111,7 @@ describe('submit-url redirect refusal (RPP #1800)', () => {
     expect(submitUrlErrorDisplay(err(409, { redirectKey: 'tv/old-show', message: '  ' }))).toBe(GENERIC_SUBMIT_URL_ERROR);
   });
 
-  it('shows the API message and says it can be retried for a 503 with retryable: true', () => {
+  it('contract (status 503, body retryable true, not via the Worker): shows the API message and says it can be retried', () => {
     const error = err(503, { message: 'The redirect store could not be read.', retryable: true });
     expect(submitUrlRetryableUnavailableMessage(error)).toBe('The redirect store could not be read. You can try again.');
     expect(submitUrlErrorDisplay(error)).toBe('The redirect store could not be read. You can try again.');
@@ -121,7 +121,7 @@ describe('submit-url redirect refusal (RPP #1800)', () => {
     expect(submitUrlErrorDisplay(err(503, { message: 'Please retry shortly.', retryable: true }))).toBe('Please retry shortly.');
   });
 
-  it('keeps the generic error for a 503 without a body or without retryable: true', () => {
+  it('contract (status 503 as delivered directly): keeps the generic error without a body or without retryable true', () => {
     expect(submitUrlErrorDisplay(err(503, null))).toBe(GENERIC_SUBMIT_URL_ERROR);
     expect(submitUrlErrorDisplay(err(503, 'Service Unavailable'))).toBe(GENERIC_SUBMIT_URL_ERROR);
     expect(submitUrlErrorDisplay(err(503, { message: 'x', retryable: false }))).toBe(GENERIC_SUBMIT_URL_ERROR);
