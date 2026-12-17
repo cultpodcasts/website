@@ -4,10 +4,24 @@ Your project has automated Android APK and iOS IPA builds running on GitHub Acti
 
 ## How It Works
 
-**Automatic builds on every push to `main`:**
-- Android APK built on Ubuntu runner (10-15 min)
-- iOS IPA built on macOS runner (15-20 min)
-- Artifacts available in GitHub Actions tab
+Everything is one workflow, `.github/workflows/mobile-build.yml` (`Build Mobile Apps`).
+
+**Pull requests** touching the app paths run `build-android` (web build only, no secrets) and `build-ios` (debug simulator build).
+
+**Android release (`release-android`)**: the app is a Bubblewrap Trusted Web Activity that loads the live site, so
+website content changes do not need a new app. It runs on:
+- a manual **Run workflow** (`workflow_dispatch`) on `main`, or
+- a push to `main` that changes the Android shell: `cultpodcasts/bubblewrap.json`, `cultpodcasts/build-apk.sh`,
+  `cultpodcasts/tools/create-twa-manifest.js`, `cultpodcasts/tools/build-version.cjs` or the workflow file itself
+  (the `android-changes` job decides). Changes under `cultpodcasts/src/**` do not trigger it.
+
+It builds the signed APK and AAB (10-15 min), uploads them as an artifact and publishes them to GitHub Releases.
+
+**Google Play upload** happens only when you dispatch the workflow on `main` with `publish_to_play` ticked
+(default off). It uploads the AAB to the **internal testing** track as a **draft** release, using the
+`PLAY_STORE_KEY` secret. A push or merge never uploads to Play.
+
+**iOS release (`release-ios`)** (macOS runner, 15-20 min) still runs on every push to `main` that touches the app paths.
 
 **Release builds on version tag:**
 ```bash
@@ -19,11 +33,11 @@ git push origin v1.0.0
 
 ## Access Your Builds
 
-**Development builds (every push):**
+**Workflow artifacts:**
 1. Go to GitHub repo → **Actions** tab
 2. Click your workflow run
 3. Scroll to **Artifacts** section
-4. Download `cultpodcasts-apk` or `cultpodcasts-ios-debug`
+4. Download `cultpodcasts-apk-v<version>` or `cultpodcasts-ios-debug`
 
 **Release builds (version tags):**
 1. Go to GitHub repo → **Releases** tab
@@ -36,12 +50,13 @@ git push origin v1.0.0
 ```json
 {
   "name": "Cult Podcasts",
-  "packageId": "com.cultpodcasts.app",
+  "appId": "com.cultpodcasts.twa",
+  "packageId": "com.cultpodcasts.twa",
   "appVersionName": "1.0.0",
   "appVersionCode": 1
 }
 ```
-- `packageId`: Unique app identifier (used on Google Play)
+- `packageId`: Unique app identifier (used on Google Play). It is `com.cultpodcasts.twa`, matching `src/.well-known/assetlinks.json`, and cannot change once the first upload reaches Play. (`com.cultpodcasts.app` is only the iOS/Cordova bundle id in the workflow.)
 - `appVersionName` / `appVersionCode`: ignored in CI. `tools/create-twa-manifest.js` sets them at build time from `tools/build-version.cjs` (`<base>+<sha7>`, and 100000 + the workflow run number). See "Version Management".
 
 ### iOS (`ExportOptions.plist`)
@@ -73,18 +88,20 @@ base64 cultpodcasts.keystore > keystore.b64
 ```
 
 **3. Add GitHub Secrets** (Settings → Secrets and variables → Actions):
-- `ANDROID_KEYSTORE_BASE64` - Base64 encoded keystore
+- `JAVA_KEYSTORE` - Base64 encoded keystore
 - `ANDROID_KEYSTORE_PASSWORD` - Keystore password
 - `ANDROID_KEY_ALIAS` - Key alias (cultpodcasts)
 - `ANDROID_KEY_PASSWORD` - Key password
 
-**4. Enable signing in workflow:**
-Edit `.github/workflows/android-build.yml` and uncomment the signing section (search for "Decode and set up keystore").
+The `release-android` job already decodes the keystore and signs; there is nothing to uncomment.
 
-**5. Upload to Play Store:**
-- Create service account in [Google Cloud Console](https://console.cloud.google.com)
-- Enable Play Developer API
-- Add `PLAY_STORE_KEY` secret (base64 encoded JSON key)
+**4. Upload to Play Store:**
+- Enrol in Play App Signing and register this keystore as the **upload** key. Add Play's app-signing SHA-256
+  (Play Console → App integrity) to `src/.well-known/assetlinks.json` next to the existing fingerprint.
+- Create a service account in [Google Cloud Console](https://console.cloud.google.com), enable the Google Play
+  Android Developer API and grant it Release manager on this app only in Play Console.
+- Add the `PLAY_STORE_KEY` secret (the service-account JSON as plain text, not base64).
+- Run the workflow on `main` with `publish_to_play` ticked. The AAB goes to the internal testing track as a draft.
 
 ### iOS - App Store Connect
 
@@ -123,17 +140,11 @@ Edit `.github/workflows/ios-build.yml` and uncomment the signing section (search
 
 ## Workflows
 
-### `.github/workflows/android-build.yml`
-- Triggers: Push to `main`, manual dispatch, version tags
-- Runs: Ubuntu Linux
-- Tool: Bubblewrap
-- Output: APK artifact
-
-### `.github/workflows/ios-build.yml`
-- Triggers: Push to `main`, manual dispatch, version tags
-- Runs: macOS
-- Tool: Xcode
-- Output: IPA artifact (debug and release)
+### `.github/workflows/mobile-build.yml`
+- `build-android` (pull requests): Ubuntu, web build only
+- `android-changes` (push to `main`): decides whether the Android shell changed
+- `release-android`: Ubuntu, Bubblewrap (pinned image 1.28.1 by digest); manual dispatch, or a push to `main` that changed the Android shell; output APK + AAB, optional Play internal-track draft upload (`publish_to_play`)
+- `build-ios` (pull requests) and `release-ios` (push to `main`, manual dispatch): macOS, Xcode; output IPA artifact (debug and release)
 
 ## Troubleshooting
 
@@ -182,14 +193,13 @@ the workflow's `name:` is safe. The offset of 100000 is above the old scheme's l
 
 ## Next Steps
 
-1. **Test a build:** Push to `main` and check Actions tab
+1. **Test a build:** Run the workflow on `main` (Actions → Build Mobile Apps → Run workflow) and check the Actions tab
 2. **Create a release:** `git tag -a v1.0.0 && git push origin v1.0.0`
 3. **For distribution:** Add signing secrets per section above
 4. **Upload to stores:** Follow Play Store / App Store upload instructions
 
 ## Files
 
-- `.github/workflows/android-build.yml` - Android CI/CD
-- `.github/workflows/ios-build.yml` - iOS CI/CD
+- `.github/workflows/mobile-build.yml` - Android and iOS CI/CD
 - `bubblewrap.json` - Android config
 - `ExportOptions.plist` - iOS config
