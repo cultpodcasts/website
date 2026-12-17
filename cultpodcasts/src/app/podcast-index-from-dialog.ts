@@ -18,6 +18,8 @@ export type OpenPodcastIndexOptions = {
   backlog?: boolean;
   /** With `backlog`: POST `{ "requirePreview": true }` (a confirm of a kept preview). Default false = POST `{}`. */
   requirePreview?: boolean;
+  /** With `backlog`: do not POST, only watch the running backlog-confirm job (resume/inspect, RPP #1668). */
+  watchJob?: boolean;
 };
 
 /** Opens the curator Index progress dialog for a podcast. Hub Index omits backlog; Edit/Add pass `{ backlog: true }`. */
@@ -30,7 +32,8 @@ export function openPodcastIndexDialog(
     kind: 'podcast',
     name: podcastName,
     ...(options?.backlog ? { backlog: true } : {}),
-    ...(options?.backlog && options.requirePreview ? { requirePreview: true } : {})
+    ...(options?.backlog && options.requirePreview ? { requirePreview: true } : {}),
+    ...(options?.backlog && options.watchJob ? { watchJob: true } : {})
   };
   return dialog.open<IndexDialogComponent, IndexDialogData, PodcastIndexDialogResult>(
     IndexDialogComponent,
@@ -70,24 +73,41 @@ export function confirmAndIndexPodcastBacklog(
       if (!confirmed) {
         return;
       }
+      const run = (dialogOptions: OpenPodcastIndexOptions) =>
+        openPodcastIndexDialog(dialog, podcastName, { backlog: true, ...dialogOptions })
+          .afterClosed()
+          .subscribe(result => {
+            notifyPodcastIndexDialogResult(
+              snackBar,
+              result,
+              episodeIds => {
+                options?.onBeforeReviewNavigate?.();
+                void router.navigate(['/episodes', JSON.stringify(episodeIds)]);
+              },
+              // An expired preview: the snackbar's "Count again" reopens the confirmation, which re-counts first.
+              () => confirmAndIndexPodcastBacklog(dialog, snackBar, router, podcastName, options),
+              {
+                // A Failed job keeps its progress: confirming the same preview again resumes it. If the hand-off is
+                // gone the Api answers 409 previewExpired and the snackbar offers Count again.
+                onResume: () => run({ requirePreview: confirmed.requirePreview }),
+                // 409 indexingInProgress: a job is already running (e.g. after a reload); watch its status.
+                onCheckProgress: () => run({ watchJob: true })
+              }
+            );
+          });
       // A confirm of a kept preview must use it (409 previewExpired when it expired); the "Count unavailable - index
       // anyway" confirm has no preview, so it posts `{}` and the function discovers for itself.
-      openPodcastIndexDialog(dialog, podcastName, { backlog: true, requirePreview: confirmed.requirePreview })
-        .afterClosed()
-        .subscribe(result => {
-          notifyPodcastIndexDialogResult(
-            snackBar,
-            result,
-            episodeIds => {
-              options?.onBeforeReviewNavigate?.();
-              void router.navigate(['/episodes', JSON.stringify(episodeIds)]);
-            },
-            // An expired preview: the snackbar's "Count again" reopens the confirmation, which re-counts first.
-            () => confirmAndIndexPodcastBacklog(dialog, snackBar, router, podcastName, options)
-          );
-        });
+      run({ requirePreview: confirmed.requirePreview });
     });
 }
+
+/** Snackbar actions for a backlog-confirm job (RPP #1668). */
+export type BacklogJobSnackbarActions = {
+  /** Failed job: confirm again to resume from the saved progress. */
+  onResume?: () => void;
+  /** Already running (409 indexingInProgress): open the dialog in watch mode. */
+  onCheckProgress?: () => void;
+};
 
 /**
  * Snackbar for Index dialog closes that are not hub `updated` + Review navigation:
@@ -101,9 +121,32 @@ export function notifyPodcastIndexDialogResult(
   snackBar: MatSnackBar,
   result: PodcastIndexDialogResult | undefined,
   onReview?: (episodeIds: string[]) => void,
-  onRecount?: () => void
+  onRecount?: () => void,
+  backlogActions?: BacklogJobSnackbarActions
 ): void {
   if (!result) {
+    return;
+  }
+  if (result.backlogInBackground) {
+    snackBar.open(
+      'The backlog index continues in the background. Choose Index backlog again to check its progress.',
+      'Ok',
+      { duration: 10000 }
+    );
+    return;
+  }
+  if (result.noBacklogJob) {
+    snackBar.open('No backlog index is running for this podcast.', 'Ok', { duration: 10000 });
+    return;
+  }
+  if (result.backlogFailed) {
+    const message = backlogFailedSnackbarMessage(result);
+    if (backlogActions?.onResume) {
+      const ref = snackBar.open(message, 'Resume', { duration: 20000 });
+      ref.onAction().subscribe(() => backlogActions.onResume!());
+      return;
+    }
+    snackBar.open(message, 'Ok', { duration: 20000 });
     return;
   }
   if (result.updated) {
@@ -126,6 +169,11 @@ export function notifyPodcastIndexDialogResult(
     return;
   }
   if (result.alreadyRunning) {
+    if (backlogActions?.onCheckProgress) {
+      const ref = snackBar.open('Podcast indexing already running. Try again shortly.', 'Check progress', { duration: 10000 });
+      ref.onAction().subscribe(() => backlogActions.onCheckProgress!());
+      return;
+    }
     snackBar.open('Podcast indexing already running. Try again shortly.', 'Ok', { duration: 10000 });
     return;
   }
@@ -149,11 +197,27 @@ export function notifyPodcastIndexDialogResult(
   }
 }
 
+/** Failed backlog job: where it stopped plus the Api's reason, which already says progress is kept. */
+export function backlogFailedSnackbarMessage(result: PodcastIndexDialogResult): string {
+  const job = result.backlogJob;
+  const where = job && job.total > 0
+    ? `The backlog index stopped after ${job.processed} of ${job.total} episodes (${job.saved} saved).`
+    : 'The backlog index failed.';
+  return typeof result.message === 'string' && result.message.trim().length > 0
+    ? `${where} ${result.message}`
+    : `${where} Resume to continue from where it stopped.`;
+}
+
 /** Success snackbar: Api usedPreview note when present; otherwise the usual Indexed + count line. */
 export function podcastIndexedSnackbarMessage(
   result: PodcastIndexDialogResult,
   episodeCount: number
 ): string {
+  if (result.backlogJob) {
+    const saved = result.backlogJob.saved;
+    return `Backlog indexed. ${saved} episode${saved === 1 ? '' : 's'} saved`
+      + (result.backlogJob.total > 0 ? ` of ${result.backlogJob.total}` : '');
+  }
   if (result.usedPreview) {
     if (typeof result.message === 'string' && result.message.trim().length > 0) {
       return result.message;

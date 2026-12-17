@@ -5,6 +5,14 @@
     @if (isSending()) {
     <mat-spinner style="margin:0 auto;" mode="indeterminate"></mat-spinner>
     }
+    @if (isPollingJob()) {
+    <p>{{ progressLabel() }}</p>
+    @if (jobStatus(); as job) {
+    @if (job.totalEpisodes > 0) {
+    <mat-progress-bar mode="determinate" [value]="(job.processedEpisodes / job.totalEpisodes) * 100"></mat-progress-bar>
+    }
+    }
+    }
     @if (sendError()) {
     <div>
         <p>An error occured indexing {{ subject().toLowerCase() }}</p>
@@ -16,5 +24,9 @@
 @if (sendError()) {
 <mat-dialog-actions>
     <button mat-raised-button (click)="close()">Close</button>
+</mat-dialog-actions>
+} @else if (isPollingJob()) {
+<mat-dialog-actions>
+    <button mat-raised-button (click)="closeKeepRunning()">Close (keeps running)</button>
 </mat-dialog-actions>
 }

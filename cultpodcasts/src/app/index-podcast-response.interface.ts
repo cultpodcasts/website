@@ -25,8 +25,23 @@ export interface PodcastIndexDialogResult {
      * for 10 minutes). The curator must count the backlog again before indexing (RPP #1656).
      */
     previewExpired?: boolean;
-    /** The Api's own words when present (`previewExpired` 409; TimedOut 504; success usedPreview note). */
+    /** The Api's own words when present (`previewExpired` 409; TimedOut 504; success usedPreview note; job `failureReason`). */
     message?: string;
+    /** Final counts of a backlog-confirm job (RPP #1668): with `updated` when Completed, with `backlogFailed` when Failed. */
+    backlogJob?: BacklogJobCounts;
+    /** The backlog-confirm job Failed; progress is kept and a new confirm of the same preview resumes it (RPP #1668). */
+    backlogFailed?: boolean;
+    /** The curator closed the dialog while the job was still running; it continues on the Api. */
+    backlogInBackground?: boolean;
+    /** The status route found no backlog-confirm job (Idle: never started or its 7-day ttl passed). */
+    noBacklogJob?: boolean;
+}
+
+/** Counts a backlog-confirm job reports (`IndexPodcastBacklogJobStatusResponse`). */
+export interface BacklogJobCounts {
+    total: number;
+    processed: number;
+    saved: number;
 }
 
 /**
