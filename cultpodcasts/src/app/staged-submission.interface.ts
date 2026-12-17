@@ -1,3 +1,5 @@
+import type { StagedSubmissionDto } from '@cultpodcasts/contracts';
+
 /**
  * Wire shapes of the staged-submission commands the Add dialog sends and reads (RPP #1211, Api #351 / #352).
  * The read model, `StagedSubmissionDto`, comes from `@cultpodcasts/contracts`. The commit request, the command
@@ -76,3 +78,19 @@ export interface StagedBulkItemOutcome {
 
 /** `POST /staged-submissions/{id}/approve` and `/return` answer the commit outcome shape (`Committed`, `Returned`, ...). */
 export type StagedSupervisorOutcome = StagedCommitOutcome;
+
+/**
+ * Who staged an item (RPP #1867, Api #400): the opaque Auth0 subject and the permission it submitted under (`curate`,
+ * `curate:supervised` or `submit`). The server sends it only to callers who read any subject's items (`curate`,
+ * `curate:supervised`, `supervise`) and omits it for a submit-only caller, so it is always optional.
+ */
+export interface StagedSubmittedBy {
+  subject: string;
+  permission: string;
+}
+
+/**
+ * `StagedSubmissionDto` plus `submittedBy`. PREREQUISITE: a `@cultpodcasts/contracts` older than the release carrying
+ * `submittedBy` lacks it, so it is added here; once the bump lands this intersection is a no-op and can be dropped.
+ */
+export type StagedSubmissionRead = StagedSubmissionDto & { submittedBy?: StagedSubmittedBy | null };

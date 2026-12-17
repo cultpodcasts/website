@@ -61,6 +61,15 @@
         <p class="pending-row__meta">
           Created {{ ukDateTime(item.createdAt) }} · Expires {{ ukDateTime(item.expiresAt) }}
         </p>
+        @if (showSubmitter()) {
+        <p class="pending-row__submitter">
+          <span class="submitter-heading">Submitter:</span>
+          <span class="submitter-subject" [attr.title]="submitterPermissionLabel(item) || null">{{ submitterLabel(item) }}</span>
+          @if (submitterPermissionLabel(item); as permission) {
+          <span class="submitter-permission">({{ permission }})</span>
+          }
+        </p>
+        }
         @if (item.returns.length > 0) {
         <p class="pending-row__returned">Returned by a supervisor: {{ item.returns[item.returns.length - 1].reason }}</p>
         }
