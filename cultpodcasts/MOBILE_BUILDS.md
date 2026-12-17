@@ -23,13 +23,7 @@ It builds the signed APK and AAB (10-15 min), uploads them as an artifact and pu
 
 **iOS release (`release-ios`)** (macOS runner, 15-20 min) still runs on every push to `main` that touches the app paths.
 
-**Release builds on version tag:**
-```bash
-git tag -a v1.0.0 -m "Release 1.0.0"
-git push origin v1.0.0
-```
-- Builds APK and IPA
-- Auto-uploads to GitHub Releases
+**Version tags are an output, not a trigger.** The workflow has no `tags:` trigger, so pushing a tag builds nothing. A successful `release-android` run creates the semver tag `v<base>-<sha7>` itself and publishes a GitHub Release (plus the `android-latest` pre-release) with the APK and AAB. That release is created **before** the optional Play upload, so a failed upload leaves a GitHub Release behind.
 
 ## Access Your Builds
 
@@ -39,10 +33,10 @@ git push origin v1.0.0
 3. Scroll to **Artifacts** section
 4. Download `cultpodcasts-apk-v<version>` or `cultpodcasts-ios-debug`
 
-**Release builds (version tags):**
+**Android releases (created by `release-android`):**
 1. Go to GitHub repo → **Releases** tab
-2. Click your version (v1.0.0, etc)
-3. Download APK and IPA files
+2. Click the release `Android v<base>-<sha7>` (or `android-latest`)
+3. Download the APK and AAB
 
 ## Configuration
 
@@ -194,7 +188,7 @@ the workflow's `name:` is safe. The offset of 100000 is above the old scheme's l
 ## Next Steps
 
 1. **Test a build:** Run the workflow on `main` (Actions → Build Mobile Apps → Run workflow) and check the Actions tab
-2. **Create a release:** `git tag -a v1.0.0 && git push origin v1.0.0`
+2. **Create a release:** run `release-android` (dispatch, or push an Android shell change to `main`); it creates the tag and GitHub Release itself
 3. **For distribution:** Add signing secrets per section above
 4. **Upload to stores:** Follow Play Store / App Store upload instructions
 

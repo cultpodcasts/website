@@ -246,8 +246,16 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
 
       - name: Decode Android Keystore
+        env:
+          PUBLISH_TO_PLAY: ${{ inputs.publish_to_play }}
+          JAVA_KEYSTORE_SET: ${{ secrets.JAVA_KEYSTORE != '' }}
         run: |
           cd cultpodcasts
+          # Fail fast: never let an unsigned AAB get as far as the Play upload.
+          if [ "$PUBLISH_TO_PLAY" = "true" ] && [ "$JAVA_KEYSTORE_SET" != "true" ]; then
+            echo "::error::publish_to_play was requested but the JAVA_KEYSTORE secret is not set."
+            exit 1
+          fi
           if [ ! -z "${{ secrets.JAVA_KEYSTORE }}" ]; then
             echo "${{ secrets.JAVA_KEYSTORE }}" | base64 -d > android.keystore
             echo "Keystore decoded successfully"
