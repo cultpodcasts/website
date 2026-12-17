@@ -254,7 +254,8 @@ describe('confirmAndIndexPodcastBacklog', () => {
   it('still reports already running (not a re-count) for a 409 indexingInProgress', () => {
     const { snackOpen } = setup({ requirePreview: true }, { alreadyRunning: true });
 
-    expect(snackOpen).toHaveBeenCalledWith('Podcast indexing already running. Try again shortly.', 'Ok', { duration: 10000 });
+    // Same copy as before; the action now offers to watch the running job (RPP #1668).
+    expect(snackOpen).toHaveBeenCalledWith('Podcast indexing already running. Try again shortly.', 'Check progress', { duration: 10000 });
     expect(snackOpen).not.toHaveBeenCalledWith(expect.anything(), 'Count again', expect.anything());
   });
 
@@ -279,6 +280,69 @@ describe('confirmAndIndexPodcastBacklog', () => {
       expect(snackOpen).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
     }
+  });
+
+  it('offers Resume on a Failed job and Resume re-runs the confirm with the same requirePreview (RPP #1668)', () => {
+    const { action, snackOpen, dialogOpen } = setup(
+      { requirePreview: true },
+      {
+        backlogFailed: true,
+        backlogJob: { total: 100, processed: 30, saved: 30 },
+        message: 'Progress is kept; confirm again to resume.'
+      }
+    );
+
+    expect(snackOpen).toHaveBeenCalledWith(
+      'The backlog index stopped after 30 of 100 episodes (30 saved). Progress is kept; confirm again to resume.',
+      'Resume',
+      { duration: 20000 }
+    );
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of(undefined) });
+    action.next();
+    expect(dialogOpen).toHaveBeenCalledTimes(3);
+    expect(dialogOpen.mock.calls[2][0]).toBe(IndexDialogComponent);
+    expect(dialogOpen.mock.calls[2][1].data).toEqual({
+      kind: 'podcast',
+      name: 'Clothesline Desk',
+      backlog: true,
+      requirePreview: true
+    });
+  });
+
+  it('offers Check progress on indexingInProgress and opens the dialog in watch mode', () => {
+    const { action, snackOpen, dialogOpen } = setup({ requirePreview: true }, { alreadyRunning: true });
+
+    expect(snackOpen).toHaveBeenCalledWith('Podcast indexing already running. Try again shortly.', 'Check progress', { duration: 10000 });
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of(undefined) });
+    action.next();
+    expect(dialogOpen.mock.calls[2][1].data).toEqual({
+      kind: 'podcast',
+      name: 'Clothesline Desk',
+      backlog: true,
+      watchJob: true
+    });
+  });
+
+  it('shows the final counts of a Completed job with no Review (the job carries no episode ids)', () => {
+    const { snackOpen } = setup(
+      { requirePreview: true },
+      { updated: true, backlogJob: { total: 100, processed: 100, saved: 97 } }
+    );
+
+    expect(snackOpen).toHaveBeenCalledWith('Backlog indexed. 97 episodes saved of 100', 'Ok', { duration: 10000 });
+  });
+
+  it('reports a job closed in the background, and a watch that found no job', () => {
+    expect(setup({ requirePreview: true }, { backlogInBackground: true }).snackOpen).toHaveBeenCalledWith(
+      'The backlog index continues in the background. Choose Index backlog again to check its progress.',
+      'Ok',
+      { duration: 10000 }
+    );
+    expect(setup({ requirePreview: true }, { noBacklogJob: true }).snackOpen).toHaveBeenCalledWith(
+      'No backlog index is running for this podcast.',
+      'Ok',
+      { duration: 10000 }
+    );
   });
 
   it('offers Review after the index and opens the updated episodes in the review route', () => {

@@ -6,6 +6,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
+import { BACKLOG_JOB_MAX_POLL_FAILURES, BACKLOG_JOB_POLL_INTERVAL_MS } from '../backlog-job';
 import { IndexDialogComponent, IndexDialogData } from './index-dialog.component';
 
 describe('IndexDialogComponent', () => {
@@ -308,5 +309,175 @@ describe('IndexDialogComponent', () => {
     expect(sut.sendError()).toBe(true);
     expect(sut.isSending()).toBe(false);
     expect(sut.subject()).toBe('TV Show');
+  });
+
+  describe('backlog confirm job (RPP #1668)', () => {
+    const accepted = {
+      status: 'Queued',
+      jobId: '11111111-1111-1111-1111-111111111111',
+      enqueuedUtc: '2026-12-17T10:00:00Z',
+      statusPath: 'podcast/index/Show/backlog/status'
+    };
+    const statusUrl = () => new URL('/podcast/index/Show/backlog/status', environment.api).toString();
+    const job = (over: object) => ({
+      status: 'Running',
+      jobId: accepted.jobId,
+      totalEpisodes: 100,
+      processedEpisodes: 0,
+      savedEpisodes: 0,
+      ...over
+    });
+
+    async function tick(ms = BACKLOG_JOB_POLL_INTERVAL_MS) {
+      await vi.advanceTimersByTimeAsync(ms);
+      await settle();
+    }
+
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('sends Prefer: respond-async on the backlog POST only, never on the hub Index', async () => {
+      await configure({ kind: 'podcast', name: 'Show', backlog: true, requirePreview: true });
+      TestBed.createComponent(IndexDialogComponent);
+      await settle();
+      expect(expectPost('/podcast/index/Show/backlog', { requirePreview: true }).request.headers.get('Prefer'))
+        .toBe('respond-async');
+
+      await configure({ kind: 'podcast', name: 'Show' });
+      TestBed.createComponent(IndexDialogComponent);
+      await settle();
+      expect(expectPost('/podcast/index/Show').request.headers.get('Prefer')).toBeNull();
+    });
+
+    it('polls the status after a 202 until Completed, shows progress, and closes with the final counts (not the 202 body)', async () => {
+      await configure({ kind: 'podcast', name: 'Show', backlog: true, requirePreview: true });
+      const sut = TestBed.createComponent(IndexDialogComponent).componentInstance;
+      await settle();
+      expectPost('/podcast/index/Show/backlog', { requirePreview: true }).flush(accepted, { status: 202, statusText: 'Accepted' });
+      await settle();
+
+      const http = TestBed.inject(HttpTestingController);
+      let req = http.expectOne(statusUrl());
+      expect(req.request.method).toBe('GET');
+      expect(req.request.headers.get('Authorization')).toBe('Bearer test-token');
+      req.flush(job({ status: 'Queued', totalEpisodes: 0 }));
+      await settle();
+      expect(sut.isPollingJob()).toBe(true);
+      expect(close).not.toHaveBeenCalled();
+
+      await tick();
+      req = http.expectOne(statusUrl());
+      req.flush(job({ processedEpisodes: 40, savedEpisodes: 38 }));
+      await settle();
+      expect(sut.progressLabel()).toBe('Indexing the backlog: 40 of 100 episodes processed');
+      expect(close).not.toHaveBeenCalled();
+
+      await tick();
+      http.expectOne(statusUrl()).flush(job({ status: 'Completed', processedEpisodes: 100, savedEpisodes: 97 }));
+      await settle();
+      expect(close).toHaveBeenCalledWith({ updated: true, backlogJob: { total: 100, processed: 100, saved: 97 } });
+    });
+
+    it('closes with a resumable failure carrying the Api reason when the job Failed', async () => {
+      await configure({ kind: 'podcast', name: 'Show', backlog: true });
+      TestBed.createComponent(IndexDialogComponent);
+      await settle();
+      expectPost('/podcast/index/Show/backlog').flush(accepted, { status: 202, statusText: 'Accepted' });
+      await settle();
+      TestBed.inject(HttpTestingController).expectOne(statusUrl()).flush(
+        job({ status: 'Failed', processedEpisodes: 30, savedEpisodes: 30, failureReason: 'Progress is kept; confirm again to resume.' })
+      );
+      await settle();
+      expect(close).toHaveBeenCalledWith({
+        backlogFailed: true,
+        backlogJob: { total: 100, processed: 30, saved: 30 },
+        message: 'Progress is kept; confirm again to resume.'
+      });
+    });
+
+    it('keeps the 409 UX on the 202 flow: indexingInProgress and previewExpired close as before and nothing is polled', async () => {
+      for (const [reason, expected] of [
+        ['indexingInProgress', { alreadyRunning: true }],
+        ['previewExpired', { previewExpired: true, message: 'm' }]
+      ] as const) {
+        await configure({ kind: 'podcast', name: 'Show', backlog: true, requirePreview: true });
+        TestBed.createComponent(IndexDialogComponent);
+        await settle();
+        expectPost('/podcast/index/Show/backlog', { requirePreview: true }).flush(
+          { reason, message: 'm' }, { status: 409, statusText: 'Conflict' });
+        await settle();
+        expect(close).toHaveBeenCalledWith(expected);
+        TestBed.inject(HttpTestingController).expectNone(statusUrl());
+      }
+    });
+
+    it('tolerates transient status failures, and stays open with an error after repeated ones', async () => {
+      await configure({ kind: 'podcast', name: 'Show', backlog: true });
+      const sut = TestBed.createComponent(IndexDialogComponent).componentInstance;
+      await settle();
+      expectPost('/podcast/index/Show/backlog').flush(accepted, { status: 202, statusText: 'Accepted' });
+      await settle();
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne(statusUrl()).flush(null, { status: 500, statusText: 'Error' });
+      await tick();
+      http.expectOne(statusUrl()).flush(job({ status: 'Completed', processedEpisodes: 100, savedEpisodes: 100 }));
+      await settle();
+      expect(close).toHaveBeenCalledWith({ updated: true, backlogJob: { total: 100, processed: 100, saved: 100 } });
+
+      await configure({ kind: 'podcast', name: 'Show', backlog: true });
+      const failing = TestBed.createComponent(IndexDialogComponent).componentInstance;
+      await settle();
+      expectPost('/podcast/index/Show/backlog').flush(accepted, { status: 202, statusText: 'Accepted' });
+      await settle();
+      for (let i = 0; i < BACKLOG_JOB_MAX_POLL_FAILURES; i++) {
+        TestBed.inject(HttpTestingController).expectOne(statusUrl()).flush(null, { status: 500, statusText: 'Error' });
+        await tick();
+      }
+      expect(failing.sendError()).toBe(true);
+      expect(failing.isPollingJob()).toBe(false);
+      expect(sut.sendError()).toBe(false);
+    });
+
+    it('stops polling when the dialog is destroyed (navigation) and does not close', async () => {
+      await configure({ kind: 'podcast', name: 'Show', backlog: true });
+      const fixture = TestBed.createComponent(IndexDialogComponent);
+      await settle();
+      expectPost('/podcast/index/Show/backlog').flush(accepted, { status: 202, statusText: 'Accepted' });
+      await settle();
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne(statusUrl()).flush(job({}));
+      await settle();
+      fixture.destroy();
+      await tick(BACKLOG_JOB_POLL_INTERVAL_MS * 3);
+      http.expectNone(statusUrl());
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('watchJob polls without POSTing and maps Idle to noBacklogJob; closeKeepRunning closes with backlogInBackground', async () => {
+      await configure({ kind: 'podcast', name: 'Show', backlog: true, watchJob: true });
+      TestBed.createComponent(IndexDialogComponent);
+      await settle();
+      TestBed.inject(HttpTestingController).expectNone(new URL('/podcast/index/Show/backlog', environment.api).toString());
+      TestBed.inject(HttpTestingController).expectOne(statusUrl()).flush(job({ status: 'Idle', totalEpisodes: 0 }));
+      await settle();
+      expect(close).toHaveBeenCalledWith({ noBacklogJob: true });
+
+      await configure({ kind: 'podcast', name: 'Show', backlog: true, watchJob: true });
+      const sut = TestBed.createComponent(IndexDialogComponent).componentInstance;
+      await settle();
+      TestBed.inject(HttpTestingController).expectOne(statusUrl()).flush(job({}));
+      await settle();
+      sut.closeKeepRunning();
+      expect(close).toHaveBeenCalledWith({ backlogInBackground: true });
+    });
+
+    it('still binds the old synchronous 200 body (until RPP removes the sync shim)', async () => {
+      await configure({ kind: 'podcast', name: 'Show', backlog: true });
+      TestBed.createComponent(IndexDialogComponent);
+      await settle();
+      expectPost('/podcast/index/Show/backlog').flush({ indexedEpisodes: [], indexStatus: 'Performed' });
+      await settle();
+      expect(close).toHaveBeenCalledWith({ updated: true, episodeIds: [] });
+    });
   });
 });

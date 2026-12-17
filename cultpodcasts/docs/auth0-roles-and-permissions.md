@@ -85,7 +85,7 @@ Does **not** include admin-only ops (search reindex, homepage R2 publish, title-
 
 | Layer | Gate |
 |-------|------|
-| **Worker** | `permission: "admin"` on `POST /podcast/index/:name/backlog` + `GET /podcast/index/:name/backlog/preview` (Edit/Add podcast **Index backlog now**, RPP #1433), `/searchindex/run`, `/publish/homepage`, `/supported-languages*`, `/title-casing-rules/*`, `/discovery-schedule`, `/pushsubscription`, `/podcast/name/:name` (rename), episode **DELETE** routes. |
+| **Worker** | `permission: "admin"` on `POST /podcast/index/:name/backlog` + `GET /podcast/index/:name/backlog/preview` + `GET /podcast/index/:name/backlog/status` (the 202 job poll, RPP #1668) (Edit/Add podcast **Index backlog now**, RPP #1433), `/searchindex/run`, `/publish/homepage`, `/supported-languages*`, `/title-casing-rules/*`, `/discovery-schedule`, `/pushsubscription`, `/podcast/name/:name` (rename), episode **DELETE** routes. |
 | **Azure** | `PublishController`, `SearchIndexController`, `SupportedLanguagesController`, `TitleCasingRulesController`, `DiscoveryScheduleController`, `PushSubscriptionController`, `EpisodeController` delete, `PodcastController` rename, `IndexBacklog` + `PreviewIndexBacklog`. |
 | **UI** | **`Admin`** role — Admin toolbar menu; `getAccessTokenSilently` with scope **`admin`**. |
 
