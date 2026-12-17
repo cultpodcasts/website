@@ -60,7 +60,7 @@
   font-size: 13px
   overflow-wrap: anywhere
 
-.pending-row__meta, .pending-row__returned, .guess, .source
+.pending-row__submitter, .pending-row__meta, .pending-row__returned, .guess, .source
   font-size: 13px
   color: var(--mat-sys-on-surface-variant, inherit)
 
@@ -117,3 +117,8 @@
 .bulk-detail
   font-size: 13px
   color: var(--mat-sys-on-surface-variant, inherit)
+
+.pending-row__submitter
+  overflow-wrap: anywhere
+  .submitter-subject
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace

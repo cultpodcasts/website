@@ -1,6 +1,13 @@
 import type { StagedSubmissionDto } from '@cultpodcasts/contracts';
 import { STAGED_KIND_OPTIONS } from './staged-submission.util';
-import type { StagedBulkItemOutcome } from './staged-submission.interface';
+import type { StagedBulkItemOutcome, StagedSubmissionRead, StagedSubmittedBy } from './staged-submission.interface';
+
+/** Anything that may carry `submittedBy`: the read model, or a bare DTO from an older contracts release. */
+type SubmitterCarrier = StagedSubmissionDto | { submittedBy?: StagedSubmittedBy | null };
+
+function submittedByOf(item: SubmitterCarrier): StagedSubmittedBy | null | undefined {
+  return (item as { submittedBy?: StagedSubmittedBy | null }).submittedBy;
+}
 
 /**
  * Business rules of the pending-submissions page (website #757, RPP #1211 S14). Pure functions shared by the page,
@@ -64,8 +71,36 @@ export function isSubmitterOnly(roles: readonly string[]): boolean {
     && !isStagedSupervisor(roles);
 }
 
+/**
+ * The Submitter line is for callers who read any subject's items: a curator, a supervised curator or a supervisor
+ * (RPP #1867). A Submitter-only caller never sees it (the server omits `submittedBy` for them too).
+ */
+export function canSeeSubmitter(roles: readonly string[]): boolean {
+  return roles.includes(CURATOR_ROLE)
+    || roles.includes(SUPERVISED_CURATOR_ROLE)
+    || roles.includes(SUPERVISOR_ROLE)
+    || roles.includes(ADMIN_ROLE);
+}
+
+/** The submitter's opaque subject; "Unknown" when the item carries none (the field absent). */
+export function submitterLabel(item: SubmitterCarrier): string {
+  return submittedByOf(item)?.subject?.trim() || 'Unknown';
+}
+
+const PERMISSION_LABELS: Record<string, string> = {
+  curate: 'Curator',
+  'curate:supervised': 'Supervised curator',
+  submit: 'Submitter'
+};
+
+/** The permission the item was submitted under as words; empty when absent, the raw value when unrecognised. */
+export function submitterPermissionLabel(item: SubmitterCarrier): string {
+  const permission = submittedByOf(item)?.permission?.trim();
+  return permission ? (PERMISSION_LABELS[permission] ?? permission) : '';
+}
+
 /** Only the items still waiting, newest first. Committed and Discarded items never show. */
-export function activePendingItems(items: readonly StagedSubmissionDto[]): StagedSubmissionDto[] {
+export function activePendingItems(items: readonly StagedSubmissionRead[]): StagedSubmissionRead[] {
   return items
     .filter(item => ACTIVE_STATES.has(item.state))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
