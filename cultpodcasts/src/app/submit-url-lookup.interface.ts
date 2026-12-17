@@ -76,4 +76,14 @@ type SubmitUrlLookupResponseBody =
       kind?: NonStreamingLookupKind;
     };
 
-export type SubmitUrlLookupResponse = SubmitUrlLookupResponseBody & SubmitUrlLookupRejectionFields;
+/**
+ * Optional staging fields of a lookup 200 (RPP #1851 / Api #391), present only while the server flag `submitStaging:Enabled`
+ * is on. Per caller: `staged` is an active staged item for this URL the caller may read; `owner` is the unknown platform
+ * owner (YouTube channel title; Spotify and Apple have none). The lookup stays a query.
+ */
+export type SubmitUrlLookupStagingFields = {
+  staged?: { id: string; kind?: string | null } | null;
+  owner?: { title?: string | null; ids?: { spotifyShowId?: string; applePodcastId?: number; youTubeChannelId?: string } } | null;
+};
+
+export type SubmitUrlLookupResponse = SubmitUrlLookupResponseBody & SubmitUrlLookupRejectionFields & SubmitUrlLookupStagingFields;

@@ -92,6 +92,23 @@ export function submitUrlRetryableUnavailableMessage(error: unknown): string | u
 }
 
 /**
+ * Message for a staged POST /submit 409 `{ message }` with no id (RPP #1813): another submitter already staged this link
+ * and a `submit`-only caller cannot read their item, so the only thing to say is that it is waiting. A redirect refusal
+ * (it carries `redirectKey`) and the ambiguous-podcast picker (a UUID array body) are different 409s and never match.
+ */
+export function submitUrlAlreadyAwaitingReviewMessage(error: unknown): string | undefined {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 409) {
+    return undefined;
+  }
+  const body = objectBody(error);
+  if (!body || typeof body['redirectKey'] === 'string') {
+    return undefined;
+  }
+  const message = trimmedMessage(body);
+  return /already awaiting review/i.test(message) ? message : undefined;
+}
+
+/**
  * Display text for a failed submit: the server's 400 rejection, 409 redirect refusal or retryable 503 message,
  * else the generic fallback. Rendered as plain text by the dialog (interpolation, never innerHTML).
  */
@@ -99,6 +116,7 @@ export function submitUrlErrorDisplay(error: unknown): string {
   return (
     submitUrlHttpRejectionMessage(error) ??
     submitUrlRedirectConflictMessage(error) ??
+    submitUrlAlreadyAwaitingReviewMessage(error) ??
     submitUrlRetryableUnavailableMessage(error) ??
     GENERIC_SUBMIT_URL_ERROR
   );

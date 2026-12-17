@@ -75,6 +75,7 @@ Episode URL ingest (Add Podcast, drag drop, share) → Worker lookup/submit. Ser
 - **Signed-out:** never `GET /submit/lookup` (Azure). Persist `POST /submit` to Worker D1.
 - **Submitter / Curator:** lookup first, then POST (extracted name rules on general drop). **Podcast-page drop/attach** is **Curator-only** (`canSubmitUrlForPodcast`); series picker Curator only.
 - **Staged submissions (flag `submitStaging:Enabled`, default off):** staged Add dialog, kind/parent picker, R2 steering — [`docs/submit-url-flows.md`](docs/submit-url-flows.md) § Staged submissions; rules in `src/app/staged-submission.util.ts`
+- **Pending submissions page (`/pending`, S14):** list, Resume, Discard, supervisor Approve / Return, "Add all high-confidence", discovery Staged links — [`docs/submit-url-flows.md`](docs/submit-url-flows.md) § Pending submissions page; rules in `src/app/pending-submissions.util.ts`
 - Faked-API Playwright + video tour: `npm run test:e2e:submit-url` (`e2e/submit-url-flows.spec.ts`)
 - Tour cases ↔ Vitest: `src/app/submit-url-flows.business-rules.spec.ts` (consumes the Api fixture)
 

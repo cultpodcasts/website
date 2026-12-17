@@ -34,6 +34,8 @@ import {
   toggleCuratorSnapClass
 } from '../curator-snap';
 import { DiscoverySubmitOutcomeState } from '../discovery-submit-outcome-state.enum';
+import { discoveryStagedMessage, stagedDiscoveryIds } from '../pending-submissions.util';
+import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
 
 const likelyMatchThreshold = 0.5;
 const autoHiddenThreshold = 0.05;
@@ -89,6 +91,7 @@ export class DiscoveryApiComponent implements AfterViewInit {
   private readonly submissions = inject(DiscoverySubmissionsService);
   private readonly banService = inject(DiscoveryBanService);
   private readonly session = inject(DiscoveryCurationSessionService);
+  private readonly stagedLauncher = inject(StagedSubmissionLauncher);
   protected readonly roles = toSignal(inject(AuthServiceWrapper).roles, { initialValue: [] as string[] });
   protected readonly isAdmin = () => this.roles().includes(ADMIN_ROLE);
   protected readonly isSupervisor = () => isSupervisorRole(this.roles());
@@ -408,12 +411,29 @@ export class DiscoveryApiComponent implements AfterViewInit {
           }
           const results = result.episodeIds?.length ?? 0;
           const review: boolean = !result.hasErrors && results > 0;
-          let snackBarRef = this.snackBar.open(snackBarMessage, review ? "Review" : "Ok", { duration: snackBarDuration });
+          // With submitStaging on a result can become a staged item (message Staged): link it to Resume (#757).
+          const stagedIds = result.stagedSubmissionIds ?? [];
+          if (stagedIds.length > 0) {
+            const staged = discoveryStagedMessage(stagedIds.length);
+            if (review) {
+              snackBarMessage = `${snackBarMessage} ${stagedIds.length} staged for review.`;
+            } else {
+              snackBarMessage = result.hasErrors ? `${snackBarMessage} ${stagedIds.length} staged for review.` : staged.message;
+            }
+          }
+          const stagedAction = stagedIds.length > 0 && !review
+            ? discoveryStagedMessage(stagedIds.length).action
+            : null;
+          let snackBarRef = this.snackBar.open(snackBarMessage, review ? "Review" : (stagedAction ?? "Ok"), { duration: snackBarDuration });
           if (review) {
             snackBarRef.onAction().subscribe(() => {
               const episodeIds = JSON.stringify(result.episodeIds);
               this.router.navigate(["/episodes", episodeIds])
             });
+          } else if (stagedAction === 'Resume') {
+            snackBarRef.onAction().subscribe(() => void this.stagedLauncher.open(stagedIds[0]));
+          } else if (stagedAction === 'Pending') {
+            snackBarRef.onAction().subscribe(() => void this.router.navigate(['/pending']));
           }
           this.displaySave.set(false);
           this.submitted.set(true);

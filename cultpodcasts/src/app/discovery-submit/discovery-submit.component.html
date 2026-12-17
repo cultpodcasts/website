@@ -15,6 +15,7 @@
             <li>
                 {{ item.episodeName || item.discoveryItemId }}
                 @if (item.showName) { — {{ item.showName }} }
+                @if (item.stagedSubmissionId) { — staged for review (see Pending) }
             </li>
             }
         </ul>

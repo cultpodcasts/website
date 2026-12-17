@@ -112,8 +112,8 @@ See Api [`docs/mcp-read-tools.md`](../../../Api/docs/mcp-read-tools.md).
 | Layer | Gate |
 |-------|------|
 | **Azure** | `StagedSubmissionsController` `POST StagedSubmissions/{id}/approve` and `/return`: scopes **`supervise` or `admin`**, never `curate:supervised`; both need `If-Match` (428 without it) and `return` needs a reason. Approve applies the stored decision, return sends the item back to its submitter. |
-| **Worker** | No dedicated Worker route for staged submissions yet: the Worker does not proxy these (discovery routes are covered under Supervised discovery). |
-| **UI** | None yet; **Supervisor** role is assigned in Auth0 and `supervise` is already in the default login scopes. |
+| **Worker** | `POST /staged-submissions/:id/approve` and `/return` (Api #351; scopes `supervise` or `admin`, `If-Match` forwarded). Discovery routes are covered under Supervised discovery. |
+| **UI** | `/pending` (website #757): **Approve** / **Return** on an `AwaitingSupervisorReview` item for a Supervisor or Admin (never a SupervisedCurator). The list needs a read scope (`curate`, `curate:supervised` or `submit`), so a supervisor holding only `supervise` gets a 403 on it (RPP gap). `supervise` is in the default login scopes. |
 
 Other staged-submission routes: read (`GET StagedSubmissions`, `GET StagedSubmissions/{id}`) accepts `curate`, `curate:supervised` or `submit`; `commit` accepts `curate` or `curate:supervised`; `discard` accepts `curate`, `curate:supervised` or `submit`; `commit-high-confidence` (bulk) accepts `curate` only.
 
