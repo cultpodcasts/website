@@ -1,0 +1,209 @@
+<h2 mat-dialog-title>Add submission</h2>
+
+<mat-dialog-content>
+    @if (isLoading()) {
+    <mat-spinner class="spinner" mode="indeterminate" diameter="40"></mat-spinner>
+    } @else if (loadError(); as error) {
+    <p class="error" role="alert" id="load-error">{{ error }}</p>
+    } @else if (item(); as staged) {
+    <header class="staged-header">
+        @if (staged.scraped.image) {
+        <img class="staged-image" [src]="staged.scraped.image" alt="" width="64" height="64">
+        }
+        <div class="staged-header-text">
+            <p class="staged-title">{{ staged.scraped.title || staged.submittedUrl }}</p>
+            <p class="staged-url">
+                @if (serviceIcon(); as icon) {
+                @if (icon.key === 'apple') {
+                <mat-icon class="service-icon" [attr.aria-label]="icon.displayName"><app-apple-podcasts-svg></app-apple-podcasts-svg></mat-icon>
+                } @else {
+                <mat-icon class="service-icon" [svgIcon]="icon.icon" [attr.aria-label]="icon.displayName"></mat-icon>
+                }
+                }
+                <a [href]="staged.submittedUrl" target="_blank" rel="noopener noreferrer">{{ staged.submittedUrl }}</a>
+            </p>
+            @if (preselection(); as guess) {
+            <p class="staged-guess">
+                <span class="chip" [class.chip-low]="guess.showLowChip" id="guess-chip"
+                    [attr.title]="guess.reasons.join('; ')">
+                    Best guess: {{ guess.confidence }} confidence
+                </span>
+                @if (guess.showLowChip) {
+                <span class="chip chip-low" id="low-chip">Low</span>
+                }
+            </p>
+            @if (guess.reasons.length > 0) {
+            <ul class="reasons" aria-label="Why this guess">
+                @for (reason of guess.reasons; track reason) {
+                <li>{{ reason }}</li>
+                }
+            </ul>
+            }
+            }
+        </div>
+    </header>
+
+    @if (!isPending()) {
+    <p class="error" role="alert">This item is {{ staged.state }}. Close it.</p>
+    } @else {
+    <section class="group" aria-labelledby="kind-heading">
+        <h3 id="kind-heading">Kind</h3>
+        <mat-radio-group class="kinds" aria-label="Kind" [value]="kind()" (change)="selectKind($event.value)">
+            @for (option of kindOptions; track option.kind) {
+            <mat-radio-button [value]="option.kind" [disabled]="isSending()">{{ option.label }}</mat-radio-button>
+            }
+        </mat-radio-group>
+    </section>
+
+    @if (parentKind(); as parentKindName) {
+    <section class="group" aria-labelledby="parent-heading">
+        <h3 id="parent-heading">Parent {{ parentLabel() }}</h3>
+        <mat-radio-group class="modes" aria-label="Parent" [value]="parent().mode"
+            (change)="selectParentMode($event.value)">
+            <mat-radio-button value="existing" [disabled]="isSending()">Find existing</mat-radio-button>
+            <mat-radio-button value="new" [disabled]="isSending()">Create new</mat-radio-button>
+        </mat-radio-group>
+
+        @if (parent().mode === 'existing') {
+        <div class="find">
+            <mat-form-field class="grow">
+                <mat-label>{{ parentLabel() }} name</mat-label>
+                <input matInput type="text" [formControl]="searchName" autocomplete="off" aria-label="Parent name"
+                    (keydown.enter)="findParent(); $event.preventDefault()">
+            </mat-form-field>
+            <button type="button" matButton="tonal" (click)="findParent()"
+                [disabled]="isProbing() || isSending() || !searchName.value.trim()">Find</button>
+        </div>
+        @if (parent().existingId) {
+        <p class="selected" role="status" id="parent-selected">
+            Existing {{ parentLabel() }}: {{ parent().existingName }}
+            <button type="button" matButton="text" (click)="clearExisting()" [disabled]="isSending()">Change</button>
+        </p>
+        } @else if (probeMessage()) {
+        <p class="note" role="status">{{ probeMessage() }}</p>
+        }
+        } @else {
+        <mat-form-field class="full-width">
+            <mat-label>New {{ parentLabel() }} name</mat-label>
+            <input matInput type="text" [formControl]="newName" autocomplete="off" aria-label="New parent name">
+        </mat-form-field>
+        }
+
+        @if (steering(); as steer) {
+        @if (steer.ownerIdLine) {
+        <p class="owner-line" id="owner-id-line">
+            <span class="owner-label">Owner</span>
+            <output aria-label="Owner id">{{ steer.ownerIdLine }}</output>
+        </p>
+        }
+        @if (steer.claimNote) {
+        <p class="note" id="claim-note">{{ steer.claimNote }}</p>
+        }
+        @if (steer.autoIndexingNote) {
+        <p class="note" id="auto-indexing-note">{{ steer.autoIndexingNote }}</p>
+        }
+        }
+    </section>
+    } @else {
+    <p class="note" id="film-note">A film has no parent.</p>
+    }
+
+    <section class="group" aria-labelledby="fields-heading">
+        <h3 id="fields-heading">Details</h3>
+        <mat-form-field class="full-width">
+            <mat-label>Title</mat-label>
+            <input matInput type="text" [formControl]="title" autocomplete="off" aria-label="Title">
+        </mat-form-field>
+        <mat-form-field class="full-width">
+            <mat-label>Description</mat-label>
+            <textarea matInput rows="3" [formControl]="description" aria-label="Description"></textarea>
+        </mat-form-field>
+    </section>
+
+    @if (hasLanguageHold() && staged.scraped.language?.hold; as hold) {
+    <section class="group prompt" aria-labelledby="language-heading" id="language-prompt">
+        <h3 id="language-heading">Unsupported language</h3>
+        <p>This looks like <strong>{{ hold.name }}</strong> ({{ hold.code }}), which is not on the supported-language list.</p>
+        <ul>
+            @for (signal of hold.signals; track signal.field) {
+            <li>
+                <span class="label">{{ signal.label }}</span>
+                @if (signal.excerpt) {
+                <q>{{ signal.excerpt }}</q>
+                }
+                <span class="reason">{{ signal.reason }}</span>
+            </li>
+            }
+        </ul>
+        <mat-radio-group aria-label="Language" [value]="languageDecision()" (change)="languageDecision.set($event.value)">
+            <mat-radio-button value="add" [disabled]="isSending()">Add {{ hold.name }}</mat-radio-button>
+            <mat-radio-button value="continue" [disabled]="isSending()">Continue without a default language</mat-radio-button>
+        </mat-radio-group>
+    </section>
+    }
+
+    @if (hasIdentityHold()) {
+    <section class="group prompt" aria-labelledby="identity-heading" id="identity-prompt">
+        <h3 id="identity-heading">Possible matches</h3>
+        <p>This looks like a known title. The pending item is kept as submitted unless you cancel.</p>
+        <ul>
+            @for (candidate of staged.scraped.identity?.candidates; track candidate.key) {
+            <li>{{ candidate.title }}@if (candidate.year) { ({{ candidate.year }})} <span class="reason">{{ candidate.kind }} · {{ candidate.source }}</span></li>
+            }
+        </ul>
+        <mat-radio-group aria-label="Identity" [value]="identityDecision()" (change)="identityDecision.set($event.value)">
+            <mat-radio-button value="continue" [disabled]="isSending()">Continue as submitted</mat-radio-button>
+        </mat-radio-group>
+    </section>
+    }
+
+    @if (claimed(); as claim) {
+    <section class="group claimed" role="alert" id="claimed-owner">
+        <h3>Already claimed</h3>
+        @if (claim.heldBy === 'podcast') {
+        <p>
+            @if (staged.owner?.title) { <strong>{{ staged.owner?.title }}</strong> } @else { This owner }
+            is already claimed by an existing podcast. Find its episode and use Move to TV show there.
+        </p>
+        <button type="button" matButton="tonal" class="move-to-tv-show" (click)="moveToTvShow()">Move to TV show</button>
+        } @else {
+        <p>
+            @if (staged.owner?.title) { <strong>{{ staged.owner?.title }}</strong> } @else { This owner }
+            is already claimed by another news organisation or TV show. Choose Find existing and select it.
+        </p>
+        }
+    </section>
+    }
+
+    @if (submitError(); as error) {
+    <p class="error" role="alert" id="submit-error">{{ error }}</p>
+    }
+    @if (confirmingDiscard()) {
+    <section class="group" aria-labelledby="discard-heading" id="discard-panel">
+        <h3 id="discard-heading">Discard</h3>
+        <mat-form-field class="full-width">
+            <mat-label>Reason</mat-label>
+            <input matInput type="text" [formControl]="discardReason" autocomplete="off" aria-label="Discard reason">
+        </mat-form-field>
+        <button type="button" matButton="filled" class="confirm-discard" (click)="discard()"
+            [disabled]="isSending() || !discardReason.value.trim()">Confirm discard</button>
+        <button type="button" matButton="text" (click)="keep()" [disabled]="isSending()">Keep</button>
+    </section>
+    }
+    }
+    }
+    @if (isSending()) {
+    <mat-spinner class="spinner" mode="indeterminate" diameter="40"></mat-spinner>
+    }
+</mat-dialog-content>
+
+<mat-dialog-actions>
+    <button type="button" matButton="text" class="close" (click)="close()" [disabled]="isSending()">Close</button>
+    @if (item() && isPending()) {
+    <button type="button" matButton="text" class="discard" (click)="askDiscard()"
+        [disabled]="isSending() || confirmingDiscard()">Discard</button>
+    <button type="button" matButton="filled" class="add" (click)="add()"
+        [disabled]="isSending() || blockedReason() !== null"
+        [attr.title]="blockedReason()">Add</button>
+    }
+</mat-dialog-actions>

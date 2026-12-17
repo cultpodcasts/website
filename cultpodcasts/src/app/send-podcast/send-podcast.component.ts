@@ -26,6 +26,9 @@ import {
 import { GENERIC_SUBMIT_URL_ERROR, submitUrlErrorDisplay } from '../submit-url-rejection';
 import { sendingBusyTitle } from '../content-kind-label';
 import { TabBusyIndicatorService } from '../tab-busy-indicator.service';
+import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
+import type { StagedSubmitAcknowledgement } from '../staged-submission.interface';
+import { isStagedAcknowledgement, stagedSubmitHeaders } from '../staged-submission.util';
 
 @Component({
   selector: 'app-send-podcast',
@@ -49,11 +52,14 @@ export class SendPodcastComponent implements OnDestroy {
   readonly conflictDismissed = signal(false);
   readonly shareUrl = signal<URL | undefined>(undefined);
   originResponse: SubmitUrlOriginResponse | undefined;
+  /** Set when the server staged the link (`{ staged }`, RPP #1211) instead of writing it. */
+  private stagedAcknowledgement: StagedSubmitAcknowledgement | undefined;
 
   private auth = inject(AuthServiceWrapper);
   private readonly dialog = inject(MatDialog);
   private readonly seriesResolve = inject(SubmitSeriesResolveService);
   private readonly tabBusy = inject(TabBusyIndicatorService);
+  private readonly stagedLauncher = inject(StagedSubmissionLauncher);
   /**
    * True while this dialog owns a {@link TabBusyIndicatorService} hold.
    * Same pattern as `bindTabBusy`'s `holding` — never `stop()` unless we `start()`'d,
@@ -114,7 +120,11 @@ export class SendPodcastComponent implements OnDestroy {
 
   close() {
     this.releaseTabBusyHold();
-    this.dialogRef.close({ submitted: this.submitted, originResponse: this.originResponse, });
+    this.dialogRef.close({
+      submitted: this.submitted,
+      originResponse: this.originResponse,
+      ...(this.stagedAcknowledgement ? { staged: this.stagedAcknowledgement } : {})
+    });
   }
 
   /**
@@ -166,6 +176,10 @@ export class SendPodcastComponent implements OnDestroy {
         }
         if (token) {
           headers = headers.set("Authorization", "Bearer " + token);
+          // Opt in to staging (RPP #1813). With the server flag off the response is the pre-staging one.
+          for (const [name, value] of Object.entries(stagedSubmitHeaders())) {
+            headers = headers.set(name, value);
+          }
         }
       }
 
@@ -279,6 +293,16 @@ export class SendPodcastComponent implements OnDestroy {
   }
 
   private finishSubmit(resp: HttpResponse<any>) {
+    if (resp.status == 200 && isStagedAcknowledgement(resp.body)) {
+      // Staged: nothing is in the catalogue yet, so this is not "submitted". A Curator confirms the kind and parent
+      // in the Add dialog; anyone else is told it awaits review.
+      const acknowledgement = resp.body;
+      this.stagedAcknowledgement = acknowledgement;
+      this.endBusy();
+      this.close();
+      void this.stagedLauncher.afterStagedSubmit(acknowledgement, this.authRoles().includes('Curator'));
+      return;
+    }
     if (resp.status == 200 &&
       !resp.body?.languageDecision &&
       !resp.body?.identityDecision &&
