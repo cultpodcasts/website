@@ -139,6 +139,42 @@ test.describe("duplicate staged link", () => {
 	});
 });
 
+test.describe("Submitter column (RPP #1867, website #784)", () => {
+	const submittedBy = { subject: "auth0|synthetic-subject", permission: "curate:supervised" };
+
+	test("a Curator sees the submitter subject with the permission beside it", async ({ page }) => {
+		await signIn(page, ["Curator"]);
+		await fakeApi(page, { lists: [[stagedItem({ submittedBy })]] });
+		await openPending(page);
+		const line = rowFor(page, firstId).locator(".pending-row__submitter");
+		await expect(line).toContainText("Submitter:");
+		await expect(line.locator(".submitter-subject")).toHaveText("auth0|synthetic-subject");
+		await expect(line.locator(".submitter-permission")).toHaveText("(Supervised curator)");
+	});
+
+	test("a Supervisor sees the submitter line", async ({ page }) => {
+		await signIn(page, ["Supervisor"]);
+		await fakeApi(page, { lists: [[stagedItem({ state: "AwaitingSupervisorReview", submittedBy })]] });
+		await openPending(page);
+		await expect(rowFor(page, firstId).locator(".submitter-subject")).toHaveText("auth0|synthetic-subject");
+	});
+
+	test("a Submitter-only caller never sees the submitter line (the API omits the field for them)", async ({ page }) => {
+		await signIn(page, ["Submitter"]);
+		await fakeApi(page, { lists: [[stagedItem()]] });
+		await openPending(page);
+		await expect(rows(page)).toHaveCount(1);
+		await expect(page.locator(".pending-row__submitter")).toHaveCount(0);
+	});
+
+	test("a Curator tolerates an item without submittedBy: the line reads Unknown", async ({ page }) => {
+		await signIn(page, ["Curator"]);
+		await fakeApi(page, { lists: [[stagedItem()]] });
+		await openPending(page);
+		await expect(rowFor(page, firstId).locator(".submitter-subject")).toHaveText("Unknown");
+	});
+});
+
 test.describe("Submitter view", () => {
 	test("a Submitter sees only their own items, can Discard but not Resume, and has no bulk control", async ({ page }) => {
 		await signIn(page, ["Submitter"]);

@@ -7,6 +7,7 @@ import {
   bulkSummary,
   canAddAllHighConfidence,
   canSeePendingPage,
+  canSeeSubmitter,
   discoveryStagedMessage,
   guessLabel,
   highConfidenceCandidates,
@@ -18,6 +19,8 @@ import {
   sourceLabel,
   stagedDiscoveryIds,
   stateLabel,
+  submitterLabel,
+  submitterPermissionLabel,
   ukDateTime
 } from './pending-submissions.util';
 import { stagedIds, submitUrlUrls } from './submit-url-contract';
@@ -218,5 +221,30 @@ describe('pending page: refusals', () => {
     expect(pendingErrorMessage(500, 'load')).toBe('The pending submissions could not be loaded.');
     expect(pendingErrorMessage(500, 'discard')).toBe('The item could not be discarded. Try again.');
     expect(pendingErrorMessage(500, 'return')).toBe('The item could not be returned. Try again.');
+  });
+});
+
+describe('pending page: the Submitter line (RPP #1867, website #784)', () => {
+  it('is shown to a curator, a supervised curator and a supervisor, never to a Submitter-only caller', () => {
+    for (const role of ['Curator', 'SupervisedCurator', 'Supervisor', 'Admin']) {
+      expect(canSeeSubmitter([role]), role).toBe(true);
+    }
+    expect(canSeeSubmitter(['Submitter'])).toBe(false);
+    expect(canSeeSubmitter([])).toBe(false);
+  });
+
+  it('shows the submitter subject, and the permission it submitted under as words', () => {
+    const submitted = item({ submittedBy: { subject: 'auth0|abc123', permission: 'curate:supervised' } } as Partial<StagedSubmissionDto>);
+    expect(submitterLabel(submitted)).toBe('auth0|abc123');
+    expect(submitterPermissionLabel(submitted)).toBe('Supervised curator');
+    expect(submitterPermissionLabel({ submittedBy: { subject: 's', permission: 'curate' } })).toBe('Curator');
+    expect(submitterPermissionLabel({ submittedBy: { subject: 's', permission: 'submit' } })).toBe('Submitter');
+    expect(submitterPermissionLabel({ submittedBy: { subject: 's', permission: 'other' } })).toBe('other');
+  });
+
+  it('tolerates a missing submittedBy: the subject reads Unknown and there is no permission text', () => {
+    expect(submitterLabel(item())).toBe('Unknown');
+    expect(submitterPermissionLabel(item())).toBe('');
+    expect(submitterLabel({ submittedBy: null })).toBe('Unknown');
   });
 });

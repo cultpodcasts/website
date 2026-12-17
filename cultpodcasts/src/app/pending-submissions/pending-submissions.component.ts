@@ -22,6 +22,7 @@ import {
   bulkOutcomeRows,
   bulkSummary,
   canAddAllHighConfidence,
+  canSeeSubmitter,
   guessLabel,
   highConfidenceCandidates,
   isSubmitterOnly,
@@ -29,10 +30,13 @@ import {
   pendingRowActions,
   sourceLabel,
   stateLabel,
+  submitterLabel,
+  submitterPermissionLabel,
   ukDateTime
 } from '../pending-submissions.util';
 import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
 import { StagedSubmissionService } from '../staged-submission.service';
+import type { StagedSubmissionRead } from '../staged-submission.interface';
 
 type RowPanel = { id: string; kind: 'discard' | 'return' };
 
@@ -71,7 +75,7 @@ export class PendingSubmissionsComponent implements OnInit {
   protected readonly isLoading = signal(true);
   protected readonly isWorking = signal(false);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly items = signal<StagedSubmissionDto[]>([]);
+  protected readonly items = signal<StagedSubmissionRead[]>([]);
   protected readonly rowError = signal<{ id: string; message: string } | null>(null);
   protected readonly panel = signal<RowPanel | null>(null);
   protected readonly bulkRows = signal<BulkOutcomeRow[] | null>(null);
@@ -85,6 +89,7 @@ export class PendingSubmissionsComponent implements OnInit {
 
   protected readonly rows = computed(() => activePendingItems(this.items()));
   protected readonly isSubmitterView = computed(() => isSubmitterOnly(this.roles()));
+  protected readonly showSubmitter = computed(() => canSeeSubmitter(this.roles()));
   protected readonly canBulk = computed(() => canAddAllHighConfidence(this.roles(), this.rows()));
   protected readonly bulkCount = computed(() => highConfidenceCandidates(this.rows()).length);
   protected readonly canConfirmReason = computed(() => this.reasonValue().trim().length > 0);
@@ -92,6 +97,8 @@ export class PendingSubmissionsComponent implements OnInit {
   protected readonly guessLabel = guessLabel;
   protected readonly sourceLabel = sourceLabel;
   protected readonly stateLabel = stateLabel;
+  protected readonly submitterLabel = submitterLabel;
+  protected readonly submitterPermissionLabel = submitterPermissionLabel;
   protected readonly ukDateTime = ukDateTime;
   protected readonly actionsFor = (item: StagedSubmissionDto) => pendingRowActions(this.roles(), item);
 
