@@ -46,6 +46,12 @@
           <span>My submissions</span>
         </a>
         }
+        @if (showTopLevelPending()) {
+        <a [routerLink]="['/pending']" mat-menu-item class="menu-pending">
+          <mat-icon class="material-symbols-outlined">inbox</mat-icon>
+          <span>Pending submissions</span>
+        </a>
+        }
         @if (authRoles().includes("Curator")) {
         <button type="button" mat-menu-item [matMenuTriggerFor]="profileCurate">
           <mat-icon class="material-symbols-outlined">tune</mat-icon>
@@ -79,6 +85,10 @@
         <a mat-menu-item (click)="openSplitOffsAwaitingApproval()">
           <mat-icon class="material-symbols-outlined">call_split</mat-icon>
           <span>Split-offs awaiting approval</span>
+        </a>
+        <a [routerLink]="['/pending']" mat-menu-item class="menu-pending">
+          <mat-icon class="material-symbols-outlined">inbox</mat-icon>
+          <span>Pending submissions</span>
         </a>
       </mat-menu>
       <mat-menu #profileAdmin="matMenu">
@@ -147,6 +157,12 @@
           <span>My submissions</span>
         </a>
         }
+        @if (showTopLevelPending()) {
+        <a [routerLink]="['/pending']" mat-menu-item class="menu-pending">
+          <mat-icon class="material-symbols-outlined">inbox</mat-icon>
+          <span>Pending submissions</span>
+        </a>
+        }
         @if (authRoles().includes("Curator")) {
         <button type="button" mat-menu-item [matMenuTriggerFor]="moreCurate">
         <mat-icon class="material-symbols-outlined">tune</mat-icon>
@@ -190,6 +206,10 @@
       <a mat-menu-item (click)="openSplitOffsAwaitingApproval()">
         <mat-icon class="material-symbols-outlined">call_split</mat-icon>
         <span>Split-offs awaiting approval</span>
+      </a>
+      <a [routerLink]="['/pending']" mat-menu-item class="menu-pending">
+        <mat-icon class="material-symbols-outlined">inbox</mat-icon>
+        <span>Pending submissions</span>
       </a>
     </mat-menu>
     <mat-menu #moreAdmin="matMenu">

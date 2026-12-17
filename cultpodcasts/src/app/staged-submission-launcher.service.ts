@@ -18,7 +18,7 @@ import {
 /**
  * Opens the staged Add dialog for a staged submit and says what happened when it closes. Close keeps the item pending
  * and offers Resume, which opens the dialog again on the same item (a fresh GET, so the ETag is current).
- * The pending list and the other openers belong to website #757.
+ * The pending page (#757) and the discovery outcome links open the same dialog through `open`.
  */
 @Injectable({ providedIn: 'root' })
 export class StagedSubmissionLauncher {
@@ -34,7 +34,8 @@ export class StagedSubmissionLauncher {
     await this.open(ack.staged.id);
   }
 
-  async open(stagedId: string): Promise<void> {
+  /** Opens the dialog on the item; resolves with how it closed (undefined when dismissed) so a list can reload. */
+  async open(stagedId: string): Promise<AddStagedSubmissionDialogResult | undefined> {
     const result = await firstValueFrom(
       this.dialog.open<AddStagedSubmissionDialogComponent, AddStagedSubmissionDialogData, AddStagedSubmissionDialogResult>(
         AddStagedSubmissionDialogComponent,
@@ -42,7 +43,7 @@ export class StagedSubmissionLauncher {
       ).afterClosed()
     );
     if (!result) {
-      return;
+      return undefined;
     }
     if (result.result === 'committed') {
       const label = STAGED_KIND_OPTIONS.find(option => option.kind === result.outcome?.kind)?.label ?? 'Item';
@@ -55,5 +56,6 @@ export class StagedSubmissionLauncher {
         .onAction()
         .subscribe(() => void this.open(result.stagedId));
     }
+    return result;
   }
 }

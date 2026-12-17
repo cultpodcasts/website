@@ -38,6 +38,7 @@ import { DiscoveryInfoService } from '../discovery-info.service';
 import { submitSeriesFromForm } from '../submit-series.util';
 import { DiscoverySubmissionsService } from '../discovery-supervision/discovery-submissions.service';
 import { canCurateDiscovery, canSeeSubmissions, isSupervisorRole, SUPERVISED_CURATOR_ROLE } from '../discovery-supervision/discovery-supervision';
+import { canSeePendingPage, CURATOR_ROLE } from '../pending-submissions.util';
 import { EMPTY, catchError, switchMap, timer } from 'rxjs';
 import {
   runSendPodcastPrepareFlow,
@@ -83,6 +84,8 @@ export class ToolbarComponent {
   protected readonly isSupervisor = () => isSupervisorRole(this.authRoles());
   protected readonly isSupervisedCurator = () => this.authRoles().includes(SUPERVISED_CURATOR_ROLE) && !this.isSupervisor();
   protected readonly canSeeSubmissions = () => canSeeSubmissions(this.authRoles());
+  /** The pending page (#757): a Curator finds it in the Curate menu; every other staged role has a top-level entry. */
+  protected readonly showTopLevelPending = () => canSeePendingPage(this.authRoles()) && !this.authRoles().includes(CURATOR_ROLE);
 
   constructor() {
     afterNextRender(() => {

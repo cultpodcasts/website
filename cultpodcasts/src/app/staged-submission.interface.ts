@@ -55,3 +55,24 @@ export interface StagedCommitOutcome {
   message?: string;
   urls?: StagedCommitUrlOutcome[];
 }
+
+/** The submitted-for-review lifecycle states of the read model's `state` (RPP `StagedSubmissionState`). */
+export type StagedSubmissionStateName = 'Staged' | 'AwaitingSupervisorReview' | 'Committing' | 'Committed' | 'Discarded';
+
+/**
+ * One row of `POST /staged-submissions/commit-high-confidence` ("Add all high-confidence", RPP #1686). A command
+ * outcome per item, never the item: the page GETs the list again afterwards. Not an `[ExportContract]` type in RPP
+ * (the controller returns an anonymous object), so it is written here from the Worker schema
+ * `stagedSubmissionBulkItemSchema`.
+ */
+export interface StagedBulkItemOutcome {
+  stagedSubmissionId: string;
+  outcome?: string;
+  committed: boolean;
+  /** Left staged without an attempt (not High confidence, or the kind or parent is not settled). */
+  skipped: boolean;
+  reason?: string;
+}
+
+/** `POST /staged-submissions/{id}/approve` and `/return` answer the commit outcome shape (`Committed`, `Returned`, ...). */
+export type StagedSupervisorOutcome = StagedCommitOutcome;

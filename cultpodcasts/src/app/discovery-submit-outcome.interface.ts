@@ -9,6 +9,8 @@ export interface DiscoverySubmitOutcomeItem {
   message?: string | null;
   episodeName?: string | null;
   showName?: string | null;
+  /** The staged submission this result became (RPP S9). Omitted when it was ingested immediately. */
+  stagedSubmissionId?: string | null;
 }
 
 export interface DiscoverySubmitOutcomeResponse {

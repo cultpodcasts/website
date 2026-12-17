@@ -24,6 +24,7 @@ import {
   DiscoverySubmitOutcomeState
 } from '../discovery-submit-outcome.interface';
 import { bindTabBusy } from '../bind-tab-busy';
+import { stagedDiscoveryIds } from '../pending-submissions.util';
 
 @Component({
   selector: 'app-discovery-submit',
@@ -188,12 +189,17 @@ export class DiscoverySubmitComponent {
           this.submitState.update(s => ({
             ...s,
             episodeIds: uniquePodcastEpisodeIds,
+            stagedSubmissionIds: stagedDiscoveryIds(body?.results),
             hasErrors: true,
             erroredItems,
             allErrored
           }));
         } else {
-          this.submitState.update(s => ({ ...s, episodeIds: uniquePodcastEpisodeIds }));
+          this.submitState.update(s => ({
+            ...s,
+            episodeIds: uniquePodcastEpisodeIds,
+            stagedSubmissionIds: stagedDiscoveryIds(body?.results)
+          }));
           this.discoveryInfoSvc.getDiscoveryInfo();
           this.close();
         }
@@ -259,6 +265,7 @@ export class DiscoverySubmitComponent {
           errorMessage,
           reconciledOutcomes: results,
           episodeIds,
+          stagedSubmissionIds: stagedDiscoveryIds(results),
           hasErrors: errored.length > 0,
           erroredItems: errored.map(x => x.discoveryItemId),
           allErrored: accepted.length === 0 && errored.length === resultIds.length
