@@ -351,3 +351,18 @@ sequenceDiagram
 ## Overlay layout
 
 Podcast-page overlay keeps **exactly two** targets (`CHROME-DOCK-DROP`). Do not add a third drop zone for warnings; the other-series check is a **dialog after drop**.
+
+## Staged submissions (S13, website #756 / RPP #1211)
+
+Behind the server flag `submitStaging:Enabled` (default **off**). With it off the server never returns `staged`, so none of this shows and the flows above are unchanged.
+
+- **Opt in:** `SendPodcastComponent` adds `X-Submit-Staging: 1` to `POST /submit` for a signed-in Submitter or Curator (never signed out: that is D1). The Worker forwards the header only when it is exactly `1` (Api #391; contract cases 8-13 in `submit-url-contract.ts`, `submitUrlStagedCases`).
+- **Outcome:** `200 { staged: { id, kind, confidence } }` is a command acknowledgement (CQRS), not a success body: `isStagedAcknowledgement` tells it from the pre-staging `{ success }` body. The dialog closes with `submitted: false` (nothing is in the catalogue yet, so no "Podcast Sent!") and `StagedSubmissionLauncher.afterStagedSubmit` runs: a **Curator** gets the Add dialog, anyone else a "Submitted for review." snackbar.
+- **Add dialog:** `add-staged-submission-dialog` GETs `/staged-submissions/{id}` (read model `StagedSubmissionDto`, carries `etag`), then `POST /staged-submissions/{id}/commit` with `If-Match: <etag>` and `{ kind, parent, edits?, languageDecision?, identityDecision? }`, or `POST .../discard` with a reason. Rules are in `staged-submission.util.ts` and pinned by `staged-submission.business-rules.spec.ts`.
+  - Kind picker: Film / TV episode / News report / Podcast episode, preselected to the guess. **Low confidence** (or no guess) preselects **Podcast episode** with a visible Low chip (Jon, Q7). A Spotify or Apple link with an unknown owner preselects Podcast episode.
+  - Parent per kind: find an existing one by exact name (the same probes as the Series picker) or create a new one with the name prefilled (draft proposal, else owner title, else scraped show name). A film has no parent.
+  - R2 steering (Jon's hard rules, RPP #1687): an unknown owner can be claimed by a new news organisation or TV show in the same dialog. The owner id is a read-only line; there is **no index-all control** and a note says auto-indexing stays off; YouTube claims the **channel only** (no playlist). The commit body carries only a draft name, never an indexing field.
+  - A commit refused because a podcast or another parent already claims the owner (`PodcastOwnsOwner` / `ParentOwnsOwner` in the refusal message) shows the owner and, for a podcast, a **Move to TV show** link (to search the owner, where Edit Episode has Move to TV show).
+  - **Close** keeps the item pending (14-day expiry): snackbar "Saved as pending" with **Resume**, which reopens the dialog on the same item (a fresh GET, so a current ETag). **Discard** needs a reason.
+- **Faked-API e2e:** `e2e/staged-add-dialog.spec.ts` (catalogue config): stage then commit per kind, steer to a new parent, claimed owner, close then resume, discard, flag off.
+- **Not here (website #757):** the pending list page, opening the dialog from other entry points (ingest snackbars, discovery), and Submitter / SupervisedCurator review UX.
