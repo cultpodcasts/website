@@ -1,5 +1,5 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup } from '@angular/forms';
@@ -9,6 +9,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { ReplaySubject, Subject, of } from 'rxjs';
 import { AddPodcastForm } from '../add-podcast-form.interface';
+import { environment } from '../../environments/environment';
 import { authInterceptor } from '../auth.interceptor';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { CatalogueParentKind } from '../catalogue-parent-kind.enum';
@@ -170,5 +171,86 @@ describe('AddPodcastDialogComponent', () => {
 
     expect(dialogOpen).toHaveBeenCalledTimes(1);
     expect(close).not.toHaveBeenCalled();
+  });
+
+  describe('social handle validation (website#791)', () => {
+    async function open() {
+      const fixture = TestBed.createComponent(AddPodcastDialogComponent);
+      fixture.detectChanges();
+      const http = TestBed.inject(HttpTestingController);
+      const expectSoon = async (path: string) => {
+        const url = new URL(path, environment.api).toString();
+        for (let i = 0; i < 20; i++) {
+          const hits = http.match(url);
+          if (hits.length === 1) {
+            return hits[0];
+          }
+          await Promise.resolve();
+        }
+        return http.expectOne(url);
+      };
+      (await expectSoon(`/podcast/${podcastId}`)).flush({
+        id: podcastId, name: 'Clothesline Desk', removed: false, indexAllEpisodes: false, bypassShortEpisodeChecking: false,
+        spotifyId: '', bbcSoundsBrandPid: '', youTubePublicationDelay: '', skipEnrichingFromYouTube: false,
+        twitterHandle: '', blueskyHandle: '', titleRegex: '', descriptionRegex: '', episodeMatchRegex: '',
+        episodeIncludeTitleRegex: '', defaultSubject: null, ignoreAllEpisodes: false, youTubeChannelId: '', youTubePlaylistId: ''
+      });
+      (await expectSoon('/subjects')).flush([{ name: 'Arts' }]);
+      (await expectSoon('/languages')).flush({ en: 'English' });
+      for (let i = 0; i < 15; i++) {
+        await Promise.resolve();
+      }
+      fixture.componentInstance.selectedTabIndex.set(3);
+      fixture.detectChanges();
+      for (let i = 0; i < 15; i++) {
+        await Promise.resolve();
+      }
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const submitButton = () => Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Submit')!;
+      const type = async (placeholderStart: string, text: string) => {
+        const field = host.querySelector<HTMLInputElement>(`input[placeholder^="${placeholderStart}"]`)!;
+        field.value = text;
+        field.dispatchEvent(new Event('input'));
+        field.dispatchEvent(new Event('blur'));
+        fixture.detectChanges();
+        for (let i = 0; i < 15; i++) {
+          await Promise.resolve();
+        }
+        fixture.detectChanges();
+      };
+      return { fixture, host, submitButton, type };
+    }
+
+    it('add-podcast dialog: a bare no-dot Bluesky name disables Submit and shows the error on the field; a dotted handle enables it and submits @name.bsky.social', async () => {
+      const submit = vi.fn();
+      dialogOpen.mockReturnValue({ componentInstance: { submit }, afterClosed: () => of({ updated: false }) });
+      const { fixture, host, submitButton, type } = await open();
+
+      for (const bare of ['name', '@name']) {
+        await type('@handle.bsky.social', bare);
+        expect(submitButton().disabled, bare).toBe(true);
+        expect(host.querySelector('#bluesky-handle-error')?.textContent, bare).toContain('@name');
+        expect(host.querySelector('#bluesky-handle-error')?.getAttribute('role')).toBe('alert');
+      }
+      await type('@handle.bsky.social', 'name.bsky.social');
+      expect(submitButton().disabled).toBe(false);
+      expect(host.querySelector('#bluesky-handle-error')).toBeNull();
+      await fixture.componentInstance.onSubmit();
+      expect(submit).toHaveBeenCalledWith(podcastId, { blueskyHandle: '@name.bsky.social' });
+    });
+
+    it('add-podcast dialog: an invalid Twitter name or reserved page URL disables Submit and shows the error on the field; a valid name enables it', async () => {
+      const { host, submitButton, type } = await open();
+
+      for (const bad of ['not-valid', 'https://twitter.com/intent/tweet', 'x.com/home']) {
+        await type('@handle1', bad);
+        expect(submitButton().disabled, bad).toBe(true);
+        expect(host.querySelector('#twitter-handle-error')?.getAttribute('role'), bad).toBe('alert');
+      }
+      await type('@handle1', 'valid_name');
+      expect(submitButton().disabled).toBe(false);
+      expect(host.querySelector('#twitter-handle-error')).toBeNull();
+    });
   });
 });
