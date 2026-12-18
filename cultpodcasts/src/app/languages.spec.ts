@@ -157,4 +157,44 @@ describe("languages", () => {
     // Assert
     expect(labels).toEqual(cases.map(([, expected]) => expected));
   });
+  it("a trimmed-ICU runtime labels ss with the English name (Swati)", () => {
+    // Arrange: the runtime's English data has no name for ss, so it answers with the bare code
+    const label = createLanguageLabeler(trimmedIcu(["en"], { en: {} }), SUPPLEMENTARY_LANGUAGE_NAMES);
+
+    // Act
+    const result = label("ss", "en");
+
+    // Assert
+    expect(result).toBe("Swati (siSwati)");
+  });
+
+  it("a trimmed-ICU runtime labels ts with the English name (Tsonga)", () => {
+    // Arrange
+    const label = createLanguageLabeler(trimmedIcu(["en"], { en: {} }), SUPPLEMENTARY_LANGUAGE_NAMES);
+
+    // Act
+    const result = label("ts", "en");
+
+    // Assert
+    expect(result).toBe("Tsonga (Xitsonga)");
+  });
+
+  it("keeps the full-ICU label for ss and ts unchanged", () => {
+    // Arrange / Act
+    const labels = [languageLabel("ss", "en"), languageLabel("ts", "en")];
+
+    // Assert
+    expect(labels).toEqual(["Swati (siSwati)", "Tsonga (Xitsonga)"]);
+  });
+
+  it("keeps the label of an entry that already has an English name (ki) unchanged", () => {
+    // Arrange
+    const label = createLanguageLabeler(trimmedIcu(["en"], { en: {} }), SUPPLEMENTARY_LANGUAGE_NAMES);
+
+    // Act
+    const result = label("ki", "en");
+
+    // Assert
+    expect(result).toBe("Kikuyu (Gikuyu)");
+  });
 });

@@ -41,8 +41,8 @@ export const SUPPLEMENTARY_LANGUAGE_NAMES: Readonly<Record<string, Supplementary
   // in English, so the native name is dropped). Not copied from CLDR: these are
   // the native names Windows CultureInfo reports (and ISO 639-3 / the RPP
   // companion cultpodcasts/RedditPodcastPoster#1799 lists), Part of RPP#1793.
-  ss: { native: "siSwati" },
-  ts: { native: "Xitsonga" }
+  ss: { english: "Swati", native: "siSwati" },
+  ts: { english: "Tsonga", native: "Xitsonga" }
 };
 
 /** Creates `Intl.DisplayNames` for a locale; injectable so tests can simulate trimmed ICU data. */
