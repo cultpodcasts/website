@@ -117,4 +117,90 @@ describe('CatalogueParentFieldsComponent', () => {
       expect(indexRemovedCheckbox(fixture)).not.toBeNull();
     });
   });
+  describe('social fields (website#791)', () => {
+    function renderSocial(overrides: Partial<CatalogueParentDto> = {}): {
+      host: HTMLElement;
+      model: ReturnType<typeof catalogueParentEditModel>;
+      fixture: ComponentFixture<CatalogueParentFieldsComponent>;
+    } {
+      const model = catalogueParentEditModel({ id: 'outlet', name: 'The Star', ...overrides } as CatalogueParentDto);
+      const fixture = TestBed.createComponent(CatalogueParentFieldsComponent);
+      fixture.componentRef.setInput('part', 'social');
+      fixture.componentRef.setInput('model', model);
+      fixture.detectChanges();
+      return { host: fixture.nativeElement as HTMLElement, model, fixture };
+    }
+
+    async function typeAndBlur(
+      fixture: ComponentFixture<CatalogueParentFieldsComponent>,
+      name: string,
+      text: string
+    ): Promise<HTMLInputElement> {
+      const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return input;
+    }
+
+    it('catalogue-parent form prefixes @ on blur for Twitter and Bluesky handles', async () => {
+      const { model, fixture } = renderSocial();
+
+      const twitter = await typeAndBlur(fixture, 'twitterHandle', 'sheffieldstar');
+      const bluesky = await typeAndBlur(fixture, 'blueskyHandle', 'star.example.com');
+
+      expect(model.twitterHandle).toBe('@sheffieldstar');
+      expect(model.blueskyHandle).toBe('@star.example.com');
+      expect(twitter.value).toBe('@sheffieldstar');
+      expect(bluesky.value).toBe('@star.example.com');
+    });
+
+    it('catalogue-parent form shows an error on the Bluesky field for a bare no-dot name (with or without @) and none for a dotted handle', async () => {
+      const { host, fixture } = renderSocial();
+      const hint = () => host.querySelector('#bluesky-handle-error');
+
+      await typeAndBlur(fixture, 'blueskyHandle', 'name');
+      expect(hint()?.textContent).toContain('@name');
+      expect(hint()?.getAttribute('role')).toBe('alert');
+
+      await typeAndBlur(fixture, 'blueskyHandle', '@name');
+      expect(hint()).not.toBeNull();
+
+      await typeAndBlur(fixture, 'blueskyHandle', 'name.bsky.social');
+      expect(hint()).toBeNull();
+      expect(fixture.componentInstance.model().blueskyHandle).toBe('@name.bsky.social');
+
+      await typeAndBlur(fixture, 'blueskyHandle', 'my.domain.com');
+      expect(hint()).toBeNull();
+    });
+
+    it('catalogue-parent form leaves a valid @name unchanged on blur', async () => {
+      const { model, fixture } = renderSocial();
+
+      await typeAndBlur(fixture, 'twitterHandle', '@sheffieldstar');
+
+      expect(model.twitterHandle).toBe('@sheffieldstar');
+    });
+
+    it('catalogue-parent form prefixes # on hash tags', async () => {
+      const { model, fixture } = renderSocial();
+
+      const input = await typeAndBlur(fixture, 'hashTag', 'sheffield news');
+
+      expect(model.hashTag).toBe('#sheffield #news');
+      expect(input.value).toBe('#sheffield #news');
+    });
+
+    it('catalogue-parent form shows an error for an invalid Twitter handle', async () => {
+      const { host, fixture } = renderSocial();
+
+      await typeAndBlur(fixture, 'twitterHandle', 'not-valid');
+
+      expect(host.textContent).toContain('@not-valid is not a valid Twitter handle');
+      expect(host.querySelector('#twitter-handle-error')?.getAttribute('role')).toBe('alert');
+    });
+  });
 });
