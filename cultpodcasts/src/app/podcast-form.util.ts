@@ -8,7 +8,7 @@ import {
 import { EditPodcastForm } from './edit-podcast-form.interface';
 import { EditPodcastPost } from './edit-podcast-post.interface';
 import { Podcast } from './podcast.interface';
-import { normaliseHandles, normaliseHashTags } from './social-handles.util';
+import { blueskyHandleError, normaliseHandles, normaliseHashTags } from './social-handles.util';
 import { PodcastServiceType } from './podcast-service-type.enum';
 
 export { asEmptyString, asStringArray } from './form-value.util';
@@ -115,6 +115,33 @@ export function atPrefixedHandleValidator(): ValidatorFn {
   };
 }
 
+/**
+ * Bluesky field: only the leading `@` is added (no suffix); a bare no-dot name is reported by
+ * {@link blueskyHandleValidator} (website#791).
+ */
+export function ensureBlueskyHandle(value: string | null | undefined): string {
+  return normaliseHandles(value, 'bluesky');
+}
+
+/** Empty is allowed. Every handle must be a full dotted handle: a bare name (`@name`) is `{ blueskyHandle: message }`. */
+export function blueskyHandleValidator(): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const message = blueskyHandleError((control.value ?? '').toString());
+    return message ? { blueskyHandle: message } : null;
+  };
+}
+
+export function normalizeBlueskyHandleControl(
+  control: FormControl<string | null | undefined> | FormControl<string | null> | FormControl<string>
+): void {
+  const current = control.value ?? '';
+  const next = ensureBlueskyHandle(current);
+  if (next !== current) {
+    control.setValue(next);
+  }
+  control.updateValueAndValidity({ emitEvent: false });
+}
+
 export function normalizeHandleControl(
   control: FormControl<string | null | undefined> | FormControl<string | null> | FormControl<string>
 ): void {
@@ -128,7 +155,7 @@ export function normalizeHandleControl(
 
 export function normalizePodcastSocialHandles(form: { controls: Pick<EditPodcastForm, 'twitterHandle' | 'blueskyHandle'> }): void {
   normalizeHandleControl(form.controls.twitterHandle);
-  normalizeHandleControl(form.controls.blueskyHandle);
+  normalizeBlueskyHandleControl(form.controls.blueskyHandle);
 }
 
 /**
@@ -186,7 +213,7 @@ export function buildPodcastFormControls(podcast: Podcast): EditPodcastForm {
     youTubePublicationDelay: new FormControl(podcast.youTubePublicationDelay, { nonNullable: true }),
     skipEnrichingFromYouTube: new FormControl(podcast.skipEnrichingFromYouTube, { nonNullable: true }),
     twitterHandle: new FormControl(ensureAtPrefix(podcast.twitterHandle), { nonNullable: true, validators: handleValidators }),
-    blueskyHandle: new FormControl(ensureAtPrefix(podcast.blueskyHandle), { nonNullable: true, validators: handleValidators }),
+    blueskyHandle: new FormControl(ensureBlueskyHandle(podcast.blueskyHandle), { nonNullable: true, validators: [...handleValidators, blueskyHandleValidator()] }),
     titleRegex: new FormControl(podcast.titleRegex, { nonNullable: true }),
     descriptionRegex: new FormControl(podcast.descriptionRegex, { nonNullable: true }),
     episodeMatchRegex: new FormControl(podcast.episodeMatchRegex, { nonNullable: true }),

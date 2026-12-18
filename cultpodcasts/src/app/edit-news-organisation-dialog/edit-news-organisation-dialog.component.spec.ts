@@ -707,6 +707,51 @@ describe('EditNewsOrganisationDialogComponent (shared load and save paths)', () 
     expect(close).not.toHaveBeenCalled();
   });
 
+  it('Save is disabled, the Bluesky field shows the error, for a bare no-dot name; a dotted handle re-enables Save and saves @name.bsky.social (website#791)', async () => {
+    const fixture = TestBed.createComponent(EditNewsOrganisationDialogComponent);
+    fixture.detectChanges();
+    await loadWith({ id: outletId, name: 'Desk' });
+    await settle();
+    const dialog = fixture.componentInstance as unknown as Internals;
+    const host = fixture.nativeElement as HTMLElement;
+    const save = () => Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Save')!;
+    const social = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    dialog.selectedTabIndex.set(CATALOGUE_PARENT_SOCIAL_TAB_INDEX);
+    fixture.detectChanges();
+    await settle();
+    await social();
+    const bluesky = () => host.querySelector<HTMLInputElement>('input[name="blueskyHandle"]')!;
+    const type = async (text: string): Promise<void> => {
+      bluesky().value = text;
+      bluesky().dispatchEvent(new Event('input'));
+      bluesky().dispatchEvent(new Event('blur'));
+      await social();
+    };
+
+    for (const bare of ['name', '@name']) {
+      await type(bare);
+      expect(save().disabled, bare).toBe(true);
+      expect(host.querySelector('#bluesky-handle-error')?.textContent, bare).toContain('@name');
+    }
+    await dialog.save();
+    TestBed.inject(HttpTestingController).expectNone(patchUrl);
+
+    await type('name.bsky.social');
+    expect(save().disabled).toBe(false);
+    expect(host.querySelector('#bluesky-handle-error')).toBeNull();
+    const done = dialog.save();
+    const req = await expectSoon(patchUrl);
+    expect(req.request.body).toEqual({ blueskyHandle: '@name.bsky.social' });
+    req.flush(null, { status: 202, statusText: 'Accepted' });
+    await done;
+    await type('my.domain.com');
+    expect(save().disabled).toBe(false);
+  });
+
   it('blocks Save on a non-numeric Apple id and switches to the Details tab', async () => {
     const dialog = create();
     await loadWith({ id: outletId, name: 'Desk' });

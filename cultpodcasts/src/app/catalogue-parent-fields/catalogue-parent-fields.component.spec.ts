@@ -158,6 +158,25 @@ describe('CatalogueParentFieldsComponent', () => {
       expect(bluesky.value).toBe('@star.example.com');
     });
 
+    it('catalogue-parent form shows an error on the Bluesky field for a bare no-dot name (with or without @) and none for a dotted handle', async () => {
+      const { host, fixture } = renderSocial();
+      const hint = () => host.querySelector('#bluesky-handle-error');
+
+      await typeAndBlur(fixture, 'blueskyHandle', 'name');
+      expect(hint()?.textContent).toContain('@name');
+      expect(hint()?.getAttribute('role')).toBe('alert');
+
+      await typeAndBlur(fixture, 'blueskyHandle', '@name');
+      expect(hint()).not.toBeNull();
+
+      await typeAndBlur(fixture, 'blueskyHandle', 'name.bsky.social');
+      expect(hint()).toBeNull();
+      expect(fixture.componentInstance.model().blueskyHandle).toBe('@name.bsky.social');
+
+      await typeAndBlur(fixture, 'blueskyHandle', 'my.domain.com');
+      expect(hint()).toBeNull();
+    });
+
     it('catalogue-parent form leaves a valid @name unchanged on blur', async () => {
       const { model, fixture } = renderSocial();
 
@@ -181,6 +200,7 @@ describe('CatalogueParentFieldsComponent', () => {
       await typeAndBlur(fixture, 'twitterHandle', 'not-valid');
 
       expect(host.textContent).toContain('@not-valid is not a valid Twitter handle');
+      expect(host.querySelector('#twitter-handle-error')?.getAttribute('role')).toBe('alert');
     });
   });
 });

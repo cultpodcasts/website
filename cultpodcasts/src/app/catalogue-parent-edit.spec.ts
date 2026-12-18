@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CatalogueParentDto, NewsOrganisationDto } from './catalogue-parent.interface';
-import { additionalYouTubeChannelRows, additionalYouTubeChannelsError, catalogueParentChanges, catalogueParentEditModel, historyDateText, newsOrganisationChanges, newsOrganisationEditModel, normaliseAdditionalYouTubeChannels, isValidAppleIdText, isValidDurationText, isValidImdbIdText, isValidNumericIdText, removesCatalogueParent, subjectOptions, textToList } from './catalogue-parent-edit';
+import { additionalYouTubeChannelRows, additionalYouTubeChannelsError, catalogueParentChanges, catalogueParentEditModel, catalogueParentSocialError, historyDateText, newsOrganisationChanges, newsOrganisationEditModel, normaliseAdditionalYouTubeChannels, isValidAppleIdText, isValidDurationText, isValidImdbIdText, isValidNumericIdText, removesCatalogueParent, subjectOptions, textToList } from './catalogue-parent-edit';
 import { CatalogueHub, hubApiRoot, hubForParentKind, hubParentKind, hubParentLabel, hubPathCommands } from './catalogue-hub';
 import { CatalogueParentKind } from './catalogue-parent-kind.enum';
 
@@ -31,6 +31,19 @@ describe('catalogueParentChanges social handles (website#791)', () => {
       blueskyHandle: '@star.example.com',
       hashTag: '#sheffield'
     });
+  });
+
+  it('catalogue-parent PATCH sends a dotted Bluesky handle with its @ and never appends a suffix', () => {
+    const model = catalogueParentEditModel({ ...outlet, blueskyHandle: null } as CatalogueParentDto);
+    model.blueskyHandle = 'name.bsky.social';
+    expect(catalogueParentChanges(outlet, model, false)).toMatchObject({ blueskyHandle: '@name.bsky.social' });
+  });
+
+  it('catalogueParentSocialError flags a bare no-dot Bluesky name and accepts dotted handles', () => {
+    expect(catalogueParentSocialError({ twitterHandle: '', blueskyHandle: 'name' })).toContain('@name');
+    expect(catalogueParentSocialError({ twitterHandle: '', blueskyHandle: '@name' })).toContain('@name');
+    expect(catalogueParentSocialError({ twitterHandle: '', blueskyHandle: 'name.bsky.social' })).toBeNull();
+    expect(catalogueParentSocialError({ twitterHandle: '', blueskyHandle: '@my.domain.com' })).toBeNull();
   });
 
   it('heals a stored unprefixed handle: the PATCH carries the prefixed value', () => {

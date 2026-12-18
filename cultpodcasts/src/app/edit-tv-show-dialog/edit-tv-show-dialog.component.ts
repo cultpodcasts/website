@@ -241,6 +241,12 @@ export class EditTvShowDialogComponent {
     }
   }
 
+  /** A social field cannot be saved (invalid Twitter name, bare no-dot Bluesky name): Save is disabled and the field shows why. */
+  protected socialInvalid(): boolean {
+    const model = this.model();
+    return model !== null && catalogueParentSocialError(model) !== null;
+  }
+
   protected async save(): Promise<void> {
     const model = this.model();
     if (!model || !this.original) {

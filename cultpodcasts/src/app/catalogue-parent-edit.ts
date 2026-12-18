@@ -8,7 +8,7 @@ import {
 } from "./catalogue-parent.interface";
 import { episodeLanguageFormValue } from "./language-options.util";
 import { includeTitleRegexBlocksIndexAllEpisodes } from "./podcast-form.util";
-import { normaliseHandles, normaliseHashTags, twitterHandleError } from "./social-handles.util";
+import { blueskyHandleError, normaliseHandles, normaliseHashTags, twitterHandleError } from "./social-handles.util";
 
 export { includeTitleRegexBlocksIndexAllEpisodes };
 
@@ -289,8 +289,20 @@ export function normaliseCatalogueParentSocial(model: Pick<CatalogueParentEditMo
 }
 
 /** Curator message when the Twitter handle field cannot be saved, or null. Save is blocked otherwise. */
-export function catalogueParentSocialError(model: Pick<CatalogueParentEditModel, "twitterHandle">): string | null {
+export function catalogueParentTwitterError(model: Pick<CatalogueParentEditModel, "twitterHandle">): string | null {
   return twitterHandleError(model.twitterHandle);
+}
+
+/** Curator message when the Bluesky handle field cannot be saved (a bare no-dot name), or null. Save is blocked otherwise. */
+export function catalogueParentBlueskyError(model: Pick<CatalogueParentEditModel, "blueskyHandle">): string | null {
+  return blueskyHandleError(model.blueskyHandle);
+}
+
+/** First social field error (Twitter, then Bluesky), or null. The dialogs disable Save while this is set. */
+export function catalogueParentSocialError(
+  model: Pick<CatalogueParentEditModel, "twitterHandle" | "blueskyHandle">
+): string | null {
+  return catalogueParentTwitterError(model) ?? catalogueParentBlueskyError(model);
 }
 
 /** Edit model of the shared fields. Additional YouTube channels are not present: see {@link newsOrganisationEditModel}. */

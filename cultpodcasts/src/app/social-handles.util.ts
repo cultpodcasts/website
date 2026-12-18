@@ -5,8 +5,8 @@
  *
  * Handles: split on whitespace and commas, strip x.com / twitter.com / bsky.app profile URLs to the name,
  * exactly one leading `@`, a lone `@` dropped, case-insensitive duplicates dropped (first spelling kept),
- * rejoined with single spaces. A Bluesky domain handle keeps its domain; a bare name gets `@` only
- * (never a guessed `.bsky.social`).
+ * rejoined with single spaces. Bluesky never gets a suffix: a handle is only given its leading `@`, and a bare
+ * no-dot name is reported invalid by {@link blueskyHandleError} (the curator types the full handle).
  */
 
 /** Which profile URLs to turn into a name: Twitter (x.com / twitter.com), Bluesky (bsky.app) or both. */
@@ -34,11 +34,17 @@ function unique(parts: string[]): string[] {
   });
 }
 
+/** First path segments on twitter.com / x.com that are pages, not profiles. */
+const reservedTwitterPaths = new Set([
+  'intent', 'home', 'i', 'search', 'share', 'hashtag', 'explore', 'settings', 'notifications', 'messages', 'login'
+]);
+
 function profileName(token: string, network: SocialNetwork): string {
   if (network !== 'bluesky') {
     const match = twitterUrl.exec(token);
     if (match) {
-      return match[1];
+      // A page URL (intent, home ...) is left as it is, so validation rejects it instead of storing '@intent'.
+      return reservedTwitterPaths.has(match[1].toLowerCase()) ? token : match[1];
     }
   }
   if (network !== 'twitter') {
@@ -77,4 +83,23 @@ export function twitterHandleError(value: string | null | undefined): string | n
   return invalid === undefined
     ? null
     : `${invalid} is not a valid Twitter handle (1 to 15 letters, digits or underscores).`;
+}
+
+/** A Bluesky handle: dot-separated labels (letters, digits, hyphens), at least one dot, no slashes, colons or spaces. */
+const blueskyHandlePattern = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
+
+/**
+ * Curator message for a Bluesky handle field that cannot be saved, or null when it can. Blank is allowed.
+ * Every handle must be a full dotted handle (`name.bsky.social`, `my.domain.com`): a bare name such as `@name`
+ * is invalid, as is a pasted URL that is not a bsky.app profile. Checked after {@link normaliseHandles}.
+ */
+export function blueskyHandleError(value: string | null | undefined): string | null {
+  const invalid = tokens(normaliseHandles(value, 'bluesky')).find(handle => !blueskyHandlePattern.test(handle.slice(1)));
+  if (invalid === undefined) {
+    return null;
+  }
+  const bareName = /^@[A-Za-z0-9_-]+$/.test(invalid);
+  return bareName
+    ? `${invalid} is not a valid Bluesky handle: use the full handle, such as ${invalid}.bsky.social or a custom domain.`
+    : `${invalid} is not a valid Bluesky handle: use a full handle such as @name.bsky.social.`;
 }

@@ -14,7 +14,8 @@ import { AuthServiceWrapper } from "../auth-service-wrapper.class";
 import { CatalogueParentEditor } from "../catalogue-parent-editor";
 import {
   CatalogueParentEditModel,
-  catalogueParentSocialError,
+  catalogueParentBlueskyError,
+  catalogueParentTwitterError,
   historyDateText,
   normaliseCatalogueParentSocial,
   includeTitleRegexBlocksIndexAllEpisodes,
@@ -93,7 +94,8 @@ export class CatalogueParentFieldsComponent {
     normaliseCatalogueParentSocial(this.model());
   }
 
-  protected readonly catalogueParentSocialError = catalogueParentSocialError;
+  protected readonly catalogueParentTwitterError = catalogueParentTwitterError;
+  protected readonly catalogueParentBlueskyError = catalogueParentBlueskyError;
   protected readonly releaseAuthorityOptions = releaseAuthorityOptions;
   protected readonly historyDateText = historyDateText;
   protected readonly formatHintInstant = formatIndexingHintInstant;

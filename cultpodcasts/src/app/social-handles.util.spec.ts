@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normaliseHandles, normaliseHashTags, twitterHandleError } from './social-handles.util';
+import { blueskyHandleError, normaliseHandles, normaliseHashTags, twitterHandleError } from './social-handles.util';
 
 describe('normaliseHandles (mirror of the server rule, website#791)', () => {
   it('prefixes a bare handle with @', () => {
@@ -36,16 +36,35 @@ describe('normaliseHandles (mirror of the server rule, website#791)', () => {
     expect(normaliseHandles('twitter.com/@sheffieldstar')).toBe('@sheffieldstar');
   });
 
-  it('turns a bsky.app profile URL into the handle', () => {
-    expect(normaliseHandles('https://bsky.app/profile/star.bsky.social', 'bluesky')).toBe('@star.bsky.social');
+  it('turns a bsky.app profile URL into the @ handle', () => {
+    expect(normaliseHandles('https://bsky.app/profile/name.bsky.social', 'bluesky')).toBe('@name.bsky.social');
   });
 
-  it('keeps a Bluesky custom-domain handle and adds only the @', () => {
-    expect(normaliseHandles('name.example.com', 'bluesky')).toBe('@name.example.com');
+  it('a dotted Bluesky handle gets only a leading @ (no suffix is ever appended)', () => {
+    expect(normaliseHandles('name.bsky.social', 'bluesky')).toBe('@name.bsky.social');
+    expect(normaliseHandles('@name.bsky.social', 'bluesky')).toBe('@name.bsky.social');
+    expect(normaliseHandles('my.domain.com', 'bluesky')).toBe('@my.domain.com');
   });
 
-  it('gives a bare Bluesky name only an @ (never guesses .bsky.social)', () => {
-    expect(normaliseHandles('sheffieldstar', 'bluesky')).toBe('@sheffieldstar');
+  it('a bare Bluesky name keeps only an @; it is flagged invalid, never given .bsky.social', () => {
+    expect(normaliseHandles('name', 'bluesky')).toBe('@name');
+    expect(normaliseHandles('@name', 'bluesky')).toBe('@name');
+  });
+
+  it('an x.com URL is not turned into a Twitter name in a Bluesky field', () => {
+    expect(normaliseHandles('https://x.com/foo', 'bluesky')).not.toBe('@foo');
+    expect(blueskyHandleError('https://x.com/foo')).not.toBeNull();
+  });
+
+  it("with network 'any' (the Twitter field of podcast dialogs) an x.com URL becomes the Twitter name", () => {
+    expect(normaliseHandles('https://x.com/foo')).toBe('@foo');
+  });
+
+  it('twitter.com non-profile paths (intent, home, search ...) are not turned into a handle', () => {
+    for (const path of ['intent/tweet', 'home', 'i/flow/login', 'search?q=a', 'share', 'hashtag/x', 'explore', 'settings', 'notifications', 'messages', 'login']) {
+      expect(twitterHandleError(`https://twitter.com/${path}`), path).not.toBeNull();
+      expect(twitterHandleError(`https://x.com/${path}`), path).not.toBeNull();
+    }
   });
 
   it('collapses duplicates ignoring case, keeping the first spelling', () => {
@@ -80,5 +99,34 @@ describe('twitterHandleError', () => {
     expect(twitterHandleError('@bad-name')).toContain('@bad-name');
     expect(twitterHandleError('@name.example.com')).not.toBeNull();
     expect(twitterHandleError('@abcdefghijklmnop')).not.toBeNull();
+  });
+});
+
+describe('blueskyHandleError (shared vectors with the server)', () => {
+  it('a bare name without a dot is invalid, with or without @', () => {
+    expect(blueskyHandleError('name')).toContain('@name');
+    expect(blueskyHandleError('@name')).toContain('@name');
+  });
+
+  it('dotted handles are valid, with or without @', () => {
+    expect(blueskyHandleError('name.bsky.social')).toBeNull();
+    expect(blueskyHandleError('@name.bsky.social')).toBeNull();
+    expect(blueskyHandleError('my.domain.com')).toBeNull();
+    expect(blueskyHandleError('@a.bsky.social @b.example.com')).toBeNull();
+  });
+
+  it('blank is valid', () => {
+    expect(blueskyHandleError('')).toBeNull();
+    expect(blueskyHandleError(null)).toBeNull();
+  });
+
+  it('a pasted URL or text that is not a domain-like handle is invalid', () => {
+    expect(blueskyHandleError('https://x.com/foo')).not.toBeNull();
+    expect(blueskyHandleError('name..bsky')).not.toBeNull();
+    expect(blueskyHandleError('na me.bsky.social, bad/x.com')).not.toBeNull();
+  });
+
+  it('a bsky.app profile URL is accepted as its handle', () => {
+    expect(blueskyHandleError('https://bsky.app/profile/name.bsky.social')).toBeNull();
   });
 });
