@@ -51,6 +51,11 @@ describe('normaliseHandles (mirror of the server rule, website#791)', () => {
     expect(normaliseHandles('@name', 'bluesky')).toBe('@name');
   });
 
+  it('a trailing dot on a Bluesky handle is stripped', () => {
+    expect(normaliseHandles('name.bsky.social.', 'bluesky')).toBe('@name.bsky.social');
+    expect(blueskyHandleError('name.bsky.social.')).toBeNull();
+  });
+
   it('an x.com URL is not turned into a Twitter name in a Bluesky field', () => {
     expect(normaliseHandles('https://x.com/foo', 'bluesky')).not.toBe('@foo');
     expect(blueskyHandleError('https://x.com/foo')).not.toBeNull();
@@ -61,7 +66,7 @@ describe('normaliseHandles (mirror of the server rule, website#791)', () => {
   });
 
   it('twitter.com non-profile paths (intent, home, search ...) are not turned into a handle', () => {
-    for (const path of ['intent/tweet', 'home', 'i/flow/login', 'search?q=a', 'share', 'hashtag/x', 'explore', 'settings', 'notifications', 'messages', 'login']) {
+    for (const path of ['intent/tweet', 'home', 'i/flow/login', 'search?q=a', 'share', 'hashtag/x', 'explore', 'settings', 'notifications', 'messages', 'login', 'signup', 'compose', 'tos', 'privacy', 'about', 'download', 'lists', 'topics']) {
       expect(twitterHandleError(`https://twitter.com/${path}`), path).not.toBeNull();
       expect(twitterHandleError(`https://x.com/${path}`), path).not.toBeNull();
     }

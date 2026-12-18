@@ -36,7 +36,8 @@ function unique(parts: string[]): string[] {
 
 /** First path segments on twitter.com / x.com that are pages, not profiles. */
 const reservedTwitterPaths = new Set([
-  'intent', 'home', 'i', 'search', 'share', 'hashtag', 'explore', 'settings', 'notifications', 'messages', 'login'
+  'intent', 'home', 'i', 'search', 'share', 'hashtag', 'explore', 'settings', 'notifications', 'messages', 'login',
+  'signup', 'compose', 'tos', 'privacy', 'about', 'download', 'lists', 'topics'
 ]);
 
 function profileName(token: string, network: SocialNetwork): string {
@@ -53,7 +54,7 @@ function profileName(token: string, network: SocialNetwork): string {
       return match[1].replace(/\.+$/, '');
     }
   }
-  return token;
+  return network === 'bluesky' ? token.replace(/\.+$/, '') : token;
 }
 
 /** Space-delimited handles, each with exactly one leading `@`. Empty stays empty. */
