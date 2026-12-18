@@ -4,6 +4,7 @@ import { KVNamespace, R2Bucket } from '@cloudflare/workers-types';
 import bootstrap from "./src/main.server";
 import { isAuthClientOnlyPath } from "./src/app/auth-client-only-path";
 import { renamedSeriesRedirect } from "./src/app/kv-redirect";
+import { ssrRedirectResponse } from "./src/app/ssr-redirect";
 import { serveSitemap, SitemapEnv } from "./src/app/sitemap-r2";
 
 interface Env {
@@ -82,9 +83,10 @@ async function workerFetchHandler(request: Request, env: Env) {
 		]
 	});
 
-	const location = new Headers(responseInit.headers).get("Location");
+	const redirectHeaders = new Headers(responseInit.headers);
+	const location = redirectHeaders.get("Location");
 	if (location) {
-		return Response.redirect(new URL(location, url), responseInit.status ?? 301);
+		return ssrRedirectResponse(new URL(location, url), responseInit.status ?? 301, redirectHeaders.get("Cache-Control"));
 	}
 
 	console.log("rendered SSR");
