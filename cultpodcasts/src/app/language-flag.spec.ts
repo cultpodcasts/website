@@ -41,6 +41,18 @@ describe('language-flag', () => {
     expect(yiddish?.label).toContain('Yiddish');
   });
 
+  it('siSwati and Xitsonga show the Eswatini and South Africa flags', () => {
+    // Arrange
+    const codes = ['ss', 'ts'];
+
+    // Act
+    const badges = codes.map(code => languageFlagBadge(code));
+
+    // Assert
+    expect(badges.map(b => b?.flag)).toEqual(['🇸🇿', '🇿🇦']);
+    expect(badges.map(b => b?.isCode)).toEqual([false, false]);
+  });
+
   it('maps Kikuyu to Kenya with a readable label', () => {
     // Arrange
     const code = 'ki';
