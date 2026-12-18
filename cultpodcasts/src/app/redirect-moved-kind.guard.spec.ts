@@ -3,11 +3,12 @@ import { RESPONSE_INIT, provideZonelessChangeDetection } from "@angular/core";
 import { provideRouter, Router, UrlTree } from "@angular/router";
 import { of, throwError } from "rxjs";
 import { HttpErrorResponse } from "@angular/common/http";
-import { redirectMovedKind } from "./redirect-moved-kind.guard";
+import { SHORT_LINK_FETCH, redirectMovedKind } from "./redirect-moved-kind.guard";
 import { EpisodeService } from "./episode.service";
 import { GuidService } from "./guid.service";
 import { ODataService } from "./odata.service";
 import { SearchResult } from "./search-result.interface";
+import { ShortLinkFetch } from "./attached-episode-redirect";
 
 const id = "00112233-4455-4677-8899-aabbccddeeff";
 
@@ -35,9 +36,17 @@ describe("redirectMovedKind", () => {
       podcastName?: string;
       seriesHits?: SearchResult[];
       seriesError?: HttpErrorResponse;
+      shortFetch?: ShortLinkFetch;
+      episodeError?: boolean;
     }
   ) {
     const lookedUp: string[] = [];
+    const shortCalls: string[] = [];
+    // No test reaches the real shortener: an unconfigured stub answers "no record".
+    const shortFetch: ShortLinkFetch = options?.shortFetch ?? (async (url) => {
+      shortCalls.push(url);
+      return { status: 404, headers: { get: () => null } };
+    });
     const seriesCalls: { filter?: string }[] = [];
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -45,12 +54,16 @@ describe("redirectMovedKind", () => {
         provideZonelessChangeDetection(),
         provideRouter([]),
         GuidService,
+        { provide: SHORT_LINK_FETCH, useValue: shortFetch },
         ...(responseInit ? [{ provide: RESPONSE_INIT, useValue: responseInit }] : []),
         {
           provide: EpisodeService,
           useValue: {
             GetEpisodeDetailsFromApi: async (episodeId: string) => {
               lookedUp.push(episodeId);
+              if (options?.episodeError) {
+                throw new Error("search down");
+              }
               return episode;
             },
             getPlayableById: async () => episode,
@@ -83,7 +96,7 @@ describe("redirectMovedKind", () => {
       { paramMap: { get: (key: string) => key === "query" ? query : podcastName } } as never,
       { url: path } as never
     ));
-    return { result, lookedUp, router, seriesCalls };
+    return { result, lookedUp, router, seriesCalls, shortCalls };
   }
 
   it("resolves an old unprefixed short id to the same guid and sends a film to /film/", async () => {
@@ -393,6 +406,92 @@ describe("redirectMovedKind", () => {
     it("leaves a podcast search term in the query slot alone", async () => {
       const { result } = await run(undefined, `/podcast/Old%20Show/cults`, undefined, { query: "cults" });
       expect(result).toBe(true);
+    });
+  });
+
+  describe("an attached episode's page link follows its re-pointed short link (website #793)", () => {
+    const shortId = guids.toBase64(id);
+    const film = "https://cultpodcasts.com/film/One%20Off/ZlPBit8bjwtDuXLpBJcL3nk";
+    const redirecting = (location: string, status = 302): { fn: ShortLinkFetch; urls: string[] } => {
+      const urls: string[] = [];
+      return {
+        urls,
+        fn: async (url) => {
+          urls.push(url);
+          return { status, headers: { get: (name: string) => name.toLowerCase() === "location" ? location : null } };
+        },
+      };
+    };
+    const server = (): { status?: number; headers: Headers } => ({ headers: new Headers() });
+
+    it("301s /podcast/{podcast}/{shortId} to the film page when no search doc exists, keeping the query string, with a short cache", async () => {
+      const responseInit = server();
+      const short = redirecting(film);
+      const { result, shortCalls } = await run(undefined, `/podcast/Old%20Show/${shortId}?utm=x`, responseInit, { query: shortId, shortFetch: short.fn });
+      expect(short.urls).toEqual([`https://s.cultpodcasts.com/${shortId}`]);
+      expect(shortCalls).toEqual([]);
+      expect((result as UrlTree).toString()).toBe("/film/One%20Off/ZlPBit8bjwtDuXLpBJcL3nk?utm=x");
+      expect(responseInit.status).toBe(301);
+      expect(responseInit.headers.get("Location")).toBe("/film/One%20Off/ZlPBit8bjwtDuXLpBJcL3nk?utm=x");
+      expect(responseInit.headers.get("Cache-Control")).toBe("public, max-age=300");
+    });
+
+    it("goes straight to the target (one hop) for the full GUID form of an attached episode", async () => {
+      const responseInit = server();
+      const { result } = await run(undefined, `/podcast/Old%20Show/${id}`, responseInit, { shortFetch: redirecting(film).fn });
+      expect(responseInit.headers.get("Location")).toBe("/film/One%20Off/ZlPBit8bjwtDuXLpBJcL3nk");
+      expect((result as UrlTree).toString()).toBe("/film/One%20Off/ZlPBit8bjwtDuXLpBJcL3nk");
+    });
+
+    it("does not ask the shortener for an id still found in search (movedKindRedirect and the page are unchanged)", async () => {
+      const short = redirecting(film);
+      const stillThere = await run(hit({ contentKind: "Episode", podcastName: "Old Show" }), `/podcast/Old%20Show/${shortId}`, server(), { shortFetch: short.fn });
+      expect(stillThere.result).toBe(true);
+      const moved = await run(hit({ contentKind: "Film", podcastName: "", episodeTitle: "One Off" }), `/podcast/Old%20Show/${shortId}`, server(), { shortFetch: short.fn });
+      expect((moved.result as UrlTree).toString()).toBe(`/film/${encodeURIComponent("One Off")}/${guids.toCatalogueShortId(id, "Film")}`);
+      expect(short.urls).toEqual([]);
+    });
+
+    it("renders as today (no redirect, no cache header) when the shortener has no record, errors, times out or points off-site", async () => {
+      for (const shortFetch of [
+        async () => ({ status: 404, headers: { get: () => null } }),
+        async () => { throw new Error("network"); },
+        redirecting("https://www.youtube.com/watch?v=abc").fn,
+        redirecting("https://cultpodcasts.com/podcast/Old%20Show/${shortId}").fn,
+      ] as ShortLinkFetch[]) {
+        const responseInit = server();
+        const { result } = await run(undefined, `/podcast/Old%20Show/${shortId}`, responseInit, { shortFetch });
+        expect(result).toBe(true);
+        expect(responseInit.status).toBeUndefined();
+        expect(responseInit.headers.get("Cache-Control")).toBeNull();
+      }
+    });
+
+    it("does not call the shortener when the search lookup itself failed (fail open, no extra load)", async () => {
+      const short = redirecting(film);
+      const { result } = await run(undefined, `/podcast/Old%20Show/${shortId}`, server(), { shortFetch: short.fn, episodeError: true });
+      expect(result).toBe(true);
+      expect(short.urls).toEqual([]);
+    });
+
+    it("does not call the shortener from the browser (no response to redirect; an unfollowed redirect is opaque there)", async () => {
+      const short = redirecting(film);
+      const { result } = await run(undefined, `/podcast/Old%20Show/${shortId}`, undefined, { shortFetch: short.fn });
+      expect(result).toBe(true);
+      expect(short.urls).toEqual([]);
+    });
+
+    it("does not treat a prefixed catalogue short id on a /podcast URL as a shortener key", async () => {
+      const short = redirecting(film);
+      await run(undefined, `/podcast/Old%20Show/${guids.toCatalogueShortId(id, "Film")}`, server(), { shortFetch: short.fn });
+      expect(short.urls).toEqual([]);
+    });
+
+    it("leaves a non-id query (a podcast search term) alone", async () => {
+      const short = redirecting(film);
+      const { result } = await run(undefined, "/podcast/Old%20Show/cults", server(), { query: "cults", shortFetch: short.fn });
+      expect(result).toBe(true);
+      expect(short.urls).toEqual([]);
     });
   });
 });
