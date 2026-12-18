@@ -92,6 +92,8 @@ const LANGUAGE_FLAG_BY_CODE: Record<string, string> = {
   af: '🇿🇦',
   sw: '🇰🇪',
   ki: '🇰🇪',
+  ss: '🇸🇿',
+  ts: '🇿🇦',
 };
 
 export interface LanguageFlagBadge {
