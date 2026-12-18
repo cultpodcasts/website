@@ -13,6 +13,7 @@ import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { NewsOrganisationEditModel } from '../catalogue-parent-edit';
 import { JsonDateInterceptor } from '../json-date.interceptor';
 import {
+  CATALOGUE_PARENT_SOCIAL_TAB_INDEX,
   PODCAST_DETAILS_TAB_INDEX,
   PODCAST_META_TAB_INDEX
 } from '../podcast-form.util';
@@ -672,6 +673,100 @@ describe('EditNewsOrganisationDialogComponent (shared load and save paths)', () 
     restoreReq.flush(null, { status: 202, statusText: 'Accepted' });
     await restored;
     expect(confirmOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('PATCHes the Twitter and Bluesky handles with their @ prefix when the curator omitted it (website#791)', async () => {
+    const dialog = create();
+    await loadWith({ id: outletId, name: 'Desk' });
+    await settle();
+    const model = dialog.model()!;
+    model.twitterHandle = 'sheffieldstar';
+    model.blueskyHandle = 'star.example.com';
+    model.hashTag = 'sheffield';
+    const done = dialog.save();
+    const req = await expectSoon(patchUrl);
+    expect(req.request.body).toEqual({
+      twitterHandle: '@sheffieldstar',
+      blueskyHandle: '@star.example.com',
+      hashTag: '#sheffield'
+    });
+    req.flush(null, { status: 202, statusText: 'Accepted' });
+    await done;
+    expect(close).toHaveBeenCalledWith({ updated: true });
+  });
+
+  it('blocks Save on an invalid Twitter handle and switches to the Social tab (website#791)', async () => {
+    const dialog = create();
+    await loadWith({ id: outletId, name: 'Desk' });
+    await settle();
+    dialog.selectedTabIndex.set(PODCAST_META_TAB_INDEX);
+    dialog.model()!.twitterHandle = 'not-valid';
+    await dialog.save();
+    expect(dialog.selectedTabIndex()).toBe(CATALOGUE_PARENT_SOCIAL_TAB_INDEX);
+    TestBed.inject(HttpTestingController).expectNone(patchUrl);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('Save is disabled, the Bluesky field shows the error, for a bare no-dot name; a dotted handle re-enables Save and saves @name.bsky.social (website#791)', async () => {
+    const fixture = TestBed.createComponent(EditNewsOrganisationDialogComponent);
+    fixture.detectChanges();
+    await loadWith({ id: outletId, name: 'Desk' });
+    await settle();
+    const dialog = fixture.componentInstance as unknown as Internals;
+    const host = fixture.nativeElement as HTMLElement;
+    const save = () => Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Save')!;
+    const social = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    dialog.selectedTabIndex.set(CATALOGUE_PARENT_SOCIAL_TAB_INDEX);
+    fixture.detectChanges();
+    await settle();
+    await social();
+    const bluesky = () => host.querySelector<HTMLInputElement>('input[name="blueskyHandle"]')!;
+    const type = async (text: string): Promise<void> => {
+      bluesky().value = text;
+      bluesky().dispatchEvent(new Event('input'));
+      bluesky().dispatchEvent(new Event('blur'));
+      await social();
+    };
+
+    for (const bare of ['name', '@name']) {
+      await type(bare);
+      expect(save().disabled, bare).toBe(true);
+      expect(host.querySelector('#bluesky-handle-error')?.textContent, bare).toContain('@name');
+    }
+    await dialog.save();
+    TestBed.inject(HttpTestingController).expectNone(patchUrl);
+
+    await type('name.bsky.social');
+    expect(save().disabled).toBe(false);
+    expect(host.querySelector('#bluesky-handle-error')).toBeNull();
+    const done = dialog.save();
+    const req = await expectSoon(patchUrl);
+    expect(req.request.body).toEqual({ blueskyHandle: '@name.bsky.social' });
+    req.flush(null, { status: 202, statusText: 'Accepted' });
+    await done;
+    await type('my.domain.com');
+    expect(save().disabled).toBe(false);
+  });
+
+  it('a stored bare Bluesky name opens with Save disabled, the Social tab highlighted and a note beside Save, from any tab (website#791)', async () => {
+    const fixture = TestBed.createComponent(EditNewsOrganisationDialogComponent);
+    fixture.detectChanges();
+    await loadWith({ id: outletId, name: 'Desk', blueskyHandle: 'legacy' });
+    await settle();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const save = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Save')!;
+    const socialTab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"]')).find((t) => t.textContent?.trim() === 'Social')!;
+
+    expect(save.disabled).toBe(true);
+    expect(socialTab.className).toContain('subjects-tab-highlight');
+    expect(host.querySelector('#social-invalid-note')?.textContent).toContain('Social tab');
   });
 
   it('blocks Save on a non-numeric Apple id and switches to the Details tab', async () => {

@@ -58,6 +58,7 @@ import {
   noCompareFunction,
   asEmptyString,
   asStringArray,
+  normalizeBlueskyHandleControl,
   normalizeHandleControl,
   normalizeHashTagControl,
   normalizePodcastSocialHandles,
@@ -511,7 +512,7 @@ export class EditPodcastDialogComponent {
   normalizeBlueskyHandle() {
     const control = this.form()?.controls.blueskyHandle;
     if (control) {
-      normalizeHandleControl(control);
+      normalizeBlueskyHandleControl(control);
     }
   }
 
