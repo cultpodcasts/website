@@ -36,13 +36,16 @@
             @if (form()!.controls.twitterHandle.hasError('atPrefixedHandle')) {
             <mat-error>Each handle must start with @</mat-error>
             }
+            @if (form()!.controls.twitterHandle.hasError('twitterHandle')) {
+            <mat-error id="twitter-handle-error" role="alert">{{ form()!.controls.twitterHandle.errors?.['twitterHandle'] }}</mat-error>
+            }
         </mat-form-field>
         <mat-form-field class="full-width">
             <mat-label>Bluesky handle</mat-label>
             <input type="text" [formControl]="form()!.controls.blueskyHandle" matInput
                 placeholder="@handle.bsky.social @other.bsky.social" (blur)="normalizeBlueskyHandle()">
-            @if (form()!.controls.blueskyHandle.hasError('atPrefixedHandle')) {
-            <mat-error>Each handle must start with @</mat-error>
+            @if (form()!.controls.blueskyHandle.hasError('blueskyHandle')) {
+            <mat-error id="bluesky-handle-error" role="alert">{{ form()!.controls.blueskyHandle.errors?.['blueskyHandle'] }}</mat-error>
             }
         </mat-form-field>
     </form>

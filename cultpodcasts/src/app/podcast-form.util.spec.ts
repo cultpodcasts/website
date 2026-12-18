@@ -1,7 +1,9 @@
 import { FormControl } from '@angular/forms';
 import {
   atPrefixedHandleValidator,
+  blueskyHandleValidator,
   buildPodcastFormControls,
+  ensureBlueskyHandle,
   ensureAtPrefix,
   ensureHashPrefix,
   getPodcastChanges,
@@ -11,6 +13,7 @@ import {
   normalizeHashTagControl,
   normalizePodcastSocialHandles,
   syncIndexAllEpisodesWithIncludeTitleRegex,
+  twitterHandleValidator,
   youTubePlaylistReplacesChannel
 } from './podcast-form.util';
 import { Podcast } from './podcast.interface';
@@ -386,5 +389,59 @@ describe('getPodcastChanges indexRemoved (RPP #1606)', () => {
   it('sends nothing when indexRemoved stays off (null vs false)', () => {
     const prev = basePodcast({ indexRemoved: null });
     expect(getPodcastChanges(prev, { ...prev, indexRemoved: false })).toEqual({});
+  });
+});
+
+describe('Bluesky handle field (website#791): bare no-dot name is invalid, dotted handles are valid', () => {
+  const control = (value: string) =>
+    new FormControl(value, { nonNullable: true, validators: [atPrefixedHandleValidator(), blueskyHandleValidator()] });
+
+  it('ensureBlueskyHandle only adds the leading @ (never appends .bsky.social)', () => {
+    expect(ensureBlueskyHandle('name.bsky.social')).toBe('@name.bsky.social');
+    expect(ensureBlueskyHandle('@name.bsky.social')).toBe('@name.bsky.social');
+    expect(ensureBlueskyHandle('my.domain.com')).toBe('@my.domain.com');
+    expect(ensureBlueskyHandle('name')).toBe('@name');
+    expect(ensureBlueskyHandle('https://bsky.app/profile/name.bsky.social')).toBe('@name.bsky.social');
+  });
+
+  it('a bare name (with or without @) makes the control invalid, also after blur normalisation', () => {
+    for (const bare of ['name', '@name']) {
+      const c = control(bare);
+      normalizePodcastSocialHandles({ controls: { twitterHandle: control(''), blueskyHandle: c } });
+      expect(c.valid, bare).toBe(false);
+      expect(c.hasError('blueskyHandle'), bare).toBe(true);
+    }
+  });
+
+  it('a dotted handle is valid and fixing the field makes the control valid again', () => {
+    const c = control('name');
+    normalizePodcastSocialHandles({ controls: { twitterHandle: control(''), blueskyHandle: c } });
+    expect(c.valid).toBe(false);
+    c.setValue('name.bsky.social');
+    normalizePodcastSocialHandles({ controls: { twitterHandle: control(''), blueskyHandle: c } });
+    expect(c.value).toBe('@name.bsky.social');
+    expect(c.valid).toBe(true);
+  });
+
+  it('buildPodcastFormControls loads a stored bare Bluesky name as invalid so Submit stays disabled', () => {
+    expect(buildPodcastFormControls(basePodcast({ blueskyHandle: 'bare' })).blueskyHandle.valid).toBe(false);
+    expect(buildPodcastFormControls(basePodcast({ blueskyHandle: 'a.bsky.social' })).blueskyHandle.valid).toBe(true);
+  });
+
+  it('the podcast Twitter field keeps the @-only rule and is not given a Bluesky suffix', () => {
+    expect(ensureAtPrefix('name')).toBe('@name');
+  });
+});
+
+describe('Twitter handle field validity (website#791 review P2)', () => {
+  it('an invalid Twitter name is a form error in podcast and person controls; a valid one is not', () => {
+    const control = (value: string) =>
+      new FormControl(value, { nonNullable: true, validators: [atPrefixedHandleValidator(), twitterHandleValidator()] });
+    expect(control('@bad-name').hasError('twitterHandle')).toBe(true);
+    expect(control('@abcdefghijklmnop').hasError('twitterHandle')).toBe(true);
+    expect(control('@good_name @other').valid).toBe(true);
+    expect(control('').valid).toBe(true);
+    expect(buildPodcastFormControls(basePodcast({ twitterHandle: '@bad-name' })).twitterHandle.valid).toBe(false);
+    expect(buildPodcastFormControls(basePodcast({ twitterHandle: 'AP' })).twitterHandle.value).toBe('@AP');
   });
 });

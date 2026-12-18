@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CatalogueParentDto, NewsOrganisationDto } from './catalogue-parent.interface';
-import { additionalYouTubeChannelRows, additionalYouTubeChannelsError, catalogueParentChanges, catalogueParentEditModel, historyDateText, newsOrganisationChanges, newsOrganisationEditModel, normaliseAdditionalYouTubeChannels, isValidAppleIdText, isValidDurationText, isValidImdbIdText, isValidNumericIdText, removesCatalogueParent, subjectOptions, textToList } from './catalogue-parent-edit';
+import { additionalYouTubeChannelRows, additionalYouTubeChannelsError, catalogueParentChanges, catalogueParentEditModel, catalogueParentSocialError, historyDateText, newsOrganisationChanges, newsOrganisationEditModel, normaliseAdditionalYouTubeChannels, isValidAppleIdText, isValidDurationText, isValidImdbIdText, isValidNumericIdText, removesCatalogueParent, subjectOptions, textToList } from './catalogue-parent-edit';
 import { CatalogueHub, hubApiRoot, hubForParentKind, hubParentKind, hubParentLabel, hubPathCommands } from './catalogue-hub';
 import { CatalogueParentKind } from './catalogue-parent-kind.enum';
 
@@ -18,6 +18,43 @@ const outlet: CatalogueParentDto = {
   tvdbId: 321,
   tmdbId: null
 };
+
+describe('catalogueParentChanges social handles (website#791)', () => {
+  it('catalogue-parent PATCH sends the normalised handle', () => {
+    const model = catalogueParentEditModel({ ...outlet, twitterHandle: null, blueskyHandle: null, hashTag: null } as CatalogueParentDto);
+    model.twitterHandle = 'sheffieldstar';
+    model.blueskyHandle = ' star.example.com ';
+    model.hashTag = 'sheffield';
+
+    expect(catalogueParentChanges(outlet, model, false)).toMatchObject({
+      twitterHandle: '@sheffieldstar',
+      blueskyHandle: '@star.example.com',
+      hashTag: '#sheffield'
+    });
+  });
+
+  it('catalogue-parent PATCH sends a dotted Bluesky handle with its @ and never appends a suffix', () => {
+    const model = catalogueParentEditModel({ ...outlet, blueskyHandle: null } as CatalogueParentDto);
+    model.blueskyHandle = 'name.bsky.social';
+    expect(catalogueParentChanges(outlet, model, false)).toMatchObject({ blueskyHandle: '@name.bsky.social' });
+  });
+
+  it('catalogueParentSocialError flags a bare no-dot Bluesky name and accepts dotted handles', () => {
+    expect(catalogueParentSocialError({ twitterHandle: '', blueskyHandle: 'name' })).toContain('@name');
+    expect(catalogueParentSocialError({ twitterHandle: '', blueskyHandle: '@name' })).toContain('@name');
+    expect(catalogueParentSocialError({ twitterHandle: '', blueskyHandle: 'name.bsky.social' })).toBeNull();
+    expect(catalogueParentSocialError({ twitterHandle: '', blueskyHandle: '@my.domain.com' })).toBeNull();
+  });
+
+  it('heals a stored unprefixed handle: the PATCH carries the prefixed value', () => {
+    const stored: CatalogueParentDto = { ...outlet, twitterHandle: 'sheffieldstar' };
+    expect(catalogueParentChanges(stored, catalogueParentEditModel(stored), false)).toEqual({ twitterHandle: '@sheffieldstar' });
+  });
+
+  it('leaves an already prefixed handle out of the PATCH', () => {
+    expect(catalogueParentChanges(outlet, catalogueParentEditModel(outlet), true)).toEqual({});
+  });
+});
 
 describe('catalogueParentChanges', () => {
   it('sends nothing when the form is unchanged', () => {

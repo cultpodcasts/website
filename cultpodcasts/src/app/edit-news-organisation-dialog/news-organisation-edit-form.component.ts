@@ -55,6 +55,8 @@ export class NewsOrganisationEditFormComponent {
   readonly additionalChannelsError = input<string | null>(null);
   /** Bold underline on the Meta tab when a stored default language was detected. */
   readonly highlightDefaultLanguage = input(false);
+  /** A social handle cannot be saved: the Social tab is highlighted (Save is disabled in the dialog). */
+  readonly socialInvalid = input(false);
 
   readonly appleIdEdited = output<void>();
   readonly publicationDelayEdited = output<void>();

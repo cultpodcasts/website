@@ -17,7 +17,9 @@ import {
   CatalogueParentEditModel,
   catalogueParentChanges,
   catalogueParentEditModel,
+  catalogueParentSocialError,
   isValidAppleIdText,
+  normaliseCatalogueParentSocial,
   isValidDurationText,
   isValidImdbIdText,
   isValidNumericIdText,
@@ -34,6 +36,7 @@ import { buildPodcastLanguageOptions } from "../language-options.util";
 import { RegexPresetsService } from "../regex-presets.service";
 import {
   CATALOGUE_PARENT_IDENTITY_TAB_INDEX,
+  CATALOGUE_PARENT_SOCIAL_TAB_INDEX,
   PODCAST_DETAILS_TAB_INDEX,
   PODCAST_META_TAB_INDEX
 } from "../podcast-form.util";
@@ -238,9 +241,21 @@ export class EditTvShowDialogComponent {
     }
   }
 
+  /** A social field cannot be saved (invalid Twitter name, bare no-dot Bluesky name): Save is disabled and the field shows why. */
+  protected socialInvalid(): boolean {
+    const model = this.model();
+    return model !== null && catalogueParentSocialError(model) !== null;
+  }
+
   protected async save(): Promise<void> {
     const model = this.model();
     if (!model || !this.original) {
+      return;
+    }
+    normaliseCatalogueParentSocial(model);
+    if (catalogueParentSocialError(model)) {
+      // The message is shown under the Twitter field on the Social tab; switch so it is visible.
+      this.selectedTabIndex.set(CATALOGUE_PARENT_SOCIAL_TAB_INDEX);
       return;
     }
     this.appleIdInvalid.set(!isValidAppleIdText(model.appleId));
