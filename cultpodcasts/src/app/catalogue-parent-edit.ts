@@ -8,6 +8,7 @@ import {
 } from "./catalogue-parent.interface";
 import { episodeLanguageFormValue } from "./language-options.util";
 import { includeTitleRegexBlocksIndexAllEpisodes } from "./podcast-form.util";
+import { normaliseHandles, normaliseHashTags, twitterHandleError } from "./social-handles.util";
 
 export { includeTitleRegexBlocksIndexAllEpisodes };
 
@@ -276,6 +277,22 @@ export function textToList(text: string): string[] {
     .filter((value) => value.length > 0);
 }
 
+/**
+ * Normalises the Twitter and Bluesky handle fields and the hash tags in place (website#791): one leading `@` / `#`
+ * per token, URLs reduced to the name, repeats dropped. Same rule as the podcast dialog (`social-handles.util.ts`).
+ * Run on load, on blur and when building the PATCH, so a handle typed without `@` is never saved without it.
+ */
+export function normaliseCatalogueParentSocial(model: Pick<CatalogueParentEditModel, "twitterHandle" | "blueskyHandle" | "hashTag">): void {
+  model.twitterHandle = normaliseHandles(model.twitterHandle, "twitter");
+  model.blueskyHandle = normaliseHandles(model.blueskyHandle, "bluesky");
+  model.hashTag = normaliseHashTags(model.hashTag);
+}
+
+/** Curator message when the Twitter handle field cannot be saved, or null. Save is blocked otherwise. */
+export function catalogueParentSocialError(model: Pick<CatalogueParentEditModel, "twitterHandle">): string | null {
+  return twitterHandleError(model.twitterHandle);
+}
+
 /** Edit model of the shared fields. Additional YouTube channels are not present: see {@link newsOrganisationEditModel}. */
 export function catalogueParentEditModel(dto: CatalogueParentDto): CatalogueParentEditModel {
   const model = {
@@ -301,6 +318,7 @@ export function catalogueParentEditModel(dto: CatalogueParentDto): CataloguePare
   ]) {
     model[field] = (dto[field] ?? "").toString();
   }
+  normaliseCatalogueParentSocial(model);
   for (const field of catalogueParentListFields) {
     model[field] = listToText(dto[field]);
   }
@@ -344,9 +362,14 @@ export function catalogueParentChanges(
         ...catalogueParentRegexFields
       ]
     : [...catalogueParentTextFields, ...catalogueParentEditableServiceIdFields, ...catalogueParentRegexFields];
+  const socialAfter = {
+    twitterHandle: normaliseHandles(edited.twitterHandle, "twitter"),
+    blueskyHandle: normaliseHandles(edited.blueskyHandle, "bluesky"),
+    hashTag: normaliseHashTags(edited.hashTag)
+  } as const;
   for (const field of textFields) {
     const before = (original[field] ?? "").toString().trim();
-    const after = edited[field].trim();
+    const after = field in socialAfter ? socialAfter[field as keyof typeof socialAfter] : edited[field].trim();
     if (before !== after) {
       changes[field] = after;
     }

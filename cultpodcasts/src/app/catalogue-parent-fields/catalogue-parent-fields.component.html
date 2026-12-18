@@ -130,15 +130,18 @@
 @case ("social") {
 <mat-form-field class="full-width">
     <mat-label>Twitter Handle</mat-label>
-    <input type="text" name="twitterHandle" placeholder="@handle1 @handle2" [(ngModel)]="m.twitterHandle" matInput>
+    <input type="text" name="twitterHandle" placeholder="@handle1 @handle2" [(ngModel)]="m.twitterHandle" (blur)="normaliseSocial()" matInput>
+    @if (catalogueParentSocialError(m); as socialError) {
+    <mat-hint id="twitter-handle-error" class="invalid">{{ socialError }}</mat-hint>
+    }
 </mat-form-field>
 <mat-form-field class="full-width">
     <mat-label>Bluesky Handle</mat-label>
-    <input type="text" name="blueskyHandle" placeholder="@handle.bsky.social" [(ngModel)]="m.blueskyHandle" matInput>
+    <input type="text" name="blueskyHandle" placeholder="@handle.bsky.social" [(ngModel)]="m.blueskyHandle" (blur)="normaliseSocial()" matInput>
 </mat-form-field>
 <mat-form-field class="full-width">
     <mat-label>Hash Tags</mat-label>
-    <input type="text" name="hashTag" placeholder="#tag1 #tag2" [(ngModel)]="m.hashTag" matInput>
+    <input type="text" name="hashTag" placeholder="#tag1 #tag2" [(ngModel)]="m.hashTag" (blur)="normaliseSocial()" matInput>
 </mat-form-field>
 <mat-form-field class="full-width">
     <mat-label>Enrichment Hash Tags (comma separated)</mat-label>

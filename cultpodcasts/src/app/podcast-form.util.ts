@@ -8,6 +8,7 @@ import {
 import { EditPodcastForm } from './edit-podcast-form.interface';
 import { EditPodcastPost } from './edit-podcast-post.interface';
 import { Podcast } from './podcast.interface';
+import { normaliseHandles, normaliseHashTags } from './social-handles.util';
 import { PodcastServiceType } from './podcast-service-type.enum';
 
 export { asEmptyString, asStringArray } from './form-value.util';
@@ -25,6 +26,8 @@ export function noCompareFunction(): number {
 
 /** Tab indices shared by add/edit podcast and edit news/TV parent dialogs (Details … Meta, Regexs; Identity last on TV). */
 export const PODCAST_DETAILS_TAB_INDEX = 0;
+/** Social tab on the edit news organisation / TV show dialogs. */
+export const CATALOGUE_PARENT_SOCIAL_TAB_INDEX = 3;
 export const PODCAST_META_TAB_INDEX = 4;
 /** Tab index of Regexs in add/edit podcast dialogs (Details … Meta, then Regexs). */
 export const PODCAST_REGEXS_TAB_INDEX = 5;
@@ -86,18 +89,11 @@ export function splitHandles(value: string): string[] {
 }
 
 /**
- * Trim and ensure a leading `@` on each space-delimited handle.
- * Empty stays empty; lone `@` tokens are dropped (same as backend).
+ * Trim and ensure exactly one leading `@` on each handle (shared rule: `social-handles.util.ts`).
+ * Empty stays empty; lone `@` tokens are dropped.
  */
 export function ensureAtPrefix(value: string | null | undefined): string {
-  const trimmed = (value ?? '').trim();
-  if (!trimmed) {
-    return '';
-  }
-  return splitHandles(trimmed)
-    .map(part => (part.startsWith('@') ? part : `@${part}`))
-    .filter(part => part.length > 1)
-    .join(' ');
+  return normaliseHandles(value);
 }
 
 /**
@@ -140,14 +136,7 @@ export function normalizePodcastSocialHandles(form: { controls: Pick<EditPodcast
  * Empty stays empty; lone `#` tokens are dropped (same pattern as handle `@`).
  */
 export function ensureHashPrefix(value: string | null | undefined): string {
-  const trimmed = (value ?? '').trim();
-  if (!trimmed) {
-    return '';
-  }
-  return splitHandles(trimmed)
-    .map(part => (part.startsWith('#') ? part : `#${part}`))
-    .filter(part => part.length > 1)
-    .join(' ');
+  return normaliseHashTags(value);
 }
 
 /**

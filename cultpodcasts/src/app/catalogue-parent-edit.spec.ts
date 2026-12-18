@@ -19,6 +19,30 @@ const outlet: CatalogueParentDto = {
   tmdbId: null
 };
 
+describe('catalogueParentChanges social handles (website#791)', () => {
+  it('catalogue-parent PATCH sends the normalised handle', () => {
+    const model = catalogueParentEditModel({ ...outlet, twitterHandle: null, blueskyHandle: null, hashTag: null } as CatalogueParentDto);
+    model.twitterHandle = 'sheffieldstar';
+    model.blueskyHandle = ' star.example.com ';
+    model.hashTag = 'sheffield';
+
+    expect(catalogueParentChanges(outlet, model, false)).toMatchObject({
+      twitterHandle: '@sheffieldstar',
+      blueskyHandle: '@star.example.com',
+      hashTag: '#sheffield'
+    });
+  });
+
+  it('heals a stored unprefixed handle: the PATCH carries the prefixed value', () => {
+    const stored: CatalogueParentDto = { ...outlet, twitterHandle: 'sheffieldstar' };
+    expect(catalogueParentChanges(stored, catalogueParentEditModel(stored), false)).toEqual({ twitterHandle: '@sheffieldstar' });
+  });
+
+  it('leaves an already prefixed handle out of the PATCH', () => {
+    expect(catalogueParentChanges(outlet, catalogueParentEditModel(outlet), true)).toEqual({});
+  });
+});
+
 describe('catalogueParentChanges', () => {
   it('sends nothing when the form is unchanged', () => {
     expect(catalogueParentChanges(outlet, catalogueParentEditModel(outlet), false)).toEqual({});

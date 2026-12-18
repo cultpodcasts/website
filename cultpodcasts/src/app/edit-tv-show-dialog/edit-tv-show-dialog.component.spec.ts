@@ -17,6 +17,7 @@ import { staleTrailersMessage } from '../trailer';
 import { JsonDateInterceptor } from '../json-date.interceptor';
 import {
   CATALOGUE_PARENT_IDENTITY_TAB_INDEX,
+  CATALOGUE_PARENT_SOCIAL_TAB_INDEX,
   PODCAST_DETAILS_TAB_INDEX,
   PODCAST_META_TAB_INDEX,
   PODCAST_REGEXS_TAB_INDEX
@@ -618,6 +619,38 @@ describe('EditTvShowDialogComponent', () => {
       'Ok',
       { duration: 8000 }
     );
+  });
+
+  it('PATCHes the Twitter and Bluesky handles with their @ prefix when the curator omitted it (website#791)', async () => {
+    const dialog = create();
+    await loadWith({ id: showId, name: 'Nightly' });
+    await settle();
+    const model = dialog.model()!;
+    model.twitterHandle = 'sheffieldstar';
+    model.blueskyHandle = 'star.example.com';
+    model.hashTag = 'sheffield';
+    const done = dialog.save();
+    const req = await expectSoon(patchUrl);
+    expect(req.request.body).toEqual({
+      twitterHandle: '@sheffieldstar',
+      blueskyHandle: '@star.example.com',
+      hashTag: '#sheffield'
+    });
+    req.flush(null, { status: 202, statusText: 'Accepted' });
+    await done;
+    expect(close).toHaveBeenCalledWith({ updated: true });
+  });
+
+  it('blocks Save on an invalid Twitter handle and switches to the Social tab (website#791)', async () => {
+    const dialog = create();
+    await loadWith({ id: showId, name: 'Nightly' });
+    await settle();
+    dialog.selectedTabIndex.set(PODCAST_META_TAB_INDEX);
+    dialog.model()!.twitterHandle = 'not-valid';
+    await dialog.save();
+    expect(dialog.selectedTabIndex()).toBe(CATALOGUE_PARENT_SOCIAL_TAB_INDEX);
+    TestBed.inject(HttpTestingController).expectNone(patchUrl);
+    expect(close).not.toHaveBeenCalled();
   });
 
   it('blocks Save on a non-numeric Apple id and switches to the Details tab', async () => {
