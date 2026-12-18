@@ -24,7 +24,7 @@ import {
   stripLeadingThe
 } from '../person-sort';
 import { asEmptyString, asStringArray } from '../form-value.util';
-import { atPrefixedHandleValidator, blueskyHandleValidator, ensureAtPrefix, ensureBlueskyHandle, normalizeBlueskyHandleControl, normalizeHandleControl } from '../podcast-form.util';
+import { atPrefixedHandleValidator, blueskyHandleValidator, ensureAtPrefix, ensureBlueskyHandle, normalizeBlueskyHandleControl, twitterHandleValidator, normalizeHandleControl } from '../podcast-form.util';
 
 @Component({
   selector: 'app-edit-person-dialog',
@@ -81,7 +81,7 @@ export class EditPersonDialogComponent {
         name: new FormControl(initialName, { nonNullable: true, validators: [Validators.required] }),
         sortName: new FormControl(initialGuess, { nonNullable: false }),
         aliases: new FormControl([], { nonNullable: false }),
-        twitterHandle: new FormControl('', { nonNullable: false, validators: [atPrefixedHandleValidator()] }),
+        twitterHandle: new FormControl('', { nonNullable: false, validators: [atPrefixedHandleValidator(), twitterHandleValidator()] }),
         blueskyHandle: new FormControl('', { nonNullable: false, validators: [atPrefixedHandleValidator(), blueskyHandleValidator()] })
       }));
       this.useFullNameForSorting.setValue(initialOrg, { emitEvent: false });
@@ -126,7 +126,7 @@ export class EditPersonDialogComponent {
               name: new FormControl(name, { nonNullable: true, validators: [Validators.required] }),
               sortName: new FormControl(displaySort, { nonNullable: false }),
               aliases: new FormControl(resp.aliases, { nonNullable: false }),
-              twitterHandle: new FormControl(ensureAtPrefix(resp.twitterHandle), { nonNullable: false, validators: [atPrefixedHandleValidator()] }),
+              twitterHandle: new FormControl(ensureAtPrefix(resp.twitterHandle), { nonNullable: false, validators: [atPrefixedHandleValidator(), twitterHandleValidator()] }),
               blueskyHandle: new FormControl(ensureBlueskyHandle(resp.blueskyHandle), { nonNullable: false, validators: [atPrefixedHandleValidator(), blueskyHandleValidator()] })
             }));
             this.useFullNameForSorting.setValue(isOrg, { emitEvent: false });

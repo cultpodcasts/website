@@ -274,6 +274,38 @@ describe('EditPodcastDialogComponent', () => {
       await type('my.domain.com');
       expect(submitButton().disabled).toBe(false);
     });
+
+    it('podcast dialog: an invalid Twitter name disables Submit and shows the error on the field; a valid name re-enables it', async () => {
+      const fixture = TestBed.createComponent(EditPodcastDialogComponent);
+      fixture.detectChanges();
+      (await expectSoon(getUrl)).flush(syntheticPodcast({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: podcastName }));
+      (await expectSoon(subjectsUrl)).flush([{ name: 'Arts' }]);
+      (await expectSoon(languagesUrl)).flush({ en: 'English' });
+      await settle();
+      (fixture.componentInstance as unknown as Internals).selectedTabIndex.set(3);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const submitButton = () => Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Submit')!;
+      const field = () => host.querySelector<HTMLInputElement>('input[placeholder="@handle1 @handle2"]')!;
+      const type = async (text: string) => {
+        field().value = text;
+        field().dispatchEvent(new Event('input'));
+        field().dispatchEvent(new Event('blur'));
+        fixture.detectChanges();
+        await settle();
+        fixture.detectChanges();
+      };
+
+      await type('not-valid');
+      expect(submitButton().disabled).toBe(true);
+      expect(host.querySelector('#twitter-handle-error')?.textContent).toContain('@not-valid');
+
+      await type('valid_name');
+      expect(submitButton().disabled).toBe(false);
+      expect(host.querySelector('#twitter-handle-error')).toBeNull();
+    });
   });
 
   describe('Index removed checkbox (RPP #1606)', () => {

@@ -13,6 +13,7 @@ import {
   normalizeHashTagControl,
   normalizePodcastSocialHandles,
   syncIndexAllEpisodesWithIncludeTitleRegex,
+  twitterHandleValidator,
   youTubePlaylistReplacesChannel
 } from './podcast-form.util';
 import { Podcast } from './podcast.interface';
@@ -429,5 +430,18 @@ describe('Bluesky handle field (website#791): bare no-dot name is invalid, dotte
 
   it('the podcast Twitter field keeps the @-only rule and is not given a Bluesky suffix', () => {
     expect(ensureAtPrefix('name')).toBe('@name');
+  });
+});
+
+describe('Twitter handle field validity (website#791 review P2)', () => {
+  it('an invalid Twitter name is a form error in podcast and person controls; a valid one is not', () => {
+    const control = (value: string) =>
+      new FormControl(value, { nonNullable: true, validators: [atPrefixedHandleValidator(), twitterHandleValidator()] });
+    expect(control('@bad-name').hasError('twitterHandle')).toBe(true);
+    expect(control('@abcdefghijklmnop').hasError('twitterHandle')).toBe(true);
+    expect(control('@good_name @other').valid).toBe(true);
+    expect(control('').valid).toBe(true);
+    expect(buildPodcastFormControls(basePodcast({ twitterHandle: '@bad-name' })).twitterHandle.valid).toBe(false);
+    expect(buildPodcastFormControls(basePodcast({ twitterHandle: 'AP' })).twitterHandle.value).toBe('@AP');
   });
 });

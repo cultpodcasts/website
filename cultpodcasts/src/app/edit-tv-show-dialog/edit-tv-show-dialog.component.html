@@ -23,6 +23,7 @@
         [identityInvalid]="identityInvalid()" [lookupDisabled]="lookingUpIdentity() || isSending()"
         [identityLookupMessage]="identityLookupMessage()"
         [highlightDefaultLanguage]="data.highlightDefaultLanguage === true"
+        [socialInvalid]="socialInvalid()"
         (appleIdEdited)="appleIdInvalid.set(false)"
         (publicationDelayEdited)="publicationDelayInvalid.set(false)"
         (minimumDurationEdited)="minimumDurationInvalid.set(false)"
@@ -37,6 +38,9 @@
 <mat-dialog-actions>
     <button mat-raised-button type="button" (click)="close()">Close</button>
     @if (model() && !isInError()) {
+    @if (socialInvalid()) {
+    <span id="social-invalid-note" class="social-invalid-note" role="alert">Save is disabled: fix the handle on the Social tab.</span>
+    }
     <button mat-raised-button type="submit" form="edit" [disabled]="isSending() || socialInvalid()">Save</button>
     }
 </mat-dialog-actions>

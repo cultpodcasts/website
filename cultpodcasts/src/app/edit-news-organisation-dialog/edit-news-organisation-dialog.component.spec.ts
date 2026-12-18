@@ -752,6 +752,23 @@ describe('EditNewsOrganisationDialogComponent (shared load and save paths)', () 
     expect(save().disabled).toBe(false);
   });
 
+  it('a stored bare Bluesky name opens with Save disabled, the Social tab highlighted and a note beside Save, from any tab (website#791)', async () => {
+    const fixture = TestBed.createComponent(EditNewsOrganisationDialogComponent);
+    fixture.detectChanges();
+    await loadWith({ id: outletId, name: 'Desk', blueskyHandle: 'legacy' });
+    await settle();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const save = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Save')!;
+    const socialTab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"]')).find((t) => t.textContent?.trim() === 'Social')!;
+
+    expect(save.disabled).toBe(true);
+    expect(socialTab.className).toContain('subjects-tab-highlight');
+    expect(host.querySelector('#social-invalid-note')?.textContent).toContain('Social tab');
+  });
+
   it('blocks Save on a non-numeric Apple id and switches to the Details tab', async () => {
     const dialog = create();
     await loadWith({ id: outletId, name: 'Desk' });

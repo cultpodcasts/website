@@ -48,7 +48,7 @@
         <mat-tab label="Subjects">
             <app-catalogue-parent-fields part="subjects" [model]="model()" [editor]="editor()" />
         </mat-tab>
-        <mat-tab label="Social">
+        <mat-tab label="Social" [labelClass]="socialInvalid() ? 'subjects-tab-highlight' : ''">
             <app-catalogue-parent-fields part="social" [model]="model()" />
         </mat-tab>
         <mat-tab label="Meta" [labelClass]="highlightDefaultLanguage() ? 'subjects-tab-highlight' : ''">

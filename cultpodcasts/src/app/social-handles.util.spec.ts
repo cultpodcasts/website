@@ -51,6 +51,11 @@ describe('normaliseHandles (mirror of the server rule, website#791)', () => {
     expect(normaliseHandles('@name', 'bluesky')).toBe('@name');
   });
 
+  it('a trailing dot is stripped from every Bluesky token (not only bsky.app URLs)', () => {
+    expect(normaliseHandles('jane.bsky.social.', 'bluesky')).toBe('@jane.bsky.social');
+    expect(normaliseHandles('@jane.bsky.social. @b.example.com..', 'bluesky')).toBe('@jane.bsky.social @b.example.com');
+  });
+
   it('a trailing dot on a Bluesky handle is stripped', () => {
     expect(normaliseHandles('name.bsky.social.', 'bluesky')).toBe('@name.bsky.social');
     expect(blueskyHandleError('name.bsky.social.')).toBeNull();
@@ -65,12 +70,13 @@ describe('normaliseHandles (mirror of the server rule, website#791)', () => {
     expect(normaliseHandles('https://x.com/foo')).toBe('@foo');
   });
 
-  it('twitter.com non-profile paths (intent, home, search ...) are not turned into a handle', () => {
-    for (const path of ['intent/tweet', 'home', 'i/flow/login', 'search?q=a', 'share', 'hashtag/x', 'explore', 'settings', 'notifications', 'messages', 'login', 'signup', 'compose', 'tos', 'privacy', 'about', 'download', 'lists', 'topics']) {
-      expect(twitterHandleError(`https://twitter.com/${path}`), path).not.toBeNull();
-      expect(twitterHandleError(`https://x.com/${path}`), path).not.toBeNull();
-    }
-  });
+  for (const path of ['intent/tweet', 'home', 'search?q=a', 'i/flow/login', 'hashtag/x', 'share', 'explore', 'settings', 'notifications', 'messages', 'login', 'signup', 'compose/post', 'tos', 'privacy', 'about', 'download', 'lists', 'topics']) {
+    it(`twitter.com and x.com /${path} is a page, not a profile: invalid as a Twitter handle`, () => {
+      expect(twitterHandleError(`https://twitter.com/${path}`)).not.toBeNull();
+      expect(twitterHandleError(`https://x.com/${path}`)).not.toBeNull();
+      expect(normaliseHandles(`x.com/${path}`)).not.toBe(`@${path.split(/[/?]/)[0]}`);
+    });
+  }
 
   it('collapses duplicates ignoring case, keeping the first spelling', () => {
     expect(normaliseHandles('@Star star @STAR @other')).toBe('@Star @other');

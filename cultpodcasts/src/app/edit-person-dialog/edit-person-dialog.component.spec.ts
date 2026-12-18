@@ -56,4 +56,30 @@ describe('EditPersonDialogComponent social handles (website#791)', () => {
     expect(submit().disabled).toBe(false);
     expect(host.querySelector('#bluesky-handle-error')).toBeNull();
   });
+
+  it('person dialog: an invalid Twitter name disables Submit and shows the error on the field; a valid name re-enables it', async () => {
+    const fixture = TestBed.createComponent(EditPersonDialogComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const submit = () => Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Submit')!;
+    const field = () => host.querySelector<HTMLInputElement>('input[placeholder="@handle1 @handle2"]')!;
+    const type = async (text: string) => {
+      field().value = text;
+      field().dispatchEvent(new Event('input'));
+      field().dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    await type('not-valid');
+    expect(submit().disabled).toBe(true);
+    expect(host.querySelector('#twitter-handle-error')?.textContent).toContain('@not-valid');
+    expect(host.querySelector('#twitter-handle-error')?.getAttribute('role')).toBe('alert');
+
+    await type('valid_name');
+    expect(field().value).toBe('@valid_name');
+    expect(submit().disabled).toBe(false);
+    expect(host.querySelector('#twitter-handle-error')).toBeNull();
+  });
 });
