@@ -1,4 +1,4 @@
-import type { StagedSubmissionDto } from '@cultpodcasts/contracts';
+import type { StagedSubmissionCommitOutcomeDto, StagedSubmissionDto } from '@cultpodcasts/contracts';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -16,7 +16,6 @@ import { bindTabBusy } from '../bind-tab-busy';
 import { serviceDescriptor } from '../service-catalog';
 import { SubmitSeriesResolveService } from '../submit-series-resolve.service';
 import type {
-  StagedCommitOutcome,
   StagedContentKind,
   StagedIdentityDecision,
   StagedLanguageDecision
@@ -51,7 +50,7 @@ export interface AddStagedSubmissionDialogResult {
   result: 'committed' | 'discarded' | 'closed';
   stagedId: string;
   /** The commit command outcome (never the item) when `result` is `committed`. */
-  outcome?: StagedCommitOutcome;
+  outcome?: StagedSubmissionCommitOutcomeDto;
 }
 
 const PARENT_LABELS = { Podcast: 'podcast', TvShow: 'TV show', NewsOrganisation: 'news organisation' } as const;
@@ -284,7 +283,7 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
       console.error(error);
       this.isSending.set(false);
       if (error instanceof HttpErrorResponse) {
-        const outcome = error.error as StagedCommitOutcome | null;
+        const outcome = error.error as StagedSubmissionCommitOutcomeDto | null;
         const claim = claimedOwnerRefusal(error.status, outcome);
         if (claim) {
           this.claimed.set(claim);
