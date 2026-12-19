@@ -35,13 +35,64 @@ on:
         description: 'Build as release (requires signing)'
         required: false
         default: 'false'
+      publish_to_play:
+        description: 'Upload the built AAB to Google Play (internal testing track, draft release). Android release job only; main only.'
+        type: boolean
+        required: false
+        default: false
 
+# Android release (RedditPodcastPoster#1724): the Android app is a Bubblewrap Trusted Web Activity that loads the
+# live site, so a website content change (cultpodcasts/src/**) needs no new app build. release-android therefore
+# runs only on workflow_dispatch, or on a push to main that changes the Android shell (see the android-changes job
+# for the exact list). Nothing uploads to Google Play unless a person dispatches this workflow with
+# publish_to_play=true on main AND the PLAY_STORE_KEY secret exists. release-ios is unchanged.
+#
 # pull_request jobs never reference signing secrets. release-* jobs are separate
 # jobs (not skipped steps) and run only for push or workflow_dispatch on main.
 permissions:
   contents: read
 
 jobs:
+  # Decides whether a push to main changed the Android shell. Web content (cultpodcasts/src/**, package.json,
+  # angular.json, build.sh, .nvmrc) does not: a TWA loads the live site. The shell is exactly the files that feed
+  # the Bubblewrap manifest or the build/version of the app:
+  #   cultpodcasts/bubblewrap.json               app id, host, icon URLs, notifications, share target
+  #   cultpodcasts/build-apk.sh                  Dockerised Bubblewrap build and signing
+  #   cultpodcasts/tools/create-twa-manifest.js  builds twa-manifest.json from bubblewrap.json
+  #   cultpodcasts/tools/build-version.cjs       versionName / versionCode
+  #   .github/workflows/mobile-build.yml         this pipeline
+  # package.json is left out on purpose: it changes with every dependency bump, and its base version only changes by
+  # hand for a deliberate release (then dispatch the workflow). Icons are loaded from the live site by URL.
+  android-changes:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Did the Android shell change?
+        id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          changed=false
+          if files=$(git diff --name-only "$BEFORE" "$AFTER" 2>/dev/null); then
+            echo "Changed files:"; echo "$files"
+            if echo "$files" | grep -Eq '^(cultpodcasts/bubblewrap\.json|cultpodcasts/build-apk\.sh|cultpodcasts/tools/create-twa-manifest\.js|cultpodcasts/tools/build-version\.cjs|\.github/workflows/mobile-build\.yml)$'; then
+              changed=true
+            fi
+          else
+            # Cannot diff (unknown base): build rather than silently skip. Publishing to Play is separate and manual.
+            echo "Could not diff $BEFORE..$AFTER; treating the shell as changed"
+            changed=true
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "Android shell changed: $changed"
+
   build-android:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -158,7 +209,12 @@ jobs:
           retention-days: 7
 
   release-android:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: android-changes
+    if: >-
+      always() && github.ref == 'refs/heads/main' && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'push' && needs.android-changes.result == 'success' && needs.android-changes.outputs.changed == 'true')
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -190,8 +246,16 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
 
       - name: Decode Android Keystore
+        env:
+          PUBLISH_TO_PLAY: ${{ inputs.publish_to_play }}
+          JAVA_KEYSTORE_SET: ${{ secrets.JAVA_KEYSTORE != '' }}
         run: |
           cd cultpodcasts
+          # Fail fast: never let an unsigned AAB get as far as the Play upload.
+          if [ "$PUBLISH_TO_PLAY" = "true" ] && [ "$JAVA_KEYSTORE_SET" != "true" ]; then
+            echo "::error::publish_to_play was requested but the JAVA_KEYSTORE secret is not set."
+            exit 1
+          fi
           if [ ! -z "${{ secrets.JAVA_KEYSTORE }}" ]; then
             echo "${{ secrets.JAVA_KEYSTORE }}" | base64 -d > android.keystore
             echo "Keystore decoded successfully"
@@ -209,7 +273,7 @@ jobs:
             -w /workspace \
             -e BUBBLEWRAP_KEYSTORE_PASSWORD="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
             -e BUBBLEWRAP_KEY_PASSWORD="${{ secrets.ANDROID_KEY_PASSWORD }}" \
-            ghcr.io/googlechromelabs/bubblewrap:latest \
+            ghcr.io/googlechromelabs/bubblewrap:1.28.1@sha256:76e6e18648e80931045067f5f7b319ac307e20fd99aa97e12f2439142048b84d \
             /tmp/build-apk.sh
 
       # Website #669: the version is worked out at build time (base version in package.json + commit, and the run
@@ -296,13 +360,28 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upload to Play Store (optional)
-        if: github.event_name == 'push'
+      # Google Play: internal testing track, draft release, only on a manual dispatch on main with publish_to_play=true.
+      # A push, a merge or a default dispatch never reaches these steps. PLAY_STORE_KEY is the service-account JSON
+      # (plain text, not base64), created by the repo owner in Play Console / Google Cloud.
+      - name: Check Play Store key is configured
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_to_play == true && github.ref == 'refs/heads/main'
+        env:
+          PLAY_STORE_KEY: ${{ secrets.PLAY_STORE_KEY }}
         run: |
-          if [ ! -z "${{ secrets.PLAY_STORE_KEY }}" ]; then
-            echo "Play Store upload would be configured here"
-            echo "Requires: PLAY_STORE_KEY secret with service account JSON"
+          if [ -z "$PLAY_STORE_KEY" ]; then
+            echo "::error::publish_to_play was requested but the PLAY_STORE_KEY secret is not set."
+            exit 1
           fi
+
+      - name: Upload AAB to Google Play (internal testing, draft)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_to_play == true && github.ref == 'refs/heads/main'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_KEY }}
+          packageName: com.cultpodcasts.twa
+          releaseFiles: cultpodcasts/${{ steps.app_version.outputs.aab_name }}
+          track: internal
+          status: draft
 
   release-ios:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
