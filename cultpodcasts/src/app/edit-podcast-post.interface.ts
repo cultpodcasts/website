@@ -11,6 +11,8 @@ export interface EditPodcastPost {
     indexAllEpisodes?: boolean;
     bypassShortEpisodeChecking?: boolean;
     alwaysPromoteAsHero?: boolean;
+    /** True sets, false clears (RPP #1872). */
+    carriesFilms?: boolean;
     releaseAuthority?: string;
     unsetReleaseAuthority?: boolean;
     primaryPostService?: string;
