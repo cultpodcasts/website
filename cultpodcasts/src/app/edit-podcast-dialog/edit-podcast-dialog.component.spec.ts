@@ -460,6 +460,22 @@ describe('EditPodcastDialogComponent', () => {
       expect(sut.form()?.controls.carriesFilms.value).toBe(true);
     });
 
+    it('associates the hint with the checkbox input through aria-describedby', async () => {
+      const { fixture, sut } = await load();
+      sut.selectedTabIndex.set(1);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const hint = host.querySelector('#carries-films-hint');
+      expect(hint?.textContent).toContain('Discovery offers an existing film');
+      const input = Array.from(host.querySelectorAll('mat-checkbox'))
+        .find(c => c.textContent?.includes('Podcast carries films'))
+        ?.querySelector('input');
+      expect(input?.getAttribute('aria-describedby')).toBe('carries-films-hint');
+    });
+
     it('treats an absent carriesFilms as off', async () => {
       const { sut } = await load();
       expect(sut.form()?.controls.carriesFilms.value).toBe(false);
