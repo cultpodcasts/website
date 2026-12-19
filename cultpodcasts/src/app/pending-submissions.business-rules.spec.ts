@@ -234,17 +234,17 @@ describe('pending page: the Submitter line (RPP #1867, website #784)', () => {
   });
 
   it('shows the submitter subject, and the permission it submitted under as words', () => {
-    const submitted = item({ submittedBy: { subject: 'auth0|abc123', permission: 'curate:supervised' } } as Partial<StagedSubmissionDto>);
+    const submitted = item({ submittedBy: { subject: 'auth0|abc123', permission: 'curate:supervised' } });
     expect(submitterLabel(submitted)).toBe('auth0|abc123');
     expect(submitterPermissionLabel(submitted)).toBe('Supervised curator');
-    expect(submitterPermissionLabel({ submittedBy: { subject: 's', permission: 'curate' } })).toBe('Curator');
-    expect(submitterPermissionLabel({ submittedBy: { subject: 's', permission: 'submit' } })).toBe('Submitter');
-    expect(submitterPermissionLabel({ submittedBy: { subject: 's', permission: 'other' } })).toBe('other');
+    expect(submitterPermissionLabel(item({ submittedBy: { subject: 's', permission: 'curate' } }))).toBe('Curator');
+    expect(submitterPermissionLabel(item({ submittedBy: { subject: 's', permission: 'submit' } }))).toBe('Submitter');
+    expect(submitterPermissionLabel(item({ submittedBy: { subject: 's', permission: 'other' } }))).toBe('other');
   });
 
   it('tolerates a missing submittedBy: the subject reads Unknown and there is no permission text', () => {
     expect(submitterLabel(item())).toBe('Unknown');
     expect(submitterPermissionLabel(item())).toBe('');
-    expect(submitterLabel({ submittedBy: null })).toBe('Unknown');
+    expect(submitterLabel(item({ submittedBy: null }))).toBe('Unknown');
   });
 });

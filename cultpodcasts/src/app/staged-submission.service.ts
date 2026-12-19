@@ -1,4 +1,8 @@
-import type { StagedSubmissionDto } from '@cultpodcasts/contracts';
+import type {
+  StagedSubmissionCommitOutcomeDto,
+  StagedSubmissionCommitRequest,
+  StagedSubmissionDto
+} from '@cultpodcasts/contracts';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../environments/environment';
@@ -11,8 +15,6 @@ import {
 } from './pending-submissions.util';
 import type {
   StagedBulkItemOutcome,
-  StagedCommitOutcome,
-  StagedCommitRequest,
   StagedSupervisorOutcome
 } from './staged-submission.interface';
 
@@ -52,8 +54,8 @@ export class StagedSubmissionService {
   }
 
   /** Command: 202 with the commit outcome (`Committed`, `AlreadyCommitted`, `AwaitingSupervisorReview`). */
-  commit(id: string, etag: string, request: StagedCommitRequest) {
-    return this.http.post<StagedCommitOutcome>(this.url(id, 'commit'), request, {
+  commit(id: string, etag: string, request: StagedSubmissionCommitRequest) {
+    return this.http.post<StagedSubmissionCommitOutcomeDto>(this.url(id, 'commit'), request, {
       context: this.context('curate'),
       headers: { 'If-Match': etag },
       observe: 'response'

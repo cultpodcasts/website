@@ -36,7 +36,6 @@ import {
 } from '../pending-submissions.util';
 import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
 import { StagedSubmissionService } from '../staged-submission.service';
-import type { StagedSubmissionRead } from '../staged-submission.interface';
 
 type RowPanel = { id: string; kind: 'discard' | 'return' };
 
@@ -75,7 +74,7 @@ export class PendingSubmissionsComponent implements OnInit {
   protected readonly isLoading = signal(true);
   protected readonly isWorking = signal(false);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly items = signal<StagedSubmissionRead[]>([]);
+  protected readonly items = signal<StagedSubmissionDto[]>([]);
   protected readonly rowError = signal<{ id: string; message: string } | null>(null);
   protected readonly panel = signal<RowPanel | null>(null);
   protected readonly bulkRows = signal<BulkOutcomeRow[] | null>(null);
