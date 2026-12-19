@@ -10,6 +10,8 @@ export interface Podcast {
     indexAllEpisodes: boolean;
     bypassShortEpisodeChecking: boolean;
     alwaysPromoteAsHero?: boolean;
+    /** Discovery offers an existing film on an exact title match for this podcast's results (RPP #1872). Read model reports it only while true. */
+    carriesFilms?: boolean;
     releaseAuthority?: string;
     primaryPostService?: string;
     spotifyId: string;
