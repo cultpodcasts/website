@@ -1,13 +1,6 @@
 import type { StagedSubmissionDto } from '@cultpodcasts/contracts';
 import { STAGED_KIND_OPTIONS } from './staged-submission.util';
-import type { StagedBulkItemOutcome, StagedSubmissionRead, StagedSubmittedBy } from './staged-submission.interface';
-
-/** Anything that may carry `submittedBy`: the read model, or a bare DTO from an older contracts release. */
-type SubmitterCarrier = StagedSubmissionDto | { submittedBy?: StagedSubmittedBy | null };
-
-function submittedByOf(item: SubmitterCarrier): StagedSubmittedBy | null | undefined {
-  return (item as { submittedBy?: StagedSubmittedBy | null }).submittedBy;
-}
+import type { StagedBulkItemOutcome } from './staged-submission.interface';
 
 /**
  * Business rules of the pending-submissions page (website #757, RPP #1211 S14). Pure functions shared by the page,
@@ -83,8 +76,8 @@ export function canSeeSubmitter(roles: readonly string[]): boolean {
 }
 
 /** The submitter's opaque subject; "Unknown" when the item carries none (the field absent). */
-export function submitterLabel(item: SubmitterCarrier): string {
-  return submittedByOf(item)?.subject?.trim() || 'Unknown';
+export function submitterLabel(item: StagedSubmissionDto): string {
+  return item.submittedBy?.subject?.trim() || 'Unknown';
 }
 
 const PERMISSION_LABELS: Record<string, string> = {
@@ -94,13 +87,13 @@ const PERMISSION_LABELS: Record<string, string> = {
 };
 
 /** The permission the item was submitted under as words; empty when absent, the raw value when unrecognised. */
-export function submitterPermissionLabel(item: SubmitterCarrier): string {
-  const permission = submittedByOf(item)?.permission?.trim();
+export function submitterPermissionLabel(item: StagedSubmissionDto): string {
+  const permission = item.submittedBy?.permission?.trim();
   return permission ? (PERMISSION_LABELS[permission] ?? permission) : '';
 }
 
 /** Only the items still waiting, newest first. Committed and Discarded items never show. */
-export function activePendingItems(items: readonly StagedSubmissionRead[]): StagedSubmissionRead[] {
+export function activePendingItems(items: readonly StagedSubmissionDto[]): StagedSubmissionDto[] {
   return items
     .filter(item => ACTIVE_STATES.has(item.state))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));

@@ -1,8 +1,11 @@
-import type { StagedSubmissionDto, StagedSubmissionOwnerDto } from '@cultpodcasts/contracts';
+import type {
+  StagedSubmissionCommitOutcomeDto,
+  StagedSubmissionCommitRequest,
+  StagedSubmissionDto,
+  StagedSubmissionOwnerDto
+} from '@cultpodcasts/contracts';
 import { SUBMIT_STAGING_HEADER } from './submit-url-contract';
 import type {
-  StagedCommitOutcome,
-  StagedCommitRequest,
   StagedContentKind,
   StagedIdentityDecision,
   StagedLanguageDecision,
@@ -209,8 +212,8 @@ export interface StagedAddInput {
 }
 
 /** The commit body: the kind, the parent, only the edited fields and the gate answers. */
-export function buildStagedCommitRequest(input: StagedAddInput): StagedCommitRequest {
-  const request: StagedCommitRequest = { kind: input.kind };
+export function buildStagedCommitRequest(input: StagedAddInput): StagedSubmissionCommitRequest {
+  const request: StagedSubmissionCommitRequest = { kind: input.kind };
   if (parentKindOf(input.kind) !== null) {
     if (input.parent.mode === 'existing' && input.parent.existingId) {
       request.parent = { mode: 'existing', id: input.parent.existingId };
@@ -307,7 +310,7 @@ export interface ClaimedOwnerRefusal {
  */
 export function claimedOwnerRefusal(
   status: number,
-  outcome: StagedCommitOutcome | null | undefined
+  outcome: StagedSubmissionCommitOutcomeDto | null | undefined
 ): ClaimedOwnerRefusal | null {
   if (status !== 409 && status !== 422) {
     return null;
@@ -347,7 +350,7 @@ export function pendingSavedMessage(): { message: string; action: string } {
 }
 
 /** The snackbar line after a commit (a command outcome, not the item). */
-export function committedMessage(outcome: StagedCommitOutcome | undefined, kindLabel: string): string {
+export function committedMessage(outcome: StagedSubmissionCommitOutcomeDto | undefined, kindLabel: string): string {
   if (outcome?.outcome === 'AwaitingSupervisorReview') {
     return 'Sent for supervisor review.';
   }
