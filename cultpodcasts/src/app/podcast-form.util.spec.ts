@@ -80,6 +80,18 @@ describe('getPodcastChanges additionalYouTubeChannels', () => {
   });
 });
 
+describe('getPodcastChanges carriesFilms (RPP #1872)', () => {
+  it('omits carriesFilms when unchanged, including absent versus false', () => {
+    expect(getPodcastChanges(basePodcast(), basePodcast({ carriesFilms: false }))).not.toHaveProperty('carriesFilms');
+    expect(getPodcastChanges(basePodcast({ carriesFilms: true }), basePodcast({ carriesFilms: true }))).not.toHaveProperty('carriesFilms');
+  });
+
+  it('sends true to set and false to clear', () => {
+    expect(getPodcastChanges(basePodcast(), basePodcast({ carriesFilms: true })).carriesFilms).toBe(true);
+    expect(getPodcastChanges(basePodcast({ carriesFilms: true }), basePodcast({ carriesFilms: false })).carriesFilms).toBe(false);
+  });
+});
+
 describe('includeTitleRegexBlocksIndexAllEpisodes', () => {
   it('matches backend IsNullOrWhiteSpace: empty and whitespace do not block', () => {
     expect(includeTitleRegexBlocksIndexAllEpisodes('')).toBe(false);

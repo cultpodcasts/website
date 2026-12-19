@@ -456,6 +456,7 @@ export class EditPodcastDialogComponent {
         indexAllEpisodes: form.controls.indexAllEpisodes.value,
         bypassShortEpisodeChecking: form.controls.bypassShortEpisodeChecking.value,
         alwaysPromoteAsHero: form.controls.alwaysPromoteAsHero.value,
+        carriesFilms: form.controls.carriesFilms.value,
         releaseAuthority: form.controls.releaseAuthority.value == PodcastServiceType[PodcastServiceType.Unset] ? undefined : form.controls.releaseAuthority.value,
         primaryPostService: form.controls.primaryPostService.value == PodcastServiceType[PodcastServiceType.Unset] ? undefined : form.controls.primaryPostService.value,
         spotifyId: form.controls.spotifyId.value,

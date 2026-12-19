@@ -143,6 +143,9 @@
                     <p class="index-backlog-hint">Index All covers future runs. Index backlog now walks the full catalogue past the short hub Index lookback; a long podcast may time out mid-walk — retry later for the rest.</p>
                     <mat-checkbox [formControl]="form()!.controls.bypassShortEpisodeChecking">Bypass Short Episode Checking</mat-checkbox>
                     <mat-checkbox [formControl]="form()!.controls.alwaysPromoteAsHero">Always promote as hero</mat-checkbox>
+                    <mat-checkbox [formControl]="form()!.controls.carriesFilms"
+                        aria-describedby="carries-films-hint">Podcast carries films</mat-checkbox>
+                    <p id="carries-films-hint" class="index-backlog-hint">Discovery offers an existing film on an exact title match for results from this podcast (suggestion only)</p>
                     <mat-checkbox [formControl]="form()!.controls.skipEnrichingFromYouTube">Skip Enriching From YouTube</mat-checkbox>
                     <mat-checkbox [formControl]="form()!.controls.ignoreAllEpisodes">Ignore All Episodes</mat-checkbox>
                 </div>

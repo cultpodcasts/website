@@ -20,6 +20,7 @@ export interface EditPodcastForm {
     indexAllEpisodes: FormControl<boolean>;
     bypassShortEpisodeChecking: FormControl<boolean>;
     alwaysPromoteAsHero: FormControl<boolean>;
+    carriesFilms: FormControl<boolean>;
     skipEnrichingFromYouTube: FormControl<boolean>;
     titleRegex: FormControl<string>;
     descriptionRegex: FormControl<string>;

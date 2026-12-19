@@ -419,6 +419,91 @@ describe('EditPodcastDialogComponent', () => {
       clearReq.flush(null, { status: 202, statusText: 'Accepted' });
     });
   });
+  describe('Podcast carries films checkbox (RPP #1872)', () => {
+    const podcastId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const patchUrl = new URL(`/podcast/${podcastId}`, environment.api).toString();
+
+    async function load(overrides: Partial<Podcast> = {}) {
+      const fixture = TestBed.createComponent(EditPodcastDialogComponent);
+      fixture.detectChanges();
+      (await expectSoon(getUrl)).flush(syntheticPodcast({ id: podcastId, name: podcastName, ...overrides }));
+      (await expectSoon(subjectsUrl)).flush([{ name: 'Arts' }]);
+      (await expectSoon(languagesUrl)).flush({ en: 'English' });
+      await settle();
+      return { fixture, sut: fixture.componentInstance as unknown as Internals };
+    }
+
+    function patchThroughCuration() {
+      dialogOpen.mockImplementation(() => {
+        const curation = TestBed.inject(CurationSubmitService);
+        return {
+          componentInstance: {
+            submit(id: string, changes: EditPodcastPost) {
+              curation.patchPodcast(id, changes).subscribe();
+            }
+          },
+          afterClosed: () => of({ updated: true })
+        };
+      });
+    }
+
+    it('shows the flag with its hint on the Flags tab and binds the loaded value', async () => {
+      const { fixture, sut } = await load({ carriesFilms: true });
+      sut.selectedTabIndex.set(1);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('Podcast carries films');
+      expect(text).toContain('Discovery offers an existing film on an exact title match for results from this podcast (suggestion only)');
+      expect(sut.form()?.controls.carriesFilms.value).toBe(true);
+    });
+
+    it('associates the hint with the checkbox input through aria-describedby', async () => {
+      const { fixture, sut } = await load();
+      sut.selectedTabIndex.set(1);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const hint = host.querySelector('#carries-films-hint');
+      expect(hint?.textContent).toContain('Discovery offers an existing film');
+      const input = Array.from(host.querySelectorAll('mat-checkbox'))
+        .find(c => c.textContent?.includes('Podcast carries films'))
+        ?.querySelector('input');
+      expect(input?.getAttribute('aria-describedby')).toBe('carries-films-hint');
+    });
+
+    it('treats an absent carriesFilms as off', async () => {
+      const { sut } = await load();
+      expect(sut.form()?.controls.carriesFilms.value).toBe(false);
+    });
+
+    it('PATCHes carriesFilms true when toggled on', async () => {
+      patchThroughCuration();
+      const { sut } = await load();
+      sut.form()!.controls.carriesFilms.setValue(true);
+      sut.onSubmit();
+
+      const req = await expectSoon(patchUrl);
+      expect(req.request.body).toEqual({ carriesFilms: true });
+      req.flush(null, { status: 202, statusText: 'Accepted' });
+    });
+
+    it('PATCHes carriesFilms false (clears) when toggled off', async () => {
+      patchThroughCuration();
+      const { sut } = await load({ carriesFilms: true });
+      sut.form()!.controls.carriesFilms.setValue(false);
+      sut.onSubmit();
+
+      const req = await expectSoon(patchUrl);
+      expect(req.request.body).toEqual({ carriesFilms: false });
+      req.flush(null, { status: 202, statusText: 'Accepted' });
+    });
+  });
+
   describe('additional YouTube channels (RPP #1615)', () => {
     const podcastId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     const main = 'UCsyntheticChannel000001';
