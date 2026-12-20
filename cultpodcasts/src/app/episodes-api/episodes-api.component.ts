@@ -40,6 +40,7 @@ import { notifyPodcastIndexDialogResult } from '../podcast-index-from-dialog';
 import { EpisodeUpdateService, SavedPodcastRef } from '../episode-update.service';
 import { ManualTweetDialogData } from '../manual-tweet-episode-dialog/manual-tweet-dialog-data';
 import { ManualTweetEpisodeDialogComponent } from '../manual-tweet-episode-dialog/manual-tweet-episode-dialog.component';
+import { untweetWithFallback } from '../untweet-fallback-dialog/untweet-with-fallback';
 import {
   armCuratorSnapAfterScroll,
   observeCuratorSnapToolbar,
@@ -521,7 +522,12 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
       this.refreshEpisodesSignal();
       this.runEpisodeUpdate(
         episode,
-        () => this.episodeUpdate.untweet(episode),
+        () => untweetWithFallback(
+          this.episodeUpdate,
+          this.dialog,
+          episode,
+          refreshed => this.episodes.set(this.episodeUpdate.replaceEpisode(this.episodes(), refreshed) ?? [])
+        ),
         'tweeted'
       ).catch(() => {
         episode.tweeted = previous;

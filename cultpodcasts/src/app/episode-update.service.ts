@@ -1,5 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, WritableSignal } from '@angular/core';
+import type { EpisodeUpdateResponse, TweetDeleteFailure } from '@cultpodcasts/contracts';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../environments/environment';
 import { ApiEpisode } from './api-episode.interface';
@@ -45,6 +46,16 @@ export function toPlayableChanges(changes: EpisodePost): Record<string, unknown>
   return body;
 }
 
+/**
+ * The outcome of an un-tweet (RPP#1936): the re-read episode (the GET body, the only thing the UI binds) plus the PATCH
+ * 202's report of why X could not delete the tweet, when it could not. `tweetPostId` is the stored X post id, if any.
+ */
+export interface UntweetOutcome {
+  episode: ApiEpisode;
+  tweetDeleteFailure: TweetDeleteFailure | null;
+  tweetPostId: string | null;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -53,9 +64,12 @@ export class EpisodeUpdateService {
     private http: HttpClient
   ) { }
 
-  async updateEpisode(podcastId: string, episodeId: string, changes: EpisodePost): Promise<void> {
+  /** PATCHes a podcast episode; resolves the 202 outcome body (null when empty). It is not the resource: GET it to read state. */
+  async updateEpisode(podcastId: string, episodeId: string, changes: EpisodePost): Promise<EpisodeUpdateResponse | null> {
     const episodeEndpoint = new URL(`/episode/${podcastId}/${episodeId}`, environment.api).toString();
-    await firstValueFrom(this.http.patch(episodeEndpoint, changes, { context: this.curateContext() }));
+    return (await firstValueFrom(
+      this.http.patch<EpisodeUpdateResponse | null>(episodeEndpoint, changes, { context: this.curateContext() })
+    )) ?? null;
   }
 
   async fetchEpisode(episodeId: string): Promise<ApiEpisode> {
@@ -83,18 +97,29 @@ export class EpisodeUpdateService {
   }
 
   async applyAndRefresh(episode: ApiEpisode, changes: EpisodePost): Promise<ApiEpisode> {
+    return (await this.applyAndRefreshWithOutcome(episode, changes)).episode;
+  }
+
+  /** PATCH, keep the 202 outcome members, then GET: the returned episode is the GET body, never the PATCH response. */
+  private async applyAndRefreshWithOutcome(
+    episode: ApiEpisode,
+    changes: EpisodePost
+  ): Promise<{ episode: ApiEpisode; response: EpisodeUpdateResponse | null }> {
     const playablePath = this.playablePatchPath(episode);
+    let response: EpisodeUpdateResponse | null;
     if (playablePath) {
       const endpoint = new URL(playablePath, environment.api).toString();
-      await firstValueFrom(this.http.patch(endpoint, toPlayableChanges(changes), { context: this.curateContext() }));
-      return this.fetchEpisode(episode.id);
+      response = (await firstValueFrom(
+        this.http.patch<EpisodeUpdateResponse | null>(endpoint, toPlayableChanges(changes), { context: this.curateContext() })
+      )) ?? null;
+    } else {
+      const podcastId = episode.podcastId;
+      if (!podcastId) {
+        throw new Error('Episode podcastId is required for updates.');
+      }
+      response = await this.updateEpisode(podcastId, episode.id, changes);
     }
-    const podcastId = episode.podcastId;
-    if (!podcastId) {
-      throw new Error('Episode podcastId is required for updates.');
-    }
-    await this.updateEpisode(podcastId, episode.id, changes);
-    return this.fetchEpisode(episode.id);
+    return { episode: await this.fetchEpisode(episode.id), response };
   }
 
   async removeSubject(episode: ApiEpisode, subject: string): Promise<ApiEpisode> {
@@ -141,8 +166,25 @@ export class EpisodeUpdateService {
     return this.applyAndRefresh(episode, { tweeted: true });
   }
 
-  async untweet(episode: ApiEpisode): Promise<ApiEpisode> {
-    return this.applyAndRefresh(episode, { tweeted: false });
+  /**
+   * Un-tweets (deletes the tweet on X, then clears the flag). When X blocks the delete (quota or an error) the flag
+   * stays set and the outcome carries `tweetDeleteFailure` and the stored `tweetPostId` for the manual fallback.
+   */
+  async untweet(episode: ApiEpisode): Promise<UntweetOutcome> {
+    const { episode: refreshed, response } = await this.applyAndRefreshWithOutcome(episode, { tweeted: false });
+    return {
+      episode: refreshed,
+      tweetDeleteFailure: response?.tweetDeleteFailure ?? null,
+      tweetPostId: response?.tweetPostId ?? null
+    };
+  }
+
+  /**
+   * Clears the tweeted state and stored post id WITHOUT calling X (RPP#1933). Only for a post the curator already
+   * deleted by hand: the hourly auto-poster re-posts a live tweet once the flag is clear.
+   */
+  async markUnTweeted(episode: ApiEpisode): Promise<ApiEpisode> {
+    return this.applyAndRefresh(episode, { markUnTweeted: true });
   }
 
   /** Attempt auto-tweet via publish; 400 bodies with failedTweetContent enable the manual-tweet dialog. */
