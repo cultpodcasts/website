@@ -6,6 +6,8 @@ export interface EpisodePost {
     description?: string;
     posted?: boolean;
     tweeted?: boolean;
+    /** RPP#1933: clear the tweeted state and stored post id without calling X (the tweet was deleted by hand). Wins over tweeted: false. */
+    markUnTweeted?: boolean;
     /** Same as tweeted: true marks Bluesky posted; false deletes when posted. */
     blueskyPosted?: boolean;
     /** Backward-compat alias for blueskyPosted: false. */

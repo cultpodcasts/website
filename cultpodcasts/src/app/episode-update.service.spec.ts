@@ -199,3 +199,96 @@ describe('EpisodeUpdateService podcast-save card refresh', () => {
     expect(episodes()).toBe(reloaded);
   });
 });
+
+describe('EpisodeUpdateService un-tweet outcome and markUnTweeted (RPP#1936)', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting()]
+    });
+  });
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  async function flushPatchThenGet(
+    contentKind: string | undefined,
+    patchPath: string,
+    patchBody: unknown,
+    patchResponse: object | null,
+    refreshed: ApiEpisode
+  ) {
+    const http = TestBed.inject(HttpTestingController);
+    await Promise.resolve();
+    const patch = http.expectOne((r) => r.method === 'PATCH');
+    expect(patch.request.url).toBe(api(patchPath));
+    expect(patch.request.body).toEqual(patchBody);
+    patch.flush(patchResponse, { status: 202, statusText: 'Accepted' });
+    let refresh = http.match(api(`/episode/${id}`));
+    for (let i = 0; i < 10 && refresh.length === 0; i++) {
+      await Promise.resolve();
+      refresh = http.match(api(`/episode/${id}`));
+    }
+    expect(refresh).toHaveLength(1);
+    refresh[0].flush(refreshed);
+  }
+
+  it('untweet returns the GET body as the episode and surfaces tweetDeleteFailure + tweetPostId from the PATCH response', async () => {
+    const service = TestBed.inject(EpisodeUpdateService);
+    const stillTweeted = { ...row(), tweeted: true } as ApiEpisode;
+    const done = service.untweet(stillTweeted);
+    await flushPatchThenGet(undefined, `/episode/${podcastId}/${id}`, { tweeted: false },
+      { tweetDeleted: false, tweetDeleteFailure: 'TooManyRequests', tweetPostId: '1850000000000000001', blueskyPostDeleted: null, searchIndexerState: null },
+      stillTweeted);
+
+    const outcome = await done;
+    expect(outcome.tweetDeleteFailure).toBe('TooManyRequests');
+    expect(outcome.tweetPostId).toBe('1850000000000000001');
+    expect(outcome.episode.id).toBe(id);
+    expect(outcome.episode.tweeted).toBe(true);
+  });
+
+  it('untweet reports no failure and no post id for an empty 202 or a clean delete', async () => {
+    const service = TestBed.inject(EpisodeUpdateService);
+    const done = service.untweet({ ...row(), tweeted: true } as ApiEpisode);
+    await flushPatchThenGet(undefined, `/episode/${podcastId}/${id}`, { tweeted: false }, null, row());
+    expect(await done).toEqual({ episode: expect.objectContaining({ id }), tweetDeleteFailure: null, tweetPostId: null });
+
+    const again = service.untweet({ ...row(), tweeted: true } as ApiEpisode);
+    await flushPatchThenGet(undefined, `/episode/${podcastId}/${id}`, { tweeted: false },
+      { tweetDeleted: true, blueskyPostDeleted: null, searchIndexerState: null }, row());
+    expect(await again).toEqual({ episode: expect.objectContaining({ id }), tweetDeleteFailure: null, tweetPostId: null });
+  });
+
+  it('untweet reads the outcome from a playable PATCH too (film)', async () => {
+    const service = TestBed.inject(EpisodeUpdateService);
+    const done = service.untweet({ ...row('Film'), tweeted: true } as ApiEpisode);
+    await flushPatchThenGet('Film', `/film/${id}`, { tweeted: false },
+      { tweetDeleted: false, tweetDeleteFailure: 'Failed', blueskyPostDeleted: null, searchIndexerState: null }, row('Film'));
+    const outcome = await done;
+    expect(outcome.tweetDeleteFailure).toBe('Failed');
+    expect(outcome.tweetPostId).toBeNull();
+  });
+
+  it('markUnTweeted PATCHes { markUnTweeted: true } (no tweeted flag) on each kind route, then GETs and returns the GET body', async () => {
+    const service = TestBed.inject(EpisodeUpdateService);
+    const cases: [string | undefined, string][] = [
+      [undefined, `/episode/${podcastId}/${id}`],
+      ['NewsReport', `/newsreport/${id}`],
+      ['TvShowEpisode', `/tvshowepisode/${id}`],
+      ['Film', `/film/${id}`]
+    ];
+    for (const [kind, path] of cases) {
+      const done = service.markUnTweeted({ ...row(kind), tweeted: true } as ApiEpisode);
+      await flushPatchThenGet(kind, path, { markUnTweeted: true }, null, { ...row(kind), tweeted: false } as ApiEpisode);
+      const episode = await done;
+      expect(episode.tweeted).toBe(false);
+    }
+  });
+
+  it('markUnTweeted binds the GET body, never the PATCH response', async () => {
+    const service = TestBed.inject(EpisodeUpdateService);
+    const done = service.markUnTweeted({ ...row(), tweeted: true } as ApiEpisode);
+    await flushPatchThenGet(undefined, `/episode/${podcastId}/${id}`, { markUnTweeted: true },
+      { tweeted: true, title: 'from-patch' }, { ...row(), title: 'from-get', tweeted: false } as ApiEpisode);
+    expect((await done).title).toBe('from-get');
+  });
+});

@@ -16,6 +16,8 @@ import { FormGroup } from '@angular/forms';
 import { EpisodeForm } from '../episode-form.interface';
 import { EpisodePost } from '../episode-post.interface';
 import { EditEpisodeSendComponent } from '../edit-episode-send/edit-episode-send.component';
+import { openUntweetFallbackDialog } from '../untweet-fallback-dialog/untweet-fallback-dialog.component';
+import { untweetFallbackDataFrom, withoutTweetDeleteOutcome } from '../untweet-fallback-dialog/untweet-fallback.util';
 import { socialRetractFailed } from '../social-retract-result';
 import { Podcast } from '../podcast.interface';
 import { podcastGetPath } from '../podcast-get-path';
@@ -478,9 +480,30 @@ export class EditEpisodeDialogComponent {
         if (socialRetractFailed(result.response)) {
           console.error("Failure to remove tweet/bluesky-post", result.response);
         }
-        this.dialogRef.close({ updated: true, response: result.response, podcastId: podcastId });
+        const response = await this.resolveTweetDeleteFailure(episodeId, result.response);
+        this.dialogRef.close({ updated: true, response, podcastId: podcastId });
       }
     });
+  }
+
+  /**
+   * X blocked the tweet delete (quota or an X error) so the tweeted flag was left set: offer Delete manually then
+   * Mark as un-tweeted (RPP#1936). Returns the response the caller should report: the failure is dropped once the
+   * curator marked the item un-tweeted, kept when they dismissed the dialog.
+   */
+  private async resolveTweetDeleteFailure(episodeId: string, response: EpisodeUpdateResponse): Promise<EpisodeUpdateResponse> {
+    const fallback = untweetFallbackDataFrom(episodeId, response);
+    if (!fallback) {
+      return response;
+    }
+    try {
+      const result = await firstValueFrom(openUntweetFallbackDialog(this.dialog, fallback).afterClosed());
+      return result && 'markedUnTweeted' in result ? withoutTweetDeleteOutcome(response) : response;
+    } catch (e) {
+      // The save itself succeeded: a dialog that cannot open must not leave this dialog open.
+      console.error(e);
+      return response;
+    }
   }
 
   /** Fetches the people list again, for the form to offer a person who was just added or edited. */
