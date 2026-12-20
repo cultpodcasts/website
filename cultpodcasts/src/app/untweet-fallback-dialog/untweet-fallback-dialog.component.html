@@ -1,0 +1,45 @@
+<h2 mat-dialog-title id="untweet-fallback-title" tabindex="-1">Tweet not deleted</h2>
+
+<mat-dialog-content>
+    <div id="untweet-fallback-desc">
+        <p>{{ reason }} The tweeted flag was left set.</p>
+        <p>Delete the post on X yourself, tick the box to confirm it is gone, then mark the item as un-tweeted. This does not contact X.</p>
+    </div>
+
+    @if (hasStoredId) {
+    <a data-testid="delete-manually" mat-flat-button color="primary" [href]="deleteUrl()" target="_blank" rel="noopener noreferrer">Delete manually</a>
+    } @else {
+    <p>No tweet id is stored for this item, so we cannot link to the post. Find it on X, then paste its URL or id to open it.</p>
+    <label for="untweet-fallback-paste">Tweet URL or id</label>
+    <input id="untweet-fallback-paste" type="text" autocomplete="off" spellcheck="false" class="untweet-fallback-input"
+        [value]="pasted()" (input)="setPasted($event)" [disabled]="isMarking()"
+        [attr.aria-invalid]="pasteInvalid() ? 'true' : null"
+        aria-describedby="untweet-fallback-paste-hint">
+    <p id="untweet-fallback-paste-hint" class="untweet-fallback-hint">An x.com or twitter.com status link, or just the numeric id.</p>
+    @if (pasteInvalid()) {
+    <p role="alert" class="untweet-fallback-error">That is not an x.com or twitter.com status link or a numeric tweet id.</p>
+    }
+    @if (deleteUrl(); as url) {
+    <a data-testid="delete-manually" mat-flat-button color="primary" [href]="url" target="_blank" rel="noopener noreferrer">Delete manually</a>
+    }
+    }
+
+    <div class="untweet-fallback-confirm">
+        <input id="untweet-fallback-confirm" type="checkbox" [checked]="confirmed()" (change)="setConfirmed($event)"
+            [disabled]="isMarking()" aria-describedby="untweet-fallback-confirm-hint">
+        <label for="untweet-fallback-confirm">I have deleted the post on X</label>
+    </div>
+    <p id="untweet-fallback-confirm-hint" class="untweet-fallback-hint">Only tick this once the post is gone: clearing the flag lets the hourly auto-poster tweet this item again.</p>
+
+    @if (isInError()) {
+    <p role="alert" class="untweet-fallback-error">An error occured.</p>
+    }
+    @if (isMarking()) {
+    <mat-spinner style="margin:16px auto 0;" mode="indeterminate" diameter="40" aria-label="Marking as un-tweeted"></mat-spinner>
+    }
+</mat-dialog-content>
+
+<mat-dialog-actions>
+    <button mat-raised-button (click)="close()" [disabled]="isMarking()">Close</button>
+    <button mat-raised-button (click)="markAsUnTweeted()" [disabled]="isMarking() || !confirmed()">{{ isMarking() ? 'Marking…' : 'Mark as un-tweeted' }}</button>
+</mat-dialog-actions>

@@ -442,3 +442,83 @@ describe('announceNewsReportMove', () => {
     expect(open).not.toHaveBeenCalledWith('Could not retire Desk', 'Ok', { duration: 10000 });
   });
 });
+
+describe('EditNewsReportDialogComponent un-tweet fallback (RPP#1936, playable base)', () => {
+  let close: ReturnType<typeof vi.fn>;
+  let openDialog: ReturnType<typeof vi.fn>;
+  let fixture: ComponentFixture<EditNewsReportDialogComponent>;
+
+  beforeEach(async () => {
+    close = vi.fn();
+    openDialog = vi.fn();
+    await TestBed.configureTestingModule({
+      imports: [EditNewsReportDialogComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: MAT_DIALOG_DATA, useValue: { reportId } },
+        { provide: MatDialogRef, useValue: { close } },
+        { provide: MatSnackBar, useValue: { open: vi.fn(() => ({ onAction: () => new Subject<void>() })) } },
+        { provide: Router, useValue: { navigate: vi.fn() } },
+        { provide: AuthServiceWrapper, useValue: { authService: { getAccessTokenSilently: () => of('test-token') } } }
+      ]
+    })
+      .overrideProvider(MatDialog, { useValue: { open: (...args: unknown[]) => (openDialog as unknown as (...a: unknown[]) => unknown)(...args) } })
+      .compileComponents();
+  });
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  async function expectSoon(url: string, method = 'GET') {
+    const http = TestBed.inject(HttpTestingController);
+    for (let i = 0; i < 30; i++) {
+      const hits = http.match((r) => r.urlWithParams === url && r.method === method);
+      if (hits.length === 1) {
+        return hits[0];
+      }
+      await Promise.resolve();
+    }
+    return http.expectOne((r) => r.urlWithParams === url && r.method === method);
+  }
+
+  async function saveUnTweet(patchResponse: object) {
+    fixture = TestBed.createComponent(EditNewsReportDialogComponent);
+    fixture.detectChanges();
+    (await expectSoon(api(`/newsreport/${reportId}`))).flush({ ...synthetic, tweeted: true });
+    (await expectSoon(api('/subjects'))).flush([{ name: 'Politics' }]);
+    (await expectSoon(api('/people'))).flush([]);
+    (await expectSoon(api('/languages'))).flush({ en: 'English' });
+    (await expectSoon(api(`/newsorganisation/${outletId}`))).flush({ id: outletId, name: 'Desk', defaultSubject: 'Politics' });
+    for (let i = 0; i < 15; i++) { await Promise.resolve(); }
+    fixture.detectChanges();
+    const dialog = fixture.componentInstance;
+    dialog.form()!.patchValue({ tweeted: false });
+    const saving = dialog.onSubmit();
+    const patch = await expectSoon(api(`/newsreport/${reportId}`), 'PATCH');
+    expect(patch.request.body).toEqual({ tweeted: false });
+    patch.flush(patchResponse, { status: 202, statusText: 'Accepted' });
+    await saving;
+  }
+
+  it('opens the Delete manually dialog after the save when X blocked the tweet delete, then closes resolved when marked', async () => {
+    openDialog.mockReturnValue({ afterClosed: () => of({ markedUnTweeted: true, episode: { id: reportId } }) });
+    await saveUnTweet({ tweetDeleted: false, tweetDeleteFailure: 'TooManyRequests', tweetPostId: '77', blueskyPostDeleted: null, searchIndexerState: 'Executed' });
+
+    expect(openDialog).toHaveBeenCalledTimes(1);
+    expect(openDialog.mock.calls[0][1].data).toEqual({ episodeId: reportId, tweetDeleteFailure: 'TooManyRequests', tweetPostId: '77' });
+    expect(close).toHaveBeenCalledWith({
+      updated: true,
+      response: { tweetDeleted: null, blueskyPostDeleted: null, searchIndexerState: 'Executed' },
+      parentName: 'Desk'
+    });
+  });
+
+  it('closes with the failure kept when the curator dismisses the fallback', async () => {
+    openDialog.mockReturnValue({ afterClosed: () => of({ closed: true }) });
+    const response = { tweetDeleted: false, tweetDeleteFailure: 'Failed', blueskyPostDeleted: null, searchIndexerState: 'Executed' };
+    await saveUnTweet(response);
+    expect(close).toHaveBeenCalledWith({ updated: true, response, parentName: 'Desk' });
+  });
+});

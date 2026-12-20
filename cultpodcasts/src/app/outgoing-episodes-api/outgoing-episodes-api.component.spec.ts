@@ -1,3 +1,4 @@
+import type { ApiEpisode } from '../api-episode.interface';
 import { TestBed } from '@angular/core/testing';
 import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
 import { ActivatedRoute, provideRouter } from '@angular/router';
@@ -92,3 +93,65 @@ describe('OutgoingEpisodesApiComponent after an edit-podcast save', () => {
     expect(episodeReqs().length).toBe(0);
   });
 });
+
+describe('OutgoingEpisodesApiComponent un-tweet fallback (RPP#1936)', () => {
+  let http: HttpTestingController;
+  let dialog: { open: ReturnType<typeof vi.fn> };
+
+  beforeEach(async () => {
+    localStorage.clear();
+    dialog = { open: vi.fn() };
+    await TestBed.configureTestingModule({
+      imports: [OutgoingEpisodesApiComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        { provide: ActivatedRoute, useValue: { params: new BehaviorSubject<Record<string, string>>({}) } },
+        { provide: AuthServiceWrapper, useValue: { roles: of(['Curator']), authService: { getAccessTokenSilently: vi.fn(() => of('tok')) } } },
+        { provide: SiteService, useValue: { setQuery: vi.fn(), setPodcast: vi.fn(), setSubject: vi.fn() } },
+        { provide: HeroCurationService, useValue: { getHeroCuration: vi.fn(() => Promise.resolve({ episodeIds: [], updatedAt: null })), toggleEpisode: vi.fn() } },
+        { provide: MatDialog, useValue: dialog },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  const card = (tweeted: boolean) => ({
+    id: 't1', title: 'Synthetic', podcastId: 'p1', podcastName: 'Pod', tweeted, description: '', posted: false,
+    ignored: false, removed: false, explicit: false, release: '2026-01-02T00:00:00Z', duration: '00:09:18', subjects: []
+  });
+
+  it('opens the Delete manually dialog when X blocks the delete, and binds the dialog\'s re-read episode', async () => {
+    const fixture = TestBed.createComponent(OutgoingEpisodesApiComponent);
+    fixture.detectChanges();
+    await tick();
+    http.expectOne(r => new URL(r.url).pathname === '/episodes/outgoing').flush([card(true)]);
+    await tick();
+    const component = fixture.componentInstance;
+    dialog.open.mockReturnValue({ afterClosed: () => of({ markedUnTweeted: true, episode: card(false) }) });
+
+    component.toggleTweeted(rows(component)[0]);
+    await tick();
+    const patch = http.expectOne(r => r.method === 'PATCH');
+    expect(patch.request.body).toEqual({ tweeted: false });
+    patch.flush({ tweetDeleted: false, tweetDeleteFailure: 'TooManyRequests', tweetPostId: '42', blueskyPostDeleted: null, searchIndexerState: null },
+      { status: 202, statusText: 'Accepted' });
+    await tick();
+    http.expectOne(r => r.method === 'GET' && new URL(r.url).pathname === '/episode/t1').flush(card(true));
+    await tick();
+    await tick();
+
+    expect(dialog.open.mock.calls[0][1].data).toEqual({ episodeId: 't1', tweetDeleteFailure: 'TooManyRequests', tweetPostId: '42' });
+    expect(rows(component)[0].tweeted).toBe(false);
+  });
+});
+
+/** The list signal is protected; read it through a typed view in these specs. */
+function rows(component: unknown): ApiEpisode[] {
+  return (component as { episodes: () => ApiEpisode[] }).episodes();
+}
