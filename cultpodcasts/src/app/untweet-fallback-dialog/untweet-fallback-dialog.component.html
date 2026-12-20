@@ -7,7 +7,7 @@
     </div>
 
     @if (hasStoredId) {
-    <a data-testid="delete-manually" mat-flat-button color="primary" [href]="deleteUrl()" target="_blank" rel="noopener noreferrer">Delete manually</a>
+    <a data-testid="delete-manually" mat-flat-button color="primary" [href]="deleteUrl()" target="_blank" rel="noopener noreferrer">Delete manually<span class="visually-hidden"> (opens in a new tab)</span></a>
     } @else {
     <p>No tweet id is stored for this item, so we cannot link to the post. Find it on X, then paste its URL or id to open it.</p>
     <label for="untweet-fallback-paste">Tweet URL or id</label>
@@ -20,7 +20,7 @@
     <p role="alert" class="untweet-fallback-error">That is not an x.com or twitter.com status link or a numeric tweet id.</p>
     }
     @if (deleteUrl(); as url) {
-    <a data-testid="delete-manually" mat-flat-button color="primary" [href]="url" target="_blank" rel="noopener noreferrer">Delete manually</a>
+    <a data-testid="delete-manually" mat-flat-button color="primary" [href]="url" target="_blank" rel="noopener noreferrer">Delete manually<span class="visually-hidden"> (opens in a new tab)</span></a>
     }
     }
 
@@ -32,7 +32,7 @@
     <p id="untweet-fallback-confirm-hint" class="untweet-fallback-hint">Only tick this once the post is gone: clearing the flag lets the hourly auto-poster tweet this item again.</p>
 
     @if (isInError()) {
-    <p role="alert" class="untweet-fallback-error">An error occured.</p>
+    <p role="alert" class="untweet-fallback-error">Could not mark as un-tweeted. Try again.</p>
     }
     @if (isMarking()) {
     <mat-spinner style="margin:16px auto 0;" mode="indeterminate" diameter="40" aria-label="Marking as un-tweeted"></mat-spinner>
@@ -41,5 +41,5 @@
 
 <mat-dialog-actions>
     <button mat-raised-button (click)="close()" [disabled]="isMarking()">Close</button>
-    <button mat-raised-button (click)="markAsUnTweeted()" [disabled]="isMarking() || !confirmed()">{{ isMarking() ? 'Marking…' : 'Mark as un-tweeted' }}</button>
+    <button mat-raised-button (click)="markAsUnTweeted()" [disabled]="isMarking() || !confirmed()" aria-describedby="untweet-fallback-confirm-hint">{{ isMarking() ? 'Marking…' : 'Mark as un-tweeted' }}</button>
 </mat-dialog-actions>

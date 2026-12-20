@@ -71,6 +71,16 @@ describe('EditEpisodeDialogComponent un-tweet fallback (RPP#1936)', () => {
     expect(dialogRef.close).toHaveBeenCalledWith({ updated: true, response: failedResponse, podcastId });
   });
 
+  it('still closes the edit dialog with the original response when the fallback dialog cannot open', async () => {
+    sendThenSave(failedResponse);
+    open.mockImplementationOnce(() => { throw new Error('dialog failed'); });
+
+    component.send(podcastId, episodeId, { tweeted: false });
+    await flush();
+
+    expect(dialogRef.close).toHaveBeenCalledWith({ updated: true, response: failedResponse, podcastId });
+  });
+
   it('does not open the fallback when the delete succeeded', async () => {
     const ok = { tweetDeleted: true, blueskyPostDeleted: null, searchIndexerState: 'Executed' };
     sendThenSave(ok);

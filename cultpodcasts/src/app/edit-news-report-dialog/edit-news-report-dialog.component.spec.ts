@@ -515,6 +515,14 @@ describe('EditNewsReportDialogComponent un-tweet fallback (RPP#1936, playable ba
     });
   });
 
+  it('still closes as saved, with the original response, when the fallback dialog cannot open', async () => {
+    openDialog.mockImplementation(() => { throw new Error('dialog failed'); });
+    const response = { tweetDeleted: false, tweetDeleteFailure: 'Failed', blueskyPostDeleted: null, searchIndexerState: 'Executed' };
+    await saveUnTweet(response);
+    expect(close).toHaveBeenCalledWith({ updated: true, response, parentName: 'Desk' });
+    expect(fixture.componentInstance.submitError()).toBe('');
+  });
+
   it('closes with the failure kept when the curator dismisses the fallback', async () => {
     openDialog.mockReturnValue({ afterClosed: () => of({ closed: true }) });
     const response = { tweetDeleted: false, tweetDeleteFailure: 'Failed', blueskyPostDeleted: null, searchIndexerState: 'Executed' };

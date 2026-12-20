@@ -14,10 +14,11 @@ export type UntweetFallbackResult =
   | { markedUnTweeted: true; episode: ApiEpisode }
   | { closed: true };
 
-const TWEET_ID = /^\d{1,25}$/;
+/** A numeric id of 1 to 25 digits with no leading zero (so `0` and `000` are not ids). */
+const TWEET_ID = /^[1-9]\d{0,24}$/;
 const X_HOSTS = new Set(['x.com', 'www.x.com', 'mobile.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com']);
 /** `/<user>/status/<id>`, `/<user>/statuses/<id>` and `/i/web/status/<id>`. */
-const STATUS_PATH = /^\/(?:[^/]+|i\/web)\/status(?:es)?\/(\d{1,25})(?:\/.*)?$/;
+const STATUS_PATH = /^\/(?:[^/]+|i\/web)\/status(?:es)?\/([1-9]\d{0,24})(?:\/.*)?$/;
 
 /**
  * Normalises a pasted tweet reference to its numeric id: a digits-only id, or a status URL on x.com / twitter.com
@@ -32,7 +33,8 @@ export function parseTweetReference(input: string | null | undefined): string | 
   if (TWEET_ID.test(text)) {
     return text;
   }
-  if (/^[a-z][a-z0-9+.-]*:/i.test(text) && !/^https?:\/\//i.test(text)) {
+  // A scheme other than http(s) is refused; `host:port/...` without a scheme is not a scheme.
+  if (/^[a-z][a-z0-9+.-]*:/i.test(text) && !/^https?:\/\//i.test(text) && !/^[^/:]+:\d+(\/|$)/.test(text)) {
     return null;
   }
   let url: URL;

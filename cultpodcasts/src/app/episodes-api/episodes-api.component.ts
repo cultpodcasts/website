@@ -40,8 +40,7 @@ import { notifyPodcastIndexDialogResult } from '../podcast-index-from-dialog';
 import { EpisodeUpdateService, SavedPodcastRef } from '../episode-update.service';
 import { ManualTweetDialogData } from '../manual-tweet-episode-dialog/manual-tweet-dialog-data';
 import { ManualTweetEpisodeDialogComponent } from '../manual-tweet-episode-dialog/manual-tweet-episode-dialog.component';
-import { openUntweetFallbackDialog } from '../untweet-fallback-dialog/untweet-fallback-dialog.component';
-import { untweetFallbackDataFrom, type UntweetFallbackData } from '../untweet-fallback-dialog/untweet-fallback.util';
+import { untweetWithFallback } from '../untweet-fallback-dialog/untweet-with-fallback';
 import {
   armCuratorSnapAfterScroll,
   observeCuratorSnapToolbar,
@@ -521,43 +520,22 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
       const previous = episode.tweeted;
       episode.tweeted = false;
       this.refreshEpisodesSignal();
-      this.runUntweet(episode, previous);
+      this.runEpisodeUpdate(
+        episode,
+        () => untweetWithFallback(
+          this.episodeUpdate,
+          this.dialog,
+          episode,
+          refreshed => this.episodes.set(this.episodeUpdate.replaceEpisode(this.episodes(), refreshed) ?? [])
+        ),
+        'tweeted'
+      ).catch(() => {
+        episode.tweeted = previous;
+        this.refreshEpisodesSignal();
+      });
       return;
     }
     this.runManualTweet(episode);
-  }
-
-  /**
-   * Un-tweet. When X blocks the delete (quota or an X error) the API leaves the flag set and reports why, so the
-   * card shows the GET body (still tweeted) and the Delete manually dialog opens (RPP#1936).
-   */
-  private async runUntweet(episode: ApiEpisode, previousTweeted: boolean) {
-    if (this.isUpdating(episode.id)) {
-      return;
-    }
-    this.updatingEpisodeId.set(episode.id);
-    this.updatingFlag.set('tweeted');
-    let fallback: UntweetFallbackData | null = null;
-    try {
-      const outcome = await this.episodeUpdate.untweet(episode);
-      this.episodes.set(this.episodeUpdate.replaceEpisode(this.episodes(), outcome.episode) ?? []);
-      fallback = untweetFallbackDataFrom(episode.id, outcome);
-    } catch (e) {
-      console.error(e);
-      this.snackBar.open("Failed to update episode", "Ok", { duration: 5000 });
-      episode.tweeted = previousTweeted;
-      this.refreshEpisodesSignal();
-    } finally {
-      this.updatingEpisodeId.set(null);
-      this.updatingFlag.set(null);
-    }
-    if (!fallback) {
-      return;
-    }
-    const result = await firstValueFrom(openUntweetFallbackDialog(this.dialog, fallback).afterClosed());
-    if (result && 'markedUnTweeted' in result) {
-      this.episodes.set(this.episodeUpdate.replaceEpisode(this.episodes(), result.episode) ?? []);
-    }
   }
 
   private async runManualTweet(episode: ApiEpisode) {

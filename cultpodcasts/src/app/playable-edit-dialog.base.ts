@@ -152,9 +152,14 @@ export abstract class PlayableEditDialogBase<TDto extends PlayableFieldsDto, TCh
       const fallback = untweetFallbackDataFrom(this.playableId(), body);
       if (body && fallback) {
         // X blocked the tweet delete (RPP#1936): offer Delete manually then Mark as un-tweeted before closing.
-        const result = await firstValueFrom(openUntweetFallbackDialog(this.matDialog, fallback).afterClosed());
-        if (result && 'markedUnTweeted' in result) {
-          body = withoutTweetDeleteOutcome(body);
+        try {
+          const result = await firstValueFrom(openUntweetFallbackDialog(this.matDialog, fallback).afterClosed());
+          if (result && 'markedUnTweeted' in result) {
+            body = withoutTweetDeleteOutcome(body);
+          }
+        } catch (e) {
+          // The save itself succeeded: a dialog that cannot open must not turn into a submit error.
+          console.error(e);
         }
       }
       this.dialogRef.close({ updated: true, response: body, parentName: this.parentName() });

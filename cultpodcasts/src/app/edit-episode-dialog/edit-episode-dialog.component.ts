@@ -496,8 +496,14 @@ export class EditEpisodeDialogComponent {
     if (!fallback) {
       return response;
     }
-    const result = await firstValueFrom(openUntweetFallbackDialog(this.dialog, fallback).afterClosed());
-    return result && 'markedUnTweeted' in result ? withoutTweetDeleteOutcome(response) : response;
+    try {
+      const result = await firstValueFrom(openUntweetFallbackDialog(this.dialog, fallback).afterClosed());
+      return result && 'markedUnTweeted' in result ? withoutTweetDeleteOutcome(response) : response;
+    } catch (e) {
+      // The save itself succeeded: a dialog that cannot open must not leave this dialog open.
+      console.error(e);
+      return response;
+    }
   }
 
   /** Fetches the people list again, for the form to offer a person who was just added or edited. */

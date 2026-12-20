@@ -95,7 +95,7 @@ describe('UntweetFallbackDialogComponent (RPP#1936)', () => {
   it('offers Delete manually as a new-tab, noopener link to the stored post on x.com', async () => {
     await configure();
     const link = deleteLink()!;
-    expect(link.textContent?.trim()).toBe('Delete manually');
+    expect(link.textContent).toContain('Delete manually');
     expect(link.href).toBe(`https://x.com/i/web/status/${postId}`);
     expect(link.target).toBe('_blank');
     expect(link.rel).toContain('noopener');
@@ -182,7 +182,7 @@ describe('UntweetFallbackDialogComponent (RPP#1936)', () => {
     markButton().click();
     await settle();
 
-    expect(el().textContent).toContain('An error occured.');
+    expect(el().textContent).toContain('Could not mark as un-tweeted. Try again.');
     expect(el().querySelector('mat-spinner')).toBeNull();
     expect(markButton().disabled).toBe(false);
     expect(closeButton().disabled).toBe(false);
@@ -250,6 +250,22 @@ describe('UntweetFallbackDialogComponent (RPP#1936)', () => {
           expect(el().querySelector(`#${hintId}`), hintId).not.toBeNull();
         }
       }
+    });
+
+    it('describes the disabled Mark as un-tweeted button with the existing hint, so the reason it is disabled is announced', async () => {
+      await configure();
+      expect(markButton().disabled).toBe(true);
+      const ids = (markButton().getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+      expect(ids).toContain('untweet-fallback-confirm-hint');
+      for (const hintId of ids) {
+        expect(el().querySelector(`#${hintId}`), hintId).not.toBeNull();
+      }
+    });
+
+    it('tells screen-reader users that Delete manually opens a new tab', async () => {
+      await configure();
+      expect(deleteLink()!.textContent).toContain('(opens in a new tab)');
+      expect(deleteLink()!.querySelector('.visually-hidden')).not.toBeNull();
     });
 
     it('labels the checkbox and the paste field', async () => {

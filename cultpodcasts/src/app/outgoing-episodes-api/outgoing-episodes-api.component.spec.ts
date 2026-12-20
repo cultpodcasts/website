@@ -97,10 +97,12 @@ describe('OutgoingEpisodesApiComponent after an edit-podcast save', () => {
 describe('OutgoingEpisodesApiComponent un-tweet fallback (RPP#1936)', () => {
   let http: HttpTestingController;
   let dialog: { open: ReturnType<typeof vi.fn> };
+  let snackBar: { open: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     localStorage.clear();
     dialog = { open: vi.fn() };
+    snackBar = { open: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [OutgoingEpisodesApiComponent],
       providers: [
@@ -114,7 +116,7 @@ describe('OutgoingEpisodesApiComponent un-tweet fallback (RPP#1936)', () => {
         { provide: SiteService, useValue: { setQuery: vi.fn(), setPodcast: vi.fn(), setSubject: vi.fn() } },
         { provide: HeroCurationService, useValue: { getHeroCuration: vi.fn(() => Promise.resolve({ episodeIds: [], updatedAt: null })), toggleEpisode: vi.fn() } },
         { provide: MatDialog, useValue: dialog },
-        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        { provide: MatSnackBar, useValue: snackBar },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -124,6 +126,29 @@ describe('OutgoingEpisodesApiComponent un-tweet fallback (RPP#1936)', () => {
   const card = (tweeted: boolean) => ({
     id: 't1', title: 'Synthetic', podcastId: 'p1', podcastName: 'Pod', tweeted, description: '', posted: false,
     ignored: false, removed: false, explicit: false, release: '2026-01-02T00:00:00Z', duration: '00:09:18', subjects: []
+  });
+
+  it('reports a failure to open the dialog with a snack and restores the tweeted flag', async () => {
+    const fixture = TestBed.createComponent(OutgoingEpisodesApiComponent);
+    fixture.detectChanges();
+    await tick();
+    http.expectOne(r => new URL(r.url).pathname === '/episodes/outgoing').flush([card(true)]);
+    await tick();
+    const component = fixture.componentInstance;
+    dialog.open.mockImplementation(() => { throw new Error('dialog failed'); });
+
+    component.toggleTweeted(rows(component)[0]);
+    await tick();
+    http.expectOne(r => r.method === 'PATCH').flush(
+      { tweetDeleted: false, tweetDeleteFailure: 'Failed', blueskyPostDeleted: null, searchIndexerState: null },
+      { status: 202, statusText: 'Accepted' });
+    await tick();
+    http.expectOne(r => r.method === 'GET' && new URL(r.url).pathname === '/episode/t1').flush(card(true));
+    await tick();
+    await tick();
+
+    expect(snackBar.open).toHaveBeenCalledWith('Failed to update episode', 'Ok', { duration: 5000 });
+    expect(rows(component)[0].tweeted).toBe(true);
   });
 
   it('opens the Delete manually dialog when X blocks the delete, and binds the dialog\'s re-read episode', async () => {

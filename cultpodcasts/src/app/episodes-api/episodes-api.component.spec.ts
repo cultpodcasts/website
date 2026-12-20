@@ -457,9 +457,11 @@ describe('EpisodesApiComponent (embedded)', () => {
 describe('EpisodesApiComponent un-tweet fallback (RPP#1936)', () => {
   let http: HttpTestingController;
   let dialog: { open: ReturnType<typeof vi.fn> };
+  let snackBar: { open: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     dialog = { open: vi.fn() };
+    snackBar = { open: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [EpisodesApiComponent],
       providers: [
@@ -473,7 +475,7 @@ describe('EpisodesApiComponent un-tweet fallback (RPP#1936)', () => {
         { provide: SiteService, useValue: { setQuery: vi.fn(), setPodcast: vi.fn(), setSubject: vi.fn() } },
         { provide: HeroCurationService, useValue: { getHeroCuration: vi.fn(() => Promise.resolve({ episodeIds: [], updatedAt: null })), toggleEpisode: vi.fn() } },
         { provide: MatDialog, useValue: dialog },
-        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        { provide: MatSnackBar, useValue: snackBar },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -529,6 +531,16 @@ describe('EpisodesApiComponent un-tweet fallback (RPP#1936)', () => {
 
     expect(dialog.open.mock.calls[0][1].data).toEqual({ episodeId: 't1', tweetDeleteFailure: 'Failed', tweetPostId: null });
     expect(rows(component)[0].tweeted).toBe(false);
+  });
+
+  it('reports a failure to open the dialog instead of leaving an unhandled rejection, and restores the tweeted flag', async () => {
+    const component = await load();
+    dialog.open.mockImplementation(() => { throw new Error('dialog failed'); });
+    await untweet(component,
+      { tweetDeleted: false, tweetDeleteFailure: 'Failed', blueskyPostDeleted: null, searchIndexerState: null },
+      card(true));
+    expect(snackBar.open).toHaveBeenCalledWith('Failed to update episode', 'Ok', { duration: 5000 });
+    expect(rows(component)[0].tweeted).toBe(true);
   });
 
   it('does not open the dialog when the delete succeeded', async () => {
