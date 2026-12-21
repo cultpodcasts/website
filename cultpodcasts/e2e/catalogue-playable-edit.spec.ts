@@ -112,6 +112,8 @@ async function fakeLookups(page: Page) {
 	await page.route("**/subjects", (route) => json(route, [{ name: "Politics" }, { name: "Sport" }, { name: "Arts" }, { name: "Film" }]));
 	await page.route("**/people", (route) => json(route, [{ id: "p1", name: "Ann Example" }, { id: "p2", name: "Bob Sample" }]));
 	await page.route("**/languages", (route) => json(route, { en: "English", fr: "French", de: "German" }));
+	await page.route(`**/newsorganisation/${outletId}/shows`, (route) => json(route, []));
+
 	await page.route(`**/newsorganisation/${outletId}`, (route) => json(route, { id: outletId, name: "Desk", defaultSubject: "Politics" }));
 	await page.route(`**/tvshow/${showId}`, (route) => json(route, { id: showId, name: "Nightly" }));
 }
@@ -204,7 +206,7 @@ test.describe("news report / TV episode curator edit", () => {
 		await shot(page, "news-edit-guests");
 		// Website #658: the moves live on the last Catalogue tab, like the podcast Edit Episode dialog.
 		await dialog.getByRole("tab", { name: "Catalogue" }).click();
-		await expect(dialog.getByRole("tabpanel").getByRole("button")).toHaveText(["Move to TV show", "Move to film"]);
+		await expect(dialog.getByRole("tabpanel").getByRole("button")).toHaveText(["Move to show", "Return to desk", "Move to TV show", "Move to film"]);
 		await shot(page, "news-edit-catalogue");
 		await dialog.getByRole("button", { name: "Submit" }).click();
 		await expect.poll(() => sink.body).toEqual({
@@ -563,6 +565,8 @@ test.describe("reorder selected subjects and guests", () => {
 		await page.route("**/subjects", (route) => json(route, many.map((name) => ({ name }))));
 		await page.route("**/people", (route) => json(route, [{ id: "p1", name: "Ann Example" }]));
 		await page.route("**/languages", (route) => json(route, { en: "English" }));
+		await page.route(`**/newsorganisation/${outletId}/shows`, (route) => json(route, []));
+
 		await page.route(`**/newsorganisation/${outletId}`, (route) => json(route, { id: outletId, name: "Desk", defaultSubject: "Alpha" }));
 		await fakePlayable(page, `newsreport/${reportId}`, { ...report, subjects: many, guests: ["Ann Example"] }, {});
 		await page.goto(`/news/${encodeURIComponent("Desk")}/${guids.toCatalogueShortId(reportId, "NewsReport")}`);
@@ -607,6 +611,8 @@ test.describe("reorder selected subjects and guests", () => {
 		await page.route("**/subjects", (route) => json(route, many.map((name) => ({ name }))));
 		await page.route("**/people", (route) => json(route, [{ id: "p1", name: "Ann Example" }]));
 		await page.route("**/languages", (route) => json(route, { en: "English" }));
+		await page.route(`**/newsorganisation/${outletId}/shows`, (route) => json(route, []));
+
 		await page.route(`**/newsorganisation/${outletId}`, (route) => json(route, { id: outletId, name: "Desk", defaultSubject: "Alpha" }));
 		const sink: { body?: unknown } = {};
 		await fakePlayable(page, `newsreport/${reportId}`, { ...report, subjects: many, guests: ["Ann Example"] }, sink);

@@ -17,6 +17,11 @@
         [catalogueTab]="canMove ? catalogueActions : null"
         (submitted)="onSubmit()"></app-playable-edit-form>
     <ng-template #catalogueActions>
+        @if (loadedReport(); as report) {
+        <app-news-show-move class="news-show-move" [reportId]="report.id" [newsOrganisationId]="report.newsOrganisationId"
+            [newsOrganisationName]="parentName()" [disabled]="isSaving() || isRefreshing()"
+            (changed)="onNewsShowChanged()"></app-news-show-move>
+        }
         <div class="catalogue-actions">
             <div class="catalogue-action">
                 <button type="button" matButton="filled" class="move-to-tv-show" aria-describedby="catalogue-hint-tv-show"
