@@ -305,6 +305,38 @@ test.describe("news report / TV episode curator edit", () => {
 		expect(podcastEpisodeGet).toBe(false);
 	});
 
+	test("saving a news report shows Saving, disables Submit and Close, and the dialog closes when the PATCH returns (#802)", async ({ page }) => {
+		const sink: { body?: unknown } = {};
+		await fakeLookups(page);
+		let releasePatch!: () => void;
+		const held = new Promise<void>((resolve) => (releasePatch = resolve));
+		let patches = 0;
+		await page.route(`**/newsreport/${reportId}`, async (route) => {
+			if (route.request().method() === "PATCH") {
+				patches++;
+				sink.body = route.request().postDataJSON();
+				await held;
+				await json(route, { searchIndexerState: "Executed" }, 202);
+				return;
+			}
+			await json(route, report);
+		});
+		await page.goto(`/news/${encodeURIComponent("Desk")}/${guids.toCatalogueShortId(reportId, "NewsReport")}`);
+		await page.getByRole("button", { name: "News report actions" }).click();
+		await page.getByRole("menuitem", { name: "Edit News Report" }).click();
+		const dialog = page.locator("mat-dialog-container");
+		await dialog.getByRole("tab", { name: "Flags" }).click();
+		await dialog.getByRole("checkbox", { name: "Removed" }).check();
+		await dialog.getByRole("button", { name: "Submit" }).click();
+		await expect(dialog.getByRole("status")).toContainText("Saving");
+		await expect(dialog.locator("mat-dialog-content")).toHaveAttribute("aria-busy", "true");
+		await expect(dialog.getByRole("button", { name: "Submit" })).toBeDisabled();
+		await expect(dialog.getByRole("button", { name: "Close" })).toBeDisabled();
+		releasePatch();
+		await expect(page.getByText("News report updated")).toBeVisible();
+		expect(patches).toBe(1);
+	});
+
 	test("the TV episode page Edit opens the full TV dialog with an Identity tab", async ({ page }) => {
 		const sink: { body?: unknown } = {};
 		await fakeLookups(page);
