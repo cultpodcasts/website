@@ -555,3 +555,128 @@ describe('EpisodesApiComponent un-tweet fallback (RPP#1936)', () => {
 function rows(component: unknown): ApiEpisode[] {
   return (component as { episodes: () => ApiEpisode[] }).episodes();
 }
+
+describe('EpisodesApiComponent multi-select news report move (RPP #1945)', () => {
+  let http: HttpTestingController;
+  const orgA = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const showA = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [EpisodesApiComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        { provide: ActivatedRoute, useValue: { params: new BehaviorSubject<Record<string, string>>({ episodeIds: JSON.stringify(['n1', 'n2', 'p1']) }) } },
+        { provide: AuthServiceWrapper, useValue: { roles: of(['Curator']), authService: { getAccessTokenSilently: vi.fn(() => of('tok')) } } },
+        { provide: SiteService, useValue: { setQuery: vi.fn(), setPodcast: vi.fn(), setSubject: vi.fn() } },
+        { provide: HeroCurationService, useValue: { getHeroCuration: vi.fn(() => Promise.resolve({ episodeIds: [], updatedAt: null })), toggleEpisode: vi.fn() } },
+        { provide: MatDialog, useValue: { open: vi.fn() } },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  const path = (r: { url: string }) => new URL(r.url).pathname;
+  const report = (id: string, title: string) => ({
+    id, title, contentKind: 'NewsReport', parentName: 'The Desk', podcastName: 'The Desk', duration: '0:05:00', subjects: [], release: '2026-01-01T00:00:00Z'
+  });
+
+  async function load() {
+    const fixture = TestBed.createComponent(EpisodesApiComponent);
+    fixture.detectChanges();
+    await tick();
+    http.expectOne(r => path(r) === '/episode/n1').flush(report('n1', 'First report'));
+    http.expectOne(r => path(r) === '/episode/n2').flush(report('n2', 'Second report'));
+    http.expectOne(r => path(r) === '/episode/p1').flush({ id: 'p1', title: 'A podcast episode', podcastName: 'Pod', podcastId: 'p', duration: '0:30:00', subjects: [], release: '2026-01-01T00:00:00Z' });
+    await tick();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const el = (f: { nativeElement: unknown }) => f.nativeElement as HTMLElement;
+  const boxes = (f: { nativeElement: unknown }) => Array.from(el(f).querySelectorAll<HTMLInputElement>('input.news-report-select'));
+
+  async function tickAll(f: { detectChanges: () => void }) {
+    for (let i = 0; i < 6; i++) {
+      await tick();
+      f.detectChanges();
+    }
+  }
+
+  it('offers a select checkbox on news reports only, labelled with the report title', async () => {
+    const fixture = await load();
+    const found = boxes(fixture);
+    expect(found.length).toBe(2);
+    expect(found[0].getAttribute('aria-label') ?? found[0].labels?.[0]?.textContent).toContain('First report');
+    expect(el(fixture).querySelector('.news-reports-selection')).toBeNull();
+  });
+
+  it('shows the selection count, Move to show and Clear selection once reports are ticked', async () => {
+    const fixture = await load();
+    boxes(fixture)[0].click();
+    boxes(fixture)[1].click();
+    fixture.detectChanges();
+    const bar = el(fixture).querySelector('.news-reports-selection')!;
+    expect(bar.textContent).toContain('2 news reports selected');
+    expect(bar.querySelector('button.open-news-reports-move')).not.toBeNull();
+    (bar.querySelector('button.clear-news-reports-selection') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el(fixture).querySelector('.news-reports-selection')).toBeNull();
+    expect(boxes(fixture).every(b => !b.checked)).toBe(true);
+  });
+
+  it('moves the selected reports then re-GETs each moved report and clears them from the selection (CQRS)', async () => {
+    const fixture = await load();
+    boxes(fixture)[0].click();
+    boxes(fixture)[1].click();
+    fixture.detectChanges();
+    (el(fixture).querySelector('button.open-news-reports-move') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    http.expectOne(r => path(r) === '/newsreport/n1').flush({ id: 'n1', newsOrganisationId: orgA, newsOrganisationName: 'The Desk' });
+    http.expectOne(r => path(r) === '/newsreport/n2').flush({ id: 'n2', newsOrganisationId: orgA, newsOrganisationName: 'The Desk' });
+    await tickAll(fixture);
+    http.expectOne(r => path(r) === `/newsorganisation/${orgA}/shows`).flush([{ id: showA, name: 'Morning Show' }]);
+    await tickAll(fixture);
+    const select = el(fixture).querySelector<HTMLSelectElement>('select.news-reports-select')!;
+    select.value = showA;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    (el(fixture).querySelector('button.move-reports-to-news-show') as HTMLButtonElement).click();
+    await tickAll(fixture);
+    const post = http.expectOne(r => r.method === 'POST' && path(r) === `/newsshow/${showA}/reports/move`);
+    expect(post.request.body).toEqual({ reportIds: ['n1', 'n2'] });
+    http.expectNone(r => r.method === 'GET' && path(r).startsWith('/episode/'));
+    post.flush({ targetNewsShowId: showA, targetNewsShowName: 'Morning Show', movedReportIds: ['n1', 'n2'], alreadyMovedReportIds: [], notFoundReportIds: [], conflictReportIds: [] },
+      { status: 202, statusText: 'Accepted' });
+    await tickAll(fixture);
+    // The 202 is an outcome only: each moved report is re-read and that body is bound.
+    http.expectOne(r => r.method === 'GET' && path(r) === '/episode/n1').flush(report('n1', 'First report'));
+    http.expectOne(r => r.method === 'GET' && path(r) === '/episode/n2').flush(report('n2', 'Second report'));
+    await tickAll(fixture);
+    expect(boxes(fixture).every(b => !b.checked)).toBe(true);
+    expect(el(fixture).querySelector('.news-reports-selection')).toBeNull();
+  });
+
+  it('keeps a conflicting report selected and re-GETs only the reports the command moved', async () => {
+    const fixture = await load();
+    const component = fixture.componentInstance as unknown as {
+      onReportsMoved: (o: { movedReportIds: string[]; alreadyMovedReportIds: string[]; notFoundReportIds: string[]; conflictReportIds: string[] }) => Promise<void>
+    };
+    boxes(fixture)[0].click();
+    boxes(fixture)[1].click();
+    fixture.detectChanges();
+    const done = component.onReportsMoved({ movedReportIds: ['n1'], alreadyMovedReportIds: [], notFoundReportIds: [], conflictReportIds: ['n2'] });
+    await tick();
+    http.expectOne(r => r.method === 'GET' && path(r) === '/episode/n1').flush(report('n1', 'First report'));
+    await done;
+    fixture.detectChanges();
+    expect(boxes(fixture).map(b => b.checked)).toEqual([false, true]);
+    http.expectNone(r => path(r) === '/episode/n2');
+  });
+});

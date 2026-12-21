@@ -47,6 +47,9 @@ export class CuratorNewsReportCardComponent {
   readonly showDeleteEpisode = input(false);
   /** Review list only. Outgoing and the public item page leave this off. */
   readonly showIndexNewsOrg = input(false);
+  /** Review list only: shows a checkbox that ticks this report for the bulk Move to show (RPP #1945). */
+  readonly showSelect = input(false);
+  readonly selected = input(false);
   readonly authRoles = input<readonly string[]>([]);
   readonly updating = input(false);
   readonly loadingSubjectName = input<string | null>(null);
@@ -58,6 +61,7 @@ export class CuratorNewsReportCardComponent {
   readonly statusActionLoading = input(false);
 
   readonly edit = output<ApiEpisode>();
+  readonly selectToggle = output<ApiEpisode>();
   readonly post = output<ApiEpisode>();
   /** Opens the parent (news outlet / TV show) editor, like Edit Podcast on a podcast episode card. */
   readonly editParent = output<EditCatalogueParentDialogData>();

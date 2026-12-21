@@ -35,6 +35,20 @@
         </mat-menu>
     </div>
 
+    @if (selectedCount() > 0) {
+    <div class="news-reports-selection" role="region" aria-label="News report selection">
+        <span class="news-reports-selection__count" role="status">{{ selectedCount() }} news report{{ selectedCount() === 1 ? '' : 's' }} selected</span>
+        <button mat-stroked-button type="button" class="open-news-reports-move" [attr.aria-expanded]="moveOpen()"
+            [disabled]="isRefreshingSelection()" (click)="moveOpen.set(!moveOpen())">Move to show...</button>
+        <button mat-button type="button" class="clear-news-reports-selection" [disabled]="isRefreshingSelection()"
+            (click)="clearReportSelection()">Clear selection</button>
+    </div>
+    }
+    @if (moveOpen()) {
+    <app-news-reports-move [reports]="selectedReports()" [disabled]="isRefreshingSelection()"
+        (changed)="onReportsMoved($event)" (refetch)="onReportsRefetch($event)" (closed)="moveOpen.set(false)" />
+    }
+
     @if (!isLoading() && error()) {
     <ng-container>
         <p id="error">An error occurred.</p>
@@ -53,6 +67,9 @@
         [titleAsLink]="true"
         [showIndexPodcast]="true"
         [showDeleteEpisode]="true"
+        [showSelect]="canSelectReport(result)"
+        [selected]="selectedReportIds().has(result.id)"
+        (selectToggle)="toggleReportSelected($event)"
         [authRoles]="authRoles()"
         [updating]="isUpdating(result.id)"
         [loadingSubjectName]="loadingSubjectName(result.id)"

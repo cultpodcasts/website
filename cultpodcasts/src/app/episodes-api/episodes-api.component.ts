@@ -49,6 +49,8 @@ import {
 } from '../curator-snap';
 import { HeroCurationService } from '../hero-curation.service';
 import { isWithinHeroWeek } from '../hero-slides';
+import type { NewsReportNewsShowMoveResponse } from '@cultpodcasts/contracts';
+import { NewsReportsMoveComponent, SelectedNewsReport } from '../news-reports-move/news-reports-move.component';
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, i) => id === b[i]);
@@ -65,6 +67,7 @@ const sortParamDateDesc: string = "date-desc";
     MatMenuModule,
     MatIconModule,
     CuratorPlayableCardComponent,
+    NewsReportsMoveComponent,
   ],
   templateUrl: './episodes-api.component.html',
   styleUrl: './episodes-api.component.sass',
@@ -94,6 +97,16 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
   protected readonly curatedEpisodeIds = signal<string[]>([]);
   protected readonly curatedUpdatedAt = signal<Date | null>(null);
   protected readonly curatedIdSet = computed(() => new Set(this.curatedEpisodeIds()));
+  /** News reports ticked for the bulk Move to show (RPP #1945). Only ever holds ids of news reports in the list. */
+  protected readonly selectedReportIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly moveOpen = signal(false);
+  protected readonly selectedReports = computed<SelectedNewsReport[]>(() =>
+    (this.episodes() ?? [])
+      .filter(e => this.selectedReportIds().has(e.id))
+      .map(e => ({ id: e.id, title: e.title })));
+  protected readonly selectedCount = computed(() => this.selectedReports().length);
+  /** True while the moved reports are being re-read after a command. */
+  protected readonly isRefreshingSelection = signal(false);
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
@@ -180,6 +193,7 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
       return;
     }
     this.currentIds = ids;
+    this.clearReportSelection();
     this.loadRequests.next(ids);
   }
 
@@ -222,6 +236,49 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
     armCuratorSnapAfterScroll(this.destroyRef, () => {
       syncCuratorSnapOffset(this.curatorToolbar?.nativeElement);
     });
+  }
+
+  protected canSelectReport(episode: ApiEpisode): boolean {
+    return episode.contentKind === 'NewsReport' && this.authRoles().includes('Curator');
+  }
+
+  protected toggleReportSelected(episode: ApiEpisode): void {
+    if (!this.canSelectReport(episode)) {
+      return;
+    }
+    const next = new Set(this.selectedReportIds());
+    if (!next.delete(episode.id)) {
+      next.add(episode.id);
+    }
+    this.selectedReportIds.set(next);
+  }
+
+  protected clearReportSelection(): void {
+    this.selectedReportIds.set(new Set());
+    this.moveOpen.set(false);
+  }
+
+  /**
+   * The bulk move's 202 is a command outcome, never a report: re-GET each report the command touched and bind
+   * those bodies (CQRS), then drop them from the selection. Reports that were not found or conflicted stay ticked.
+   */
+  protected async onReportsMoved(outcome: NewsReportNewsShowMoveResponse): Promise<void> {
+    const done = [...(outcome.movedReportIds ?? []), ...(outcome.alreadyMovedReportIds ?? [])];
+    this.isRefreshingSelection.set(true);
+    try {
+      await Promise.all(done.map(id => this.refreshEpisode(id)));
+    } finally {
+      this.isRefreshingSelection.set(false);
+    }
+    const next = new Set(this.selectedReportIds());
+    done.forEach(id => next.delete(id));
+    // The panel stays open so the per-report outcome remains readable; the curator closes it.
+    this.selectedReportIds.set(next);
+  }
+
+  /** An unfinished move may have written some reports: re-read them all. */
+  protected async onReportsRefetch(ids: string[]): Promise<void> {
+    await Promise.all(ids.map(id => this.refreshEpisode(id)));
   }
 
   handleRequest(that: EpisodesApiComponent) {
