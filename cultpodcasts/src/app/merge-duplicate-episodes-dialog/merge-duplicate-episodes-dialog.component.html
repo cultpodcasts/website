@@ -16,13 +16,16 @@
         <mat-label>Source episode ids</mat-label>
         <textarea matInput class="source-ids" rows="4" [formControl]="sources" [readonly]="isSending()"
             autocomplete="off" aria-label="Source episode ids"
-            placeholder="Paste or drop episode URLs or GUIDs"
+            placeholder="Paste or drop episode URLs, site episode URLs or ids"
             (paste)="onPaste($event)"
             (dragover)="onDragOver($event)"
             (dragleave)="onDragLeave()"
             (drop)="onDrop($event)"></textarea>
-        <mat-hint>Paste or drop curator/API episode URLs (collapsed to ids) or GUIDs — spaces, commas or new lines</mat-hint>
+        <mat-hint>Paste or drop curator/API episode URLs (collapsed to ids) GUIDs or compact ids — spaces, commas or new lines</mat-hint>
     </mat-form-field>
+    @if (blockReason(); as reason) {
+    <p class="error block-reason" role="alert">{{ reason }}</p>
+    }
     @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
     }
