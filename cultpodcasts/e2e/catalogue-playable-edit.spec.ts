@@ -305,6 +305,33 @@ test.describe("news report / TV episode curator edit", () => {
 		expect(podcastEpisodeGet).toBe(false);
 	});
 
+	test("the news report dialog shows the current news show and disables Return to desk once the report is back on the desk (#808)", async ({ page }) => {
+		const morning = "11111111-1111-4111-8111-111111111111";
+		await fakeLookups(page);
+		await page.route(`**/newsorganisation/${outletId}/shows`, (route) => json(route, [{ id: morning, name: "Morning Show" }]));
+		let onShow = true;
+		await page.route(`**/newsreport/${reportId}`, (route) =>
+			json(route, onShow ? { ...report, newsShowId: morning, newsShowName: "Morning Show" } : report));
+		let clears = 0;
+		await page.route("**/newsshow/reports/clear", async (route) => {
+			clears++;
+			onShow = false;
+			// CQRS: an empty 202; the dialog re-GETs the report to learn the show.
+			await route.fulfill({ status: 202, body: "" });
+		});
+		await page.goto(`/news/${encodeURIComponent("Desk")}/${guids.toCatalogueShortId(reportId, "NewsReport")}`);
+		await page.getByRole("button", { name: "News report actions" }).click();
+		await page.getByRole("menuitem", { name: "Edit News Report" }).click();
+		const dialog = page.locator("mat-dialog-container");
+		await dialog.getByRole("tab", { name: "Catalogue" }).click();
+		await expect(dialog.locator(".news-show-current")).toHaveText("Current show: Morning Show");
+		await expect(dialog.getByRole("button", { name: "Return to desk" })).toBeEnabled();
+		await dialog.getByRole("button", { name: "Return to desk" }).click();
+		await expect.poll(() => clears).toBe(1);
+		await expect(dialog.locator(".news-show-current")).toHaveText("Current show: None (on the desk)");
+		await expect(dialog.getByRole("button", { name: "Return to desk" })).toBeDisabled();
+	});
+
 	test("saving a news report shows Saving, disables Submit and Close, and the dialog closes when the PATCH returns (#802)", async ({ page }) => {
 		const sink: { body?: unknown } = {};
 		await fakeLookups(page);
