@@ -113,9 +113,9 @@ See Api [`docs/mcp-read-tools.md`](../../../Api/docs/mcp-read-tools.md).
 |-------|------|
 | **Azure** | `StagedSubmissionsController` `POST StagedSubmissions/{id}/approve` and `/return`: scopes **`supervise` or `admin`**, never `curate:supervised`; both need `If-Match` (428 without it) and `return` needs a reason. Approve applies the stored decision, return sends the item back to its submitter. |
 | **Worker** | `POST /staged-submissions/:id/approve` and `/return` (Api #351; scopes `supervise` or `admin`, `If-Match` forwarded). Discovery routes are covered under Supervised discovery. |
-| **UI** | `/pending` (website #757): **Approve** / **Return** on an `AwaitingSupervisorReview` item for a Supervisor or Admin (never a SupervisedCurator). The list needs a read scope (`curate`, `curate:supervised` or `submit`), so a supervisor holding only `supervise` gets a 403 on it (RPP gap). `supervise` is in the default login scopes. |
+| **UI** | `/pending` (website #757): **Approve** / **Return** on an `AwaitingSupervisorReview` item for a Supervisor or Admin (never a SupervisedCurator). Azure and the Worker accept `supervise` as a read scope (RPP #1867, Api#406), so the server lets a supervise-only caller list and GET any item; the UI still requests `curate curate:supervised submit` for the list (`STAGED_READ_SCOPE`), so a supervise-only account needs a preview check (not verified). `supervise` is in the default login scopes. |
 
-Other staged-submission routes: read (`GET StagedSubmissions`, `GET StagedSubmissions/{id}`) accepts `curate`, `curate:supervised` or `submit`; `commit` accepts `curate` or `curate:supervised`; `discard` accepts `curate`, `curate:supervised` or `submit`; `commit-high-confidence` (bulk) accepts `curate` only.
+Other staged-submission routes: read (`GET StagedSubmissions`, `GET StagedSubmissions/{id}`) accepts `curate`, `curate:supervised`, `submit` or `supervise` (a Submitter reads only their own items; another subject's is 404); `commit` accepts `curate` or `curate:supervised`; `discard` accepts `curate`, `curate:supervised` or `submit`; `commit-high-confidence` (bulk) accepts `curate` only.
 
 ---
 
@@ -203,7 +203,24 @@ Worker OpenAPI descriptions for submit routes note Curator/`curate` today; align
 | **`["curate", "submit"]`** | `SubmitUrlController` — GET lookup, POST submit |
 | **`["curate"]`** | `EpisodeController` (except delete), `PodcastController` (except rename), `SubjectController`, `PersonController`, `DiscoveryCurationController`, `PublishController` |
 | **`["admin"]`** | `EpisodeController` delete, `PodcastController` rename, `SearchIndexController`, `SupportedLanguagesController`, `TitleCasingRulesController`, `DiscoveryScheduleController`, `PushSubscriptionController`, `PublishController` (homepage publish path via Worker maps here) |
-| **`["supervise", "admin"]`** | `StagedSubmissionsController` approve / return (never `curate:supervised`) |
+| **`["curate", "curate:supervised", "submit", "supervise"]`** | `StagedSubmissionsController` GET and list (a Submitter reads only their own items) |
+| **`["curate", "curate:supervised"]`** | `StagedSubmissionsController` commit (a caller without `curate` is routed to supervisor review) |
+| **`["curate", "curate:supervised", "submit"]`** | `StagedSubmissionsController` discard (a Submitter discards only their own) |
+| **`["curate"]` (staged)** | `StagedSubmissionsController` `commit-high-confidence` |
+| **`["supervise", "admin"]`** | `StagedSubmissionsController` approve / return / bulk-approve (never `curate:supervised`) |
+
+### Staged submissions by role (RPP #1211, rollout #1687)
+
+All staged routes answer 404 while `submitStaging:Enabled` is off (default; no flip yet, RPP #1954), except a full curator's commit and discard of an already-pending item. The Worker (Api#351) proxies the routes above with the same scope arrays, except `bulk-approve`, which has no Worker route.
+
+| Role | What it can do with staging | Source |
+|------|-----------------------------|--------|
+| **Submitter** (`submit`) | Submits are always staged when the flag is on, whatever the `X-Submit-Staging` header says (RPP #1864). Lists, reads and discards **only their own** items (another subject's item is 404); cannot commit; never receives `submittedBy`. | `PostSubmitUrlHandler`; `StagedSubmissionsController` `CanRead`, `DiscardScopes` |
+| **Curator** (`curate`) | Reads every item, commits (Add), discards, "Add all high-confidence" (`commit-high-confidence`). Submits stage only with `X-Submit-Staging: 1`. Receives `submittedBy`. | `CommitScopes`, `ReadScopes`; commit-high-confidence gate `["curate"]` |
+| **SupervisedCurator** (`curate` + `curate:supervised`) | **Intended, not verified live:** Add goes to `AwaitingSupervisorReview` (`SubmitForSupervisorReview`) instead of committing, and `commit-high-confidence` is refused. As built, the server tests `HasScope("curate")` for both, and this role holds `curate` (see Open point), so its Add and bulk-add are likely to commit directly. Reads and discards. Never a supervisor, even holding `supervise` (`IsSupervisor`). | `StagedSubmissionsController` commit branch on `HasScope("curate")` (line 431); `IsSupervisor` |
+| **Supervisor** (`supervise`) / **Admin** | Approve, return (needs `If-Match`; return needs a reason) and bulk-approve items awaiting review; `supervise` also reads and lists any item (RPP #1867). | `SupervisorScopes`; `CanReadAny` |
+
+Open point (not verified; likely a bug): role composition. `ClientPrincipal.HasScope` reads the JWT `permissions` claim, which Auth0 RBAC fills with all of the user's permissions whatever scope the client requests. The SupervisedCurator role carries `curate` + `curate:supervised`, and the commit handler (`StagedSubmissionsController.cs:431`) commits directly whenever `HasScope("curate")` is true, so a role holding both likely always commits directly and never reaches `AwaitingSupervisorReview`. The same applies to the `commit-high-confidence` gate `["curate"]`. A consistent fix would treat `curate:supervised` as dominant, as `IsSupervisor` already does. Smoke step 6 on RPP epic #1211 tests this (a SupervisedCurator's Add should end `AwaitingSupervisorReview`, not `Committed`); until it passes, treat the SupervisedCurator behaviour above as intended only.
 
 Azure does **not** read ID-token roles — only access-token `permissions` / `scope`. See [discovery-curation-api.md](../../../cultpodcasts/RedditPodcastPoster/docs/discovery-curation-api.md) for discovery endpoints.
 
