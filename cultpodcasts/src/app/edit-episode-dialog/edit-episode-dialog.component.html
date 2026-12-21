@@ -1,13 +1,13 @@
 <h2 mat-dialog-title>Edit Episode</h2>
 
-<mat-dialog-content>
+<mat-dialog-content [attr.aria-busy]="isSaving()">
     @if (isLoading()) {
     <mat-spinner style="margin:0 auto;" mode="indeterminate"></mat-spinner>
     } @else if (isInError()) {
     <p id="error">An error occurred</p>
     } @else {
     @if (submitError()) {
-    <p id="submit-error" class="submit-error">{{submitError()}}</p>
+    <p id="submit-error" class="submit-error" role="alert" tabindex="-1">{{submitError()}}</p>
     }
     <app-episode-edit-form [form]="form()!" [podcastName]="podcastName()" [allSubjects]="allSubjects"
         [defaultSubject]="podcastDefaultSubject" [people]="allPeople" [episodeGuestPeople]="episodeGuestPeople"
@@ -50,6 +50,7 @@
 </mat-dialog-content>
 
 <mat-dialog-actions>
-    <button matButton="text" (click)="close()">Close</button>
-    <button matButton="filled" [disabled]="!form() || !form()!.valid" (click)="onSubmit()">Submit</button>
+    <app-playable-saving-status [saving]="isSaving()"></app-playable-saving-status>
+    <button matButton="text" (click)="close()" [disabled]="isSaving()">Close</button>
+    <button matButton="filled" [disabled]="!form() || !form()!.valid || isSaving()" (click)="onSubmit()">Submit</button>
 </mat-dialog-actions>

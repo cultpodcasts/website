@@ -94,6 +94,53 @@ describe('EditTvShowEpisodeDialogComponent', () => {
     return fixture.componentInstance;
   }
 
+  describe('saving indicator and double-submit guard (#802)', () => {
+    const q = <T extends Element>(selector: string) => (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
+    const submitButton = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-dialog-actions button'))
+      .find((b) => b.textContent?.trim() === 'Submit')!;
+    const closeButton = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-dialog-actions button'))
+      .find((b) => b.textContent?.trim() === 'Close')!;
+
+    it('shows Saving, marks the dialog busy and blocks Submit, Close and a second PATCH while the save is in flight', async () => {
+      const dialog = await load();
+      expect(q('[role="status"]')?.textContent?.trim()).toBe('');
+      expect(q('mat-dialog-content')?.getAttribute('aria-busy')).toBe('false');
+      dialog.form()!.patchValue({ explicit: true });
+      const saving = dialog.onSubmit();
+      const patch = await expectSoon(api(`/tvshowepisode/${episodeId}`), 'PATCH');
+      fixture.detectChanges();
+      expect(q('[role="status"]')?.textContent).toContain('Saving');
+      expect(q('[role="status"] mat-spinner')).not.toBeNull();
+      expect(q('mat-dialog-content')?.getAttribute('aria-busy')).toBe('true');
+      expect(submitButton().disabled).toBe(true);
+      expect(closeButton().disabled).toBe(true);
+      await dialog.onSubmit();
+      expect(TestBed.inject(HttpTestingController).match((r) => r.method === 'PATCH')).toHaveLength(0);
+      patch.flush({ searchIndexerState: 'Executed' }, { status: 202, statusText: 'Accepted' });
+      await saving;
+      expect(close).toHaveBeenCalledWith(expect.objectContaining({ updated: true }));
+    });
+
+    it('clears the indicator on an error, re-enables Submit and Close and moves focus to the alert', async () => {
+      const dialog = await load();
+      dialog.form()!.patchValue({ explicit: true });
+      const saving = dialog.onSubmit();
+      (await expectSoon(api(`/tvshowepisode/${episodeId}`), 'PATCH'))
+        .flush({ message: 'Rejected for test' }, { status: 400, statusText: 'Bad Request' });
+      await saving;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(q('[role="status"]')?.textContent?.trim()).toBe('');
+      expect(q('mat-dialog-content')?.getAttribute('aria-busy')).toBe('false');
+      expect(submitButton().disabled).toBe(false);
+      expect(closeButton().disabled).toBe(false);
+      const alert = q<HTMLElement>('[role="alert"]');
+      expect(alert?.textContent).toContain('Rejected for test');
+      expect(document.activeElement).toBe(alert);
+      expect(close).not.toHaveBeenCalled();
+    });
+  });
+
   it('has the Identity tab after the episode-editor tabs and loads IMDb / TheTVDB / TMDB ids', async () => {
     const dialog = await load();
     expect(dialog.isInError()).toBe(false);
