@@ -390,6 +390,20 @@ mat-card.curator-card > .curator-card__promote {
   line-height: 0;
 }
 
+/* Bulk-select tick on a news report card (RPP #1945): its own row above the body, clear of the star and kebab. */
+.curator-card__select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px 0;
+  cursor: pointer;
+}
+
+.curator-card__select input {
+  width: 18px;
+  height: 18px;
+}
+
 mat-card.curator-card mat-card-header {
   padding-right: 40px;
 }

@@ -242,6 +242,45 @@ test.describe("news report / TV episode curator edit", () => {
 		await expect(page).toHaveURL(/\/news\/Desk$/);
 	});
 
+	test("the review list multi-selects news reports and moves them to one news show, then re-reads them (RPP #1945)", async ({ page }) => {
+		const secondId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
+		const morning = "11111111-1111-4111-8111-111111111111";
+		const row = (id: string, title: string) => ({
+			id, title, displayTitle: title, description: "Synthetic", posted: false, tweeted: false, ignored: false, removed: false,
+			explicit: false, release: "2026-01-02T00:00:00Z", duration: "00:06:30", subjects: ["Politics"],
+			contentKind: "NewsReport", podcastName: "Desk", parentId: outletId, parentName: "Desk"
+		});
+		let rereads = 0;
+		await page.route(`**/episode/${reportId}`, (route) => json(route, row(reportId, "Bulletin")));
+		await page.route(`**/episode/${secondId}`, (route) => {
+			rereads++;
+			return json(route, row(secondId, "Late edition"));
+		});
+		await page.route(`**/newsreport/${reportId}`, (route) => json(route, report));
+		await page.route(`**/newsreport/${secondId}`, (route) => json(route, { ...report, id: secondId, title: "Late edition" }));
+		await page.route(`**/newsorganisation/${outletId}/shows`, (route) => json(route, [{ id: morning, name: "Morning Show" }]));
+		const sink: { body?: unknown } = {};
+		await page.route(`**/newsshow/${morning}/reports/move`, async (route) => {
+			sink.body = route.request().postDataJSON();
+			await json(route, {
+				targetNewsShowId: morning, targetNewsShowName: "Morning Show", movedReportIds: [reportId, secondId],
+				alreadyMovedReportIds: [], notFoundReportIds: [], conflictReportIds: []
+			}, 202);
+		});
+		await page.goto(`/episodes/${encodeURIComponent(JSON.stringify([reportId, secondId]))}`);
+		await page.getByRole("checkbox", { name: "Select news report Bulletin" }).check();
+		await page.getByRole("checkbox", { name: "Select news report Late edition" }).check();
+		await expect(page.getByRole("status").filter({ hasText: "2 news reports selected" })).toBeVisible();
+		await page.getByRole("button", { name: "Move to show..." }).click();
+		await page.getByLabel("Move to show").selectOption({ label: "Morning Show" });
+		const before = rereads;
+		await page.getByRole("button", { name: "Move to show", exact: true }).click();
+		await expect(page.getByText("2 of 2 reports moved to Morning Show.")).toBeVisible();
+		expect(sink.body).toEqual({ reportIds: [reportId, secondId] });
+		await expect.poll(() => rereads).toBeGreaterThan(before);
+		await expect(page.getByText("2 news reports selected")).toHaveCount(0);
+	});
+
 	test("the news report page Edit opens the news report dialog, not the podcast editor", async ({ page }) => {
 		const sink: { body?: unknown } = {};
 		await fakeLookups(page);
