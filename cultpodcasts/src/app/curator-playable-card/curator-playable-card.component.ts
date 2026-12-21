@@ -26,6 +26,9 @@ export class CuratorPlayableCardComponent {
   readonly titleAsLink = input(true);
   readonly showIndexPodcast = input(false);
   readonly showDeleteEpisode = input(false);
+  /** News report cards only: tick for the bulk Move to show (RPP #1945). */
+  readonly showSelect = input(false);
+  readonly selected = input(false);
   readonly authRoles = input<readonly string[]>([]);
   readonly updating = input(false);
   readonly loadingSubjectName = input<string | null>(null);
@@ -37,6 +40,7 @@ export class CuratorPlayableCardComponent {
   readonly statusActionLoading = input(false);
 
   readonly edit = output<ApiEpisode>();
+  readonly selectToggle = output<ApiEpisode>();
   readonly post = output<ApiEpisode>();
   readonly editPodcast = output<EditPodcastDialogData>();
   /** News report / TV episode cards: open the news outlet / TV show editor. */

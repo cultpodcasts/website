@@ -1,0 +1,65 @@
+<section class="news-reports-card" [attr.aria-busy]="isSending() || isResolving()" [attr.aria-labelledby]="uid + '-title'">
+    <h3 class="news-reports-title" [id]="uid + '-title'">
+        @if (reports().length > 0) {
+        Move {{ reports().length }} selected report{{ reports().length === 1 ? '' : 's' }} to a news show
+        } @else {
+        Move result
+        }
+    </h3>
+    @if (isResolving()) {
+    <p class="news-reports-help" role="status">Checking the selected reports' news organisation...</p>
+    }
+    @if (blockedMessage(); as blocked) {
+    <p class="news-reports-blocked" role="alert">{{ blocked }}</p>
+    }
+    @if (organisation(); as org) {
+    <p class="news-reports-organisation">News organisation: <strong>{{ org.name || 'Unknown' }}</strong></p>
+    <p class="news-reports-help" [id]="uid + '-help'">
+        Moving keeps the same reports: ids, links, post state and hero star stay with them. Only the news show changes.
+        If any report is not found or would duplicate a video in the target, nothing is moved.
+    </p>
+    <mat-form-field class="news-reports-field">
+        <mat-label>Move to show</mat-label>
+        <select matNativeControl class="news-reports-select" [attr.aria-describedby]="uid + '-help'"
+            [disabled]="busy() || isLoadingShows() || shows().length === 0"
+            (change)="onSelect($any($event.target).value)">
+            <option value="" [selected]="!selectedShowId()">Choose a show</option>
+            @for (show of shows(); track show.id) {
+            <option [value]="show.id" [selected]="show.id === selectedShowId()">{{ show.name }}</option>
+            }
+        </select>
+    </mat-form-field>
+    @if (!isLoadingShows() && !showsFailed() && shows().length === 0) {
+    <p class="news-reports-empty">This organisation has no news shows to move to.</p>
+    }
+    <div class="news-reports-actions">
+        <button type="button" matButton="filled" class="move-reports-to-news-show" [attr.aria-describedby]="describedBy()"
+            [disabled]="!canMove()" (click)="move()">Move to show</button>
+        <button type="button" matButton="outlined" class="return-reports-to-desk" [attr.aria-describedby]="describedBy()"
+            [disabled]="!canReturn()" (click)="returnToDesk()">Return to desk</button>
+        @if (isSending()) {
+        <mat-spinner class="news-reports-spinner" diameter="24" mode="indeterminate" aria-label="Saving"></mat-spinner>
+        }
+    </div>
+    }
+    <div #outcomeRegion class="news-reports-outcome" tabindex="-1">
+        @if (error()) {
+        <p class="news-reports-error" role="alert" [id]="uid + '-error'">{{ error() }}</p>
+        } @else if (summary()) {
+        <p class="news-reports-status" role="status" [id]="uid + '-status'">{{ summary() }}</p>
+        }
+        @if (lines().length > 0) {
+        <ul class="news-reports-lines">
+            @for (line of lines(); track $index) {
+            <li [attr.data-outcome]="line.outcome"><strong>{{ line.title }}</strong> {{ line.text }}</li>
+            }
+        </ul>
+        }
+        @if (error() && canRetry()) {
+        <button type="button" matButton="text" class="retry-reports-move" [disabled]="busy()" (click)="retry()">Retry</button>
+        }
+    </div>
+    <div class="news-reports-actions">
+        <button type="button" matButton="text" class="close-reports-move" [disabled]="busy()" (click)="close()">Close</button>
+    </div>
+</section>
