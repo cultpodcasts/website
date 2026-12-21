@@ -109,6 +109,12 @@ describe('EditNewsReportDialogComponent', () => {
     (await expectSoon(api(`/newsorganisation/${outletId}`))).flush({ id: outletId, name: 'Desk', defaultSubject: 'Politics' });
     await settle();
     fixture.detectChanges();
+    // The news show control (inside the Catalogue tab, created with the form) lists the outlet's shows.
+    if (environment.catalogueParentCuration.edit) {
+      (await expectSoon(api(`/newsorganisation/${outletId}/shows`))).flush(outletShows);
+      await settle();
+      fixture.detectChanges();
+    }
     return fixture.componentInstance;
   }
 
@@ -261,6 +267,8 @@ describe('EditNewsReportDialogComponent', () => {
     return el!;
   }
 
+  const outletShows = [{ id: 'show-1', name: 'Morning Show' }];
+
   const texts = (selector: string) =>
     Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(selector)).map((e) => (e.textContent ?? '').trim());
 
@@ -301,6 +309,34 @@ describe('EditNewsReportDialogComponent', () => {
       const hint = root.querySelector(`#${b.getAttribute('aria-describedby')}`);
       expect(hint?.classList.contains('catalogue-hint')).toBe(true);
     }
+  });
+
+  it('shows the news show control on the Catalogue tab, for this report and its outlet', async () => {
+    await load();
+    await openCatalogueTab();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-news-show-move')).not.toBeNull();
+    expect(root.querySelector('.news-show-organisation')?.textContent).toContain('Desk');
+    expect(Array.from(root.querySelectorAll<HTMLOptionElement>('select.news-show-select option')).map((o) => o.textContent?.trim()))
+      .toEqual(['Choose a show', 'Morning Show']);
+  });
+
+  it('after a show move GETs the report again and binds that body, not the 202 outcome', async () => {
+    const dialog = await load();
+    await openCatalogueTab();
+    const root = fixture.nativeElement as HTMLElement;
+    const select = root.querySelector<HTMLSelectElement>('select.news-show-select')!;
+    select.value = 'show-1';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('button.move-to-news-show')!.click();
+    (await expectSoon(api('/newsshow/show-1/reports/move'), 'POST')).flush(
+      { targetNewsShowId: 'show-1', targetNewsShowName: 'Morning Show', movedReportIds: [reportId], alreadyMovedReportIds: [], notFoundReportIds: [], conflictReportIds: [] },
+      { status: 202, statusText: 'Accepted' });
+    (await expectSoon(api(`/newsreport/${reportId}`))).flush({ ...synthetic, title: 'Bulletin refreshed' });
+    await settle();
+    expect((dialog as unknown as { original: { title: string } }).original.title).toBe('Bulletin refreshed');
+    expect(close).not.toHaveBeenCalled();
   });
 
   it('shows no Catalogue tab when parent-entity curation is off', async () => {
@@ -493,6 +529,7 @@ describe('EditNewsReportDialogComponent un-tweet fallback (RPP#1936, playable ba
     (await expectSoon(api(`/newsorganisation/${outletId}`))).flush({ id: outletId, name: 'Desk', defaultSubject: 'Politics' });
     for (let i = 0; i < 15; i++) { await Promise.resolve(); }
     fixture.detectChanges();
+    (await expectSoon(api(`/newsorganisation/${outletId}/shows`))).flush([]);
     const dialog = fixture.componentInstance;
     dialog.form()!.patchValue({ tweeted: false });
     const saving = dialog.onSubmit();
