@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { PlayableSavingStatusComponent } from '../playable-saving-status/playable-saving-status.component';
 import { PlayableEditFormComponent } from '../playable-edit-form/playable-edit-form.component';
 import { PlayableEditDialogBase } from '../playable-edit-dialog.base';
 import { PlayableEditFormValue, tvShowEpisodeChanges } from '../playable-edit-form.util';
@@ -19,7 +20,7 @@ export interface EditTvShowEpisodeDialogData {
  */
 @Component({
   selector: 'app-edit-tv-show-episode-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatProgressSpinnerModule, PlayableEditFormComponent],
+  imports: [MatDialogModule, MatButtonModule, MatProgressSpinnerModule, PlayableSavingStatusComponent, PlayableEditFormComponent],
   templateUrl: './edit-tv-show-episode-dialog.component.html',
   styleUrl: './edit-tv-show-episode-dialog.component.sass',
   changeDetection: ChangeDetectionStrategy.OnPush
