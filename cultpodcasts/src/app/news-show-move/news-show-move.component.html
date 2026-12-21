@@ -1,0 +1,43 @@
+<section class="news-show-card" [attr.aria-busy]="isSending()" [attr.aria-labelledby]="uid + '-title'">
+    <h3 class="news-show-title" [id]="uid + '-title'">News show</h3>
+    <p class="news-show-organisation">News organisation: <strong>{{ newsOrganisationName() || 'Unknown' }}</strong></p>
+    @if (showCurrent()) {
+    <p class="news-show-current">Current show: <strong>{{ currentShowName() ?? 'None (on the desk)' }}</strong></p>
+    }
+    <p class="news-show-help" [id]="uid + '-help'">
+        Moving keeps the same report: its id, links, post state and hero star stay with it. Only its news show changes.
+    </p>
+    <mat-form-field class="news-show-field">
+        <mat-label>Move to show</mat-label>
+        <select matNativeControl class="news-show-select" [attr.aria-describedby]="selectDescribedBy()"
+            [disabled]="busy() || isLoadingShows() || shows().length === 0"
+            (change)="onSelect($any($event.target).value)">
+            <option value="" [selected]="!selectedId()">Choose a show</option>
+            @for (show of shows(); track show.id) {
+            <option [value]="show.id" [selected]="show.id === selectedId()">{{ show.name }}</option>
+            }
+        </select>
+    </mat-form-field>
+    @if (!isLoadingShows() && !showsFailed() && shows().length === 0) {
+    <p class="news-show-empty">This organisation has no news shows to move to.</p>
+    }
+    <div class="news-show-actions">
+        <button type="button" matButton="filled" class="move-to-news-show" [attr.aria-describedby]="actionDescribedBy()"
+            [disabled]="!canMove()" (click)="move()">Move to show</button>
+        <button type="button" matButton="outlined" class="return-to-desk" [attr.aria-describedby]="actionDescribedBy()"
+            [disabled]="busy()" (click)="returnToDesk()">Return to desk</button>
+        @if (isSending()) {
+        <mat-spinner class="news-show-spinner" diameter="24" mode="indeterminate" aria-label="Saving"></mat-spinner>
+        }
+    </div>
+    <div #outcomeRegion class="news-show-outcome" tabindex="-1">
+        @if (error()) {
+        <p class="news-show-error" role="alert" [id]="uid + '-error'">{{ error() }}</p>
+        @if (canRetry()) {
+        <button type="button" matButton="text" class="retry-news-show-move" [disabled]="busy()" (click)="retry()">Retry</button>
+        }
+        } @else if (status()) {
+        <p class="news-show-status" role="status" [id]="uid + '-status'">{{ status() }}</p>
+        }
+    </div>
+</section>
