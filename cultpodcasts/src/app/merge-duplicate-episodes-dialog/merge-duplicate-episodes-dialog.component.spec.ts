@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
+import { GuidService } from '../guid.service';
 import { CurationSubmitService } from '../curation-submit.service';
 import { MergeDuplicateEpisodesDialogData } from '../episode-merge.interface';
 import {
@@ -11,6 +12,7 @@ import {
   mergeDuplicateErrorMessage,
   parseEpisodeIdsFromPaste,
   parseGuidTokens,
+  rejectedTokens,
   sourceEpisodeIdsFromText,
   textFromDataTransfer
 } from './merge-duplicate-episodes-dialog.component';
@@ -69,6 +71,122 @@ describe('parseEpisodeIdsFromPaste / collapseEpisodeIdsIntoField', () => {
 
   it('returns null when incoming text has no episode id so default paste can proceed', () => {
     expect(collapseEpisodeIdsIntoField('', 'https://cultpodcasts.com/podcast/SomeShow')).toBeNull();
+  });
+});
+
+describe('compact (base64url) site episode ids (website#810)', () => {
+  const siteCompact = '-YQ-qWxbz0_Dxg6QaYZA5A';
+  const siteGuid = 'a93f84fd-5b6c-4fcf-83c6-0e90698640e4';
+  const siteUrl = `https://cultpodcasts.com/podcast/Meghan%20Murphy/${siteCompact}`;
+  const compactB = new GuidService().toBase64(sourceB);
+
+  it('decodes the compact id from a pasted site episode URL (exact production shape)', () => {
+    expect(parseEpisodeIdsFromPaste(siteUrl)).toEqual([siteGuid]);
+    expect(sourceEpisodeIdsFromText(siteUrl, targetId)).toEqual({ ids: [siteGuid], error: null });
+  });
+
+  it('decodes a bare compact id, and agrees with GuidService round trip', () => {
+    expect(parseEpisodeIdsFromPaste(siteCompact)).toEqual([siteGuid]);
+    expect(parseEpisodeIdsFromPaste(compactB)).toEqual([sourceB]);
+  });
+
+  it('keeps GUIDs working alongside compact ids', () => {
+    expect(parseEpisodeIdsFromPaste(`${sourceA}\n${siteCompact}`)).toEqual([sourceA, siteGuid]);
+  });
+
+  it('ignores query string, fragment and trailing slash on the site URL', () => {
+    expect(parseEpisodeIdsFromPaste(`${siteUrl}?utm=1#top`)).toEqual([siteGuid]);
+    expect(parseEpisodeIdsFromPaste(`${siteUrl}/`)).toEqual([siteGuid]);
+    expect(parseEpisodeIdsFromPaste(`${siteUrl}#frag`)).toEqual([siteGuid]);
+  });
+
+  it('handles URL-encoded and plain podcast segments, and a different podcast', () => {
+    expect(parseEpisodeIdsFromPaste(`https://cultpodcasts.com/podcast/Some%20Other%20Show/${compactB}`)).toEqual([sourceB]);
+    expect(parseEpisodeIdsFromPaste(`https://cultpodcasts.com/podcast/Show/${compactB}`)).toEqual([sourceB]);
+  });
+
+  it('dedupes the same episode given as URL, bare compact id and GUID', () => {
+    expect(parseEpisodeIdsFromPaste(`${siteUrl}\n${siteCompact}, ${siteGuid.toUpperCase()}`)).toEqual([siteGuid]);
+  });
+
+  it('collapses a pasted site URL into the decoded GUID and appends to the field', () => {
+    expect(collapseEpisodeIdsIntoField(sourceA, siteUrl)).toBe(`${sourceA}\n${siteGuid}`);
+    expect(collapseEpisodeIdsIntoField('', siteCompact)).toBe(siteGuid);
+  });
+
+  it('rejects junk, wrong lengths and invalid characters', () => {
+    expect(parseEpisodeIdsFromPaste('hello world')).toEqual([]);
+    expect(parseEpisodeIdsFromPaste(siteCompact.slice(1))).toEqual([]); // 21 chars
+    expect(parseEpisodeIdsFromPaste(siteCompact + 'A')).toEqual([]); // 23 chars (prefixed kind id)
+    expect(parseEpisodeIdsFromPaste('-YQ-qWxbz0_Dxg6QaYZA5!')).toEqual([]); // invalid char
+    expect(parseEpisodeIdsFromPaste(`https://cultpodcasts.com/podcast/Show/${siteCompact}x`)).toEqual([]);
+    expect(parseEpisodeIdsFromPaste('https://cultpodcasts.com/podcast/Meghan%20Murphy')).toEqual([]);
+    expect(sourceEpisodeIdsFromText('not-an-id', targetId).ids).toEqual([]);
+  });
+
+  it('refuses the target itself given as a compact id', () => {
+    const own = new GuidService().toBase64(targetId);
+    expect(sourceEpisodeIdsFromText(own, targetId).error).toContain('not this one');
+  });
+
+  it('mixed lists of URL, compact id and GUID separated by comma, space and newline', () => {
+    expect(parseEpisodeIdsFromPaste(`${siteUrl}, ${compactB} ${sourceA}\n${siteGuid}`)).toEqual([siteGuid, sourceA, sourceB]);
+  });
+
+  it('names rejected tokens', () => {
+    expect(rejectedTokens(`${siteCompact} junk, ${sourceA} ${siteCompact.slice(1)}`)).toEqual(['junk', siteCompact.slice(1)]);
+    expect(rejectedTokens(siteUrl)).toEqual([]);
+  });
+
+  describe('dialog', () => {
+    it('explains why Merge is disabled', () => {
+      TestBed.configureTestingModule({
+        imports: [MergeDuplicateEpisodesDialogComponent],
+        providers: [
+          provideZonelessChangeDetection(),
+          { provide: MatDialogRef, useValue: { close: vi.fn() } },
+          { provide: MAT_DIALOG_DATA, useValue: { podcastId, episodeId: targetId } },
+          { provide: CurationSubmitService, useValue: { postEpisodeMerge: vi.fn() } }
+        ]
+      });
+      const c = TestBed.createComponent(MergeDuplicateEpisodesDialogComponent).componentInstance;
+      expect(c.blockReason()).toBeNull();
+      c.sources.setValue(`${siteCompact} junk`);
+      expect(c.canSend()).toBe(false);
+      expect(c.blockReason()).toContain('"junk"');
+      c.sources.setValue(siteCompact.slice(1));
+      expect(c.blockReason()).toContain('Not an episode id');
+      c.sources.setValue(targetId);
+      expect(c.blockReason()).toContain('not this one');
+      c.sources.setValue(siteCompact);
+      expect(c.blockReason()).toBeNull();
+      expect(c.canSend()).toBe(true);
+    });
+
+    it('enables Merge for a pasted site URL and a bare compact id, and sends the GUID', async () => {
+      const postEpisodeMerge = vi.fn().mockReturnValue(of({ status: 202, body: null }));
+      TestBed.configureTestingModule({
+        imports: [MergeDuplicateEpisodesDialogComponent],
+        providers: [
+          provideZonelessChangeDetection(),
+          { provide: MatDialogRef, useValue: { close: vi.fn() } },
+          { provide: MAT_DIALOG_DATA, useValue: { podcastId, episodeId: targetId } },
+          { provide: CurationSubmitService, useValue: { postEpisodeMerge } }
+        ]
+      });
+      const c = TestBed.createComponent(MergeDuplicateEpisodesDialogComponent).componentInstance;
+      expect(c.canSend()).toBe(false);
+      const event = { clipboardData: { getData: () => siteUrl }, preventDefault: vi.fn() } as unknown as ClipboardEvent;
+      c.onPaste(event);
+      expect(c.sources.value).toBe(siteGuid);
+      expect(c.canSend()).toBe(true);
+      c.sources.setValue(siteCompact);
+      expect(c.canSend()).toBe(true);
+      await c.merge();
+      expect(postEpisodeMerge).toHaveBeenCalledWith(podcastId, targetId, { sourceEpisodeIds: [siteGuid] });
+      c.sources.setValue('junk');
+      expect(c.canSend()).toBe(false);
+    });
   });
 });
 
