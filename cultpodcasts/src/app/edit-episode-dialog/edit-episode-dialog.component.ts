@@ -11,6 +11,7 @@ import { Person } from '../person.interface';
 import { PersonMatch } from '../person-match.interface';
 import { peopleFromDto, personMatchesFromDto } from '../person-dto.util';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { PlayableSavingStatusComponent } from '../playable-saving-status/playable-saving-status.component';
 import { MatButtonModule } from '@angular/material/button';
 import { FormGroup } from '@angular/forms';
 import { EpisodeForm } from '../episode-form.interface';
@@ -59,7 +60,7 @@ import { staleYouTubeAlternatesMessage } from '../youtube-keep-list';
   selector: 'app-edit-episode-dialog',
   imports: [
     MatDialogModule,
-    MatProgressSpinnerModule,
+    MatProgressSpinnerModule, PlayableSavingStatusComponent,
     MatButtonModule,
     EpisodeEditFormComponent
   ],
@@ -75,6 +76,8 @@ export class EditEpisodeDialogComponent {
   readonly isInError = signal<boolean>(false);
   /** Stale additional-YouTube keep-list, shown instead of opening the save dialog. */
   readonly submitError = signal('');
+  /** True from Submit until the save finished or failed (#802): blocks a second Submit and Close, shows Saving. */
+  readonly isSaving = signal(false);
   /** RPP #1484: the loaded episode's approval status (null means approved, as on every ordinary episode). */
   readonly approvalStatus = signal<ApprovalStatusDto | null>(null);
   protected readonly ApprovalStatusDto = ApprovalStatusDto;
@@ -389,7 +392,7 @@ export class EditEpisodeDialogComponent {
 
   onSubmit() {
     const form = this.form();
-    if (form?.valid) {
+    if (form?.valid && !this.isSaving()) {
 
       const update: EpisodeFormUpdate = {
         id: this.episodeId,
@@ -443,6 +446,7 @@ export class EditEpisodeDialogComponent {
    */
   private async sendAfterYouTubeKeepListCheck(changes: EpisodePost): Promise<void> {
     const known = new Set((this.originalEpisode?.additionalYouTube ?? []).map(item => item.youTubeId));
+    this.isSaving.set(true);
     try {
       const token = await firstValueFrom(this.auth.authService.getAccessTokenSilently({
         authorizationParams: {
@@ -459,12 +463,14 @@ export class EditEpisodeDialogComponent {
       const added = (latest.additionalYouTube ?? []).filter(item => !known.has(item.youTubeId));
       if (added.length > 0) {
         this.submitError.set(staleYouTubeAlternatesMessage(added.length, 'episode'));
+        this.isSaving.set(false);
         this.cdr.markForCheck();
         return;
       }
     } catch (e) {
       console.error(e);
       this.submitError.set('Could not check additional YouTube uploads before saving');
+      this.isSaving.set(false);
       this.cdr.markForCheck();
       return;
     }
@@ -473,9 +479,14 @@ export class EditEpisodeDialogComponent {
   }
 
   send(podcastId: string, episodeId: string, changes: EpisodePost) {
+    this.isSaving.set(true);
     const dialogRef = this.dialog.open<EditEpisodeSendComponent, any, { updated: boolean, response: EpisodeUpdateResponse }>(EditEpisodeSendComponent, { disableClose: true, autoFocus: true });
     dialogRef.componentInstance.submit(podcastId, episodeId, changes);
     dialogRef.afterClosed().subscribe(async result => {
+      if (!result?.updated) {
+        // Closed after an error (or dismissed): Submit and Close work again. After a save this dialog closes itself.
+        this.isSaving.set(false);
+      }
       if (result && result.updated) {
         if (socialRetractFailed(result.response)) {
           console.error("Failure to remove tweet/bluesky-post", result.response);

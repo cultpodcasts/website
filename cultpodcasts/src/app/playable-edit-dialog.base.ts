@@ -1,5 +1,5 @@
 import type { EpisodeUpdateResponse } from '@cultpodcasts/contracts';
-import { Directive, inject, OnInit, signal } from '@angular/core';
+import { afterNextRender, Directive, inject, Injector, OnInit, signal } from '@angular/core';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { FormGroup } from '@angular/forms';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -46,6 +46,7 @@ export abstract class PlayableEditDialogBase<TDto extends PlayableFieldsDto, TCh
   protected readonly curation = inject(CurationSubmitService);
   protected readonly dialogRef = inject<MatDialogRef<unknown, EditPlayableDialogResponse>>(MatDialogRef);
   private readonly matDialog = inject(MatDialog);
+  private readonly injector = inject(Injector);
 
   readonly isLoading = signal(true);
   readonly isInError = signal(false);
@@ -168,13 +169,13 @@ export abstract class PlayableEditDialogBase<TDto extends PlayableFieldsDto, TCh
       this.isSaving.set(false);
       if (e instanceof HttpErrorResponse && e.status === 400) {
         this.submitError.set(playableEditApiErrorMessage(e) ?? 'The change was rejected');
-        return;
-      }
-      if (e instanceof HttpErrorResponse && e.status === 404 && this.variant === 'film') {
+      } else if (e instanceof HttpErrorResponse && e.status === 404 && this.variant === 'film') {
         this.submitError.set('This film no longer exists');
-        return;
+      } else {
+        this.submitError.set('An error occurred saving the change');
       }
-      this.submitError.set('An error occurred saving the change');
+      // Submit was disabled while saving, so focus fell out of the dialog: land it on the error (role=alert).
+      afterNextRender(() => document.getElementById('submit-error')?.focus(), { injector: this.injector });
     }
   }
 }
