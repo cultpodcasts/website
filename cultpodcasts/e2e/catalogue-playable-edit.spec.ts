@@ -453,6 +453,16 @@ test.describe("podcast Edit Episode Catalogue tab", () => {
 		const merge = page.locator("mat-dialog-container").filter({ has: page.getByRole("heading", { name: "Merge duplicates" }) });
 		await expect(merge).toBeVisible();
 		await expect(merge.getByRole("textbox", { name: "Source episode ids" })).toBeVisible();
+		// website#810: a pasted site episode URL or bare compact id enables Merge; junk says why it is blocked (never clicked).
+		const sources = merge.getByRole("textbox", { name: "Source episode ids" });
+		const mergeButton = merge.getByRole("button", { name: "Merge", exact: true });
+		await sources.fill("https://cultpodcasts.com/podcast/Meghan%20Murphy/-YQ-qWxbz0_Dxg6QaYZA5A");
+		await expect(mergeButton).toBeEnabled();
+		await sources.fill("-YQ-qWxbz0_Dxg6QaYZA5A");
+		await expect(mergeButton).toBeEnabled();
+		await sources.fill("not-an-episode");
+		await expect(mergeButton).toBeDisabled();
+		await expect(merge.getByRole("alert")).toContainText("Not an episode id");
 		await merge.getByRole("button", { name: "Cancel" }).click();
 		await expect(merge).toHaveCount(0);
 		await expect(dialog.getByRole("heading", { name: "Edit Episode" })).toBeVisible();
