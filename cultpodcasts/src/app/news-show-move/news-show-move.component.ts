@@ -44,6 +44,9 @@ export class NewsShowMoveComponent implements OnInit {
   readonly reportId = input.required<string>();
   readonly newsOrganisationId = input.required<string>();
   readonly newsOrganisationName = input<string>('');
+  /** The report's current news show, from `GET newsreport/{id}` (absent or null: the report is on the desk). */
+  readonly currentShowId = input<string | null | undefined>(null);
+  readonly currentShowName = input<string | null | undefined>(null);
   /** True while the host is saving or busy elsewhere. */
   readonly disabled = input<boolean>(false);
   /** Emits the accepted (202) outcome once the move or return has been written. */
@@ -62,12 +65,12 @@ export class NewsShowMoveComponent implements OnInit {
   protected readonly status = signal('');
   protected readonly error = signal('');
   protected readonly canRetry = signal(false);
-  /** The show after the last move or return in this session; undefined until one has happened (GET report has no show). */
-  protected readonly currentShowName = signal<string | null | undefined>(undefined);
-  protected readonly showCurrent = computed(() => this.currentShowName() !== undefined);
+  /** On the desk when the fetched report carries no news show; Return to desk has nothing to do then. */
+  protected readonly onDesk = computed(() => !this.currentShowId());
 
   protected readonly busy = computed(() => this.isSending() || this.disabled());
   protected readonly canMove = computed(() => !this.busy() && !!this.selectedId() && this.shows().length > 0);
+  protected readonly canReturn = computed(() => !this.busy() && !this.onDesk());
   protected readonly hasOutcome = computed(() => !!this.status() || !!this.error());
   protected readonly selectDescribedBy = computed(() => `${this.uid}-help`);
   protected readonly actionDescribedBy = computed(() =>
@@ -104,7 +107,7 @@ export class NewsShowMoveComponent implements OnInit {
   }
 
   protected returnToDesk(): void {
-    if (this.busy()) {
+    if (!this.canReturn()) {
       return;
     }
     this.send({ kind: 'clear' });
@@ -147,10 +150,8 @@ export class NewsShowMoveComponent implements OnInit {
     if (command.kind === 'move') {
       const name = outcome?.targetNewsShowName || command.showName;
       this.status.set(already ? `This report was already on ${name}.` : `Moved to ${name}.`);
-      this.currentShowName.set(name);
     } else {
       this.status.set(already ? 'This report was already on the desk.' : 'Returned to the desk.');
-      this.currentShowName.set(null);
     }
     this.focusOutcome();
     this.changed.emit(outcome ?? {

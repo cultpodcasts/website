@@ -73,12 +73,14 @@ describe('NewsShowMoveComponent', () => {
     return http.expectOne((r) => r.urlWithParams === url && r.method === method);
   }
 
-  async function open(shownShows: NewsShowDto[] | 'error' = shows, disabled = false) {
+  async function open(shownShows: NewsShowDto[] | 'error' = shows, disabled = false, current: { id?: string | null; name?: string | null } = { id: showA, name: 'Morning Show' }) {
     fixture = TestBed.createComponent(NewsShowMoveComponent);
     fixture.componentRef.setInput('reportId', reportId);
     fixture.componentRef.setInput('newsOrganisationId', organisationId);
     fixture.componentRef.setInput('newsOrganisationName', 'The Desk');
     fixture.componentRef.setInput('disabled', disabled);
+    fixture.componentRef.setInput('currentShowId', current.id);
+    fixture.componentRef.setInput('currentShowName', current.name);
     fixture.componentInstance.changed.subscribe((o) => changed(o));
     fixture.detectChanges();
     const list = await expectSoon(api(`/newsorganisation/${organisationId}/shows`), 'GET');
@@ -114,6 +116,42 @@ describe('NewsShowMoveComponent', () => {
     expect(select().getAttribute('aria-describedby')).toContain(root().querySelector('.news-show-help')!.id);
   });
 
+  it('shows the current news show by name when the report is on a show', async () => {
+    await open(shows, false, { id: showA, name: 'Morning Show' });
+    expect(text('.news-show-current')).toBe('Current show: Morning Show');
+  });
+
+  it('shows the desk state when the report has no news show', async () => {
+    await open(shows, false, { id: undefined, name: undefined });
+    expect(text('.news-show-current')).toBe('Current show: None (on the desk)');
+    await open(shows, false, { id: null, name: null });
+    expect(text('.news-show-current')).toBe('Current show: None (on the desk)');
+  });
+
+  it('disables Return to desk for a desk report and enables it for a report on a show', async () => {
+    await open(shows, false, { id: null, name: null });
+    expect(returnButton().disabled).toBe(true);
+    expect(returnButton().getAttribute('aria-describedby')).toBeTruthy();
+    fixture.destroy();
+    await open(shows, false, { id: showA, name: 'Morning Show' });
+    expect(returnButton().disabled).toBe(false);
+  });
+
+  it('updates the shown show only when the host binds the re-fetched report, not from the 202 outcome', async () => {
+    await open(shows, false, { id: null, name: null });
+    choose(showB);
+    moveButton().click();
+    (await expectSoon(api(`/newsshow/${showB}/reports/move`), 'POST')).flush(
+      outcome({ targetNewsShowId: showB, targetNewsShowName: 'Evening Show' }), { status: 202, statusText: 'Accepted' });
+    await settle();
+    expect(text('.news-show-current')).toContain('desk');
+    fixture.componentRef.setInput('currentShowId', showB);
+    fixture.componentRef.setInput('currentShowName', 'Evening Show');
+    fixture.detectChanges();
+    expect(text('.news-show-current')).toBe('Current show: Evening Show');
+    expect(returnButton().disabled).toBe(false);
+  });
+
   it('keeps Move disabled until a show is chosen, then POSTs newsshow/{id}/reports/move with this report id only', async () => {
     await open();
     expect(moveButton().disabled).toBe(true);
@@ -125,7 +163,6 @@ describe('NewsShowMoveComponent', () => {
     req.flush(outcome(), { status: 202, statusText: 'Accepted' });
     await settle();
     expect(text('.news-show-status')).toContain('Moved to Morning Show');
-    expect(text('.news-show-current')).toContain('Morning Show');
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
@@ -174,7 +211,6 @@ describe('NewsShowMoveComponent', () => {
     req.flush(outcome({ targetNewsShowId: null, targetNewsShowName: null }), { status: 202, statusText: 'Accepted' });
     await settle();
     expect(text('.news-show-status')).toContain('Returned to the desk');
-    expect(text('.news-show-current')).toContain('desk');
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
