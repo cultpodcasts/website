@@ -1,4 +1,4 @@
-import type { EpisodeUpdateResponse } from '@cultpodcasts/contracts';
+import type { EpisodeUpdateResponse, NewsReportDto as NewsReportContract } from '@cultpodcasts/contracts';
 import { Trailer } from './trailer';
 import { Person } from './person.interface';
 import { PersonMatch } from './person-match.interface';
@@ -48,7 +48,11 @@ export interface PlayableFieldsDto {
   additionalYouTube?: YouTubeAlternateDto[] | null;
 }
 
-export interface NewsReportDto extends PlayableFieldsDto {
+/**
+ * The news show fields come from the contract (`newsShowId` / `newsShowName`, absent or null for a desk report,
+ * RPP #1963); the rest keeps the editor's Date-aware playable shape.
+ */
+export interface NewsReportDto extends PlayableFieldsDto, Pick<NewsReportContract, 'newsShowId' | 'newsShowName'> {
   newsOrganisationId: string;
   newsOrganisationName?: string | null;
 }

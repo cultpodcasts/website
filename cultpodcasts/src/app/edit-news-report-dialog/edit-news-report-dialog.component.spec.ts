@@ -386,6 +386,41 @@ describe('EditNewsReportDialogComponent', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
+  it('shows the current news show by name on open and enables Return to desk for a report on a show', async () => {
+    await load({ ...synthetic, newsShowId: 'show-1', newsShowName: 'Morning Show' });
+    await openCatalogueTab();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.news-show-current')?.textContent?.trim()).toBe('Current show: Morning Show');
+    expect(root.querySelector<HTMLButtonElement>('button.return-to-desk')!.disabled).toBe(false);
+  });
+
+  it('shows the desk state and disables Return to desk for a report with no news show', async () => {
+    await load();
+    await openCatalogueTab();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.news-show-current')?.textContent?.trim()).toBe('Current show: None (on the desk)');
+    expect(root.querySelector<HTMLButtonElement>('button.return-to-desk')!.disabled).toBe(true);
+  });
+
+  it('after a move shows the show from the re-fetched report, not the 202 outcome', async () => {
+    await load();
+    await openCatalogueTab();
+    const root = fixture.nativeElement as HTMLElement;
+    const select = root.querySelector<HTMLSelectElement>('select.news-show-select')!;
+    select.value = 'show-1';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('button.move-to-news-show')!.click();
+    (await expectSoon(api('/newsshow/show-1/reports/move'), 'POST')).flush(
+      { targetNewsShowId: 'show-1', targetNewsShowName: 'Outcome Name', movedReportIds: [reportId], alreadyMovedReportIds: [], notFoundReportIds: [], conflictReportIds: [] },
+      { status: 202, statusText: 'Accepted' });
+    (await expectSoon(api(`/newsreport/${reportId}`))).flush({ ...synthetic, newsShowId: 'show-1', newsShowName: 'Morning Show' });
+    await settle();
+    fixture.detectChanges();
+    expect(root.querySelector('.news-show-current')?.textContent?.trim()).toBe('Current show: Morning Show');
+    expect(root.querySelector<HTMLButtonElement>('button.return-to-desk')!.disabled).toBe(false);
+  });
+
   it('shows no Catalogue tab when parent-entity curation is off', async () => {
     const flags = environment.catalogueParentCuration;
     environment.catalogueParentCuration = { ...flags, edit: false };

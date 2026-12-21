@@ -19,7 +19,8 @@
     <ng-template #catalogueActions>
         @if (loadedReport(); as report) {
         <app-news-show-move class="news-show-move" [reportId]="report.id" [newsOrganisationId]="report.newsOrganisationId"
-            [newsOrganisationName]="parentName()" [disabled]="isSaving() || isRefreshing()"
+            [newsOrganisationName]="parentName()" [currentShowId]="report.newsShowId"
+            [currentShowName]="report.newsShowName" [disabled]="isSaving() || isRefreshing()"
             (changed)="onNewsShowChanged()"></app-news-show-move>
         }
         <div class="catalogue-actions">

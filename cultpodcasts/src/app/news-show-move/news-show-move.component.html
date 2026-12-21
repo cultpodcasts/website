@@ -1,9 +1,7 @@
 <section class="news-show-card" [attr.aria-busy]="isSending()" [attr.aria-labelledby]="uid + '-title'">
     <h3 class="news-show-title" [id]="uid + '-title'">News show</h3>
     <p class="news-show-organisation">News organisation: <strong>{{ newsOrganisationName() || 'Unknown' }}</strong></p>
-    @if (showCurrent()) {
-    <p class="news-show-current">Current show: <strong>{{ currentShowName() ?? 'None (on the desk)' }}</strong></p>
-    }
+    <p class="news-show-current">Current show: <strong>{{ onDesk() ? 'None (on the desk)' : (currentShowName() || 'Unnamed show') }}</strong></p>
     <p class="news-show-help" [id]="uid + '-help'">
         Moving keeps the same report: its id, links, post state and hero star stay with it. Only its news show changes.
     </p>
@@ -25,7 +23,7 @@
         <button type="button" matButton="filled" class="move-to-news-show" [attr.aria-describedby]="actionDescribedBy()"
             [disabled]="!canMove()" (click)="move()">Move to show</button>
         <button type="button" matButton="outlined" class="return-to-desk" [attr.aria-describedby]="actionDescribedBy()"
-            [disabled]="busy()" (click)="returnToDesk()">Return to desk</button>
+            [disabled]="!canReturn()" (click)="returnToDesk()">Return to desk</button>
         @if (isSending()) {
         <mat-spinner class="news-show-spinner" diameter="24" mode="indeterminate" aria-label="Saving"></mat-spinner>
         }
