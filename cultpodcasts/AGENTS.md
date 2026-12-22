@@ -131,6 +131,7 @@ Curation KV deploy notes only: [docs/flix-prototype.md](docs/flix-prototype.md).
 
 - **GET/POST** `/discovery-curation` on the API worker (8787) → proxies to `func` `DiscoveryCuration` on 7071.
 - UI: `src/app/discovery-api/`, `src/app/discovery-item/`, `src/app/discovery-submit/`.
+- **Identity holds (#780, RPP #1703):** `GET /discovery-curation/holds` (`{ count, holds[] }`), `POST .../holds/{id}/resolve` `{ podcastId }` and `.../dismiss` answer an empty 202; bind the re-GET of the holds and the Discovery list, never the command. UI: `src/app/discovery-identity-holds/` (hold cards, Discovery menu badge from the shared service `count`, playlist-scope offer over the podcast PATCH) and the picker shared with the Submit URL 409 dialog, `src/app/podcast-candidate-picker/`. A `SupervisedCurator` cannot resolve (the Api answers 403): Resolve is hidden, Dismiss stays. Faked-API e2e: `e2e/discovery-identity-holds.spec.ts` (catalogue config).
 
 ## Local dev
 

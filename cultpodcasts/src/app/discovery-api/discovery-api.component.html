@@ -43,6 +43,8 @@
     }
   </div>
 
+  <app-discovery-identity-holds (changed)="loadResults(includeHidden())" />
+
   @if (!isLoading() && !isInError() && pendingDocumentCount() > 0) {
   <section class="pending-docs" aria-labelledby="pending-docs-heading">
     <h3 id="pending-docs-heading">{{pendingDocumentCount()}} newer report(s) available</h3>
