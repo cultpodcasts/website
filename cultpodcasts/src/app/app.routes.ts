@@ -23,6 +23,7 @@ import { NewsHubComponent } from './news-hub/news-hub.component';
 import { NewsReportComponent } from './news-report/news-report.component';
 import { redirectMovedKind } from './redirect-moved-kind.guard';
 import { newsDeskItemMatcher, newsShowHubMatcher } from './news-routes';
+import { unsavedChangesGuard } from './x-post-order/x-post-order.guard';
 
 export const routes: Routes = [
   { path: '', component: HomeComponent, title: "Cult Podcasts" },
@@ -57,6 +58,7 @@ export const routes: Routes = [
   { path: 'discovery-submissions/:id', loadComponent: () => import('./discovery-supervision/discovery-submission-detail.component').then(m => m.DiscoverySubmissionDetailComponent), canActivate: [hasRoleGuard], data: { roles: ["SupervisedCurator", "Supervisor", "Admin"] }, title: "Discovery Submission" },
   { path: 'pending', loadComponent: () => import('./pending-submissions/pending-submissions.component').then(m => m.PendingSubmissionsComponent), canActivate: [hasRoleGuard], data: { roles: ["Curator", "SupervisedCurator", "Submitter", "Supervisor", "Admin"] }, title: "Pending submissions" },
   { path: 'elimination-terms', loadComponent: () => import('./elimination-terms/elimination-terms.component').then(m => m.EliminationTermsComponent), canActivate: [hasRoleGuard], data: { roles: ["Admin"] }, title: "Elimination terms" },
+  { path: 'x-post-order', loadComponent: () => import('./x-post-order/x-post-order.component').then(m => m.XPostOrderComponent), canActivate: [hasRoleGuard], canDeactivate: [unsavedChangesGuard], data: { roles: ["Admin"] }, title: "X posting order" },
   { path: 'episodes/:episodeIds', component: EpisodesComponent, canActivate: [hasRoleGuard], data: { roles: ["Curator"] }, title: "Review Episodes" },
   { path: 'outgoingEpisodes', component: OutgoingEpisodesComponent, canActivate: [hasRoleGuard], data: { roles: ["Curator"] }, title: "Outgoing Episodes" },
   { path: 'split-offs', component: SplitOffsAwaitingApprovalComponent, canActivate: [hasRoleGuard], data: { roles: ["Curator"] }, title: "Split-offs awaiting approval" },
