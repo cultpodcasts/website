@@ -76,6 +76,37 @@
                     <app-subjects [subjects]="item.subjects!" [reasons]="subjectReasons()" [showHidden]="true" [stopPropagation]="true"></app-subjects>
                 </div>
                 }
+                @if (item.subjectSuggestions?.length) {
+                <div class="curator-card__suggestions" role="group" aria-label="Suggested subjects (advisory)">
+                    <span class="suggestions-label">Suggested subjects</span>
+                    @for (s of item.subjectSuggestions!; track s.id) {
+                    <div class="suggestion" [attr.data-suggestion-id]="s.id">
+                        <button type="button" class="suggestion__chip"
+                            [matTooltip]="suggestionTooltip(s)"
+                            [attr.aria-expanded]="expandedSuggestionIds().includes(s.id)"
+                            [attr.aria-controls]="'suggestion-detail-' + s.id"
+                            (click)="toggleSuggestion(s.id, $event)">{{s.subject}}</button>
+                        @if (suggestionsRemovable()) {
+                        <button mat-icon-button type="button" class="suggestion__remove"
+                            [disabled]="removingSuggestionIds().includes(s.id)"
+                            [attr.aria-busy]="removingSuggestionIds().includes(s.id)"
+                            [attr.aria-label]="'Remove suggested subject ' + s.subject"
+                            (click)="onRemoveSuggestion(s.id, $event)">
+                            <mat-icon>close</mat-icon>
+                        </button>
+                        }
+                        @if (expandedSuggestionIds().includes(s.id)) {
+                        <div class="suggestion__detail" [id]="'suggestion-detail-' + s.id">
+                            <p class="suggestion__reason">{{s.reason}}</p>
+                            @if (s.matchedTerms.length) {
+                            <p class="suggestion__terms">Matched: {{s.matchedTerms.join(', ')}}</p>
+                            }
+                        </div>
+                        }
+                    </div>
+                    }
+                </div>
+                }
                 @if (item.guests?.length) {
                 <div class="curator-card__guests">
                     @for (guest of item.guests; track guest) {

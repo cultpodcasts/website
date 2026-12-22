@@ -96,4 +96,12 @@ describe('DiscoverySubmissionsService', () => {
     expect(admin.request.body).toEqual({ reason: null });
     admin.flush({});
   });
+
+  it('removes a subject suggestion with a DELETE (supervise or admin scope) and no body', () => {
+    service.removeSubjectSuggestion('s1', 'g/1').subscribe();
+    const req = http.expectOne(api('/discovery-submissions/s1/subject-suggestions/g%2F1'));
+    expect(req.request.method).toBe('DELETE');
+    expect(req.request.context.get(AUTH_SCOPE)).toBe('supervise admin');
+    req.flush(null, { status: 202, statusText: 'Accepted' });
+  });
 });

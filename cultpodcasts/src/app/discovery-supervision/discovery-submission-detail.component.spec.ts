@@ -51,6 +51,7 @@ describe('DiscoverySubmissionDetailComponent', () => {
   let service: {
     get: ReturnType<typeof vi.fn>; saveReview: ReturnType<typeof vi.fn>; apply: ReturnType<typeof vi.fn>;
     retry: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn>; changeState: ReturnType<typeof vi.fn>;
+    removeSubjectSuggestion?: ReturnType<typeof vi.fn>;
   };
   /** Poll wait: parked until a test releases it, so background polls stay inert. */
   let waiters: (() => void)[];
@@ -818,6 +819,87 @@ describe('DiscoverySubmissionDetailComponent', () => {
       expect(service.retry).toHaveBeenCalledTimes(2);
       expect(service.retry).toHaveBeenNthCalledWith(2, 's1', 'e-lang', [A]);
       expect(snackOpen).toHaveBeenCalledWith('Nothing was created', 'Ok', expect.anything());
+    });
+  });
+
+  describe('advisory subject suggestions (RPP #1984)', () => {
+    const SUG = 'bbbbbbbb-0000-4000-8000-000000000001';
+    const suggestion = { id: SUG, subject: 'Flat Earth', reason: 'The show is about it.', matchedTerms: ['flat earth', 'globe'] };
+
+    function withSuggestion(overrides: Partial<DiscoverySubmissionDetail> = {}, subjects: string[] = ['Scientology']) {
+      const d = detail(overrides);
+      const first = d.reports[0].results[0] as unknown as Record<string, unknown>;
+      first['subjects'] = subjects;
+      first['subjectMatches'] = subjects.length ? first['subjectMatches'] : [];
+      first['subjectSuggestions'] = [suggestion];
+      return d;
+    }
+
+    const chip = () => card(A).querySelector('.suggestion__chip') as HTMLButtonElement;
+    const removeBtn = () => card(A).querySelector('.suggestion__remove') as HTMLButtonElement | null;
+
+    it('shows the suggestion even when the result has no subjects, and keeps it out of the real subject list', async () => {
+      await create(withSuggestion({}, []));
+      expect(card(A).querySelector('.curator-card__subjects')).toBeNull();
+      expect(chip().textContent).toContain('Flat Earth');
+      expect(card(A).querySelector('app-subjects')).toBeNull();
+    });
+
+    it('puts the reason and matched terms on the tooltip, and expands them on tap for touch', async () => {
+      await create(withSuggestion());
+      const tooltip = (await import('@angular/material/tooltip')).MatTooltip;
+      const message = (fixture.debugElement.query(x => x.nativeElement === chip()).injector.get(tooltip)).message;
+      expect(message).toBe('The show is about it. Matched: flat earth, globe');
+      expect(chip().getAttribute('aria-expanded')).toBe('false');
+      chip().click();
+      fixture.detectChanges();
+      expect(chip().getAttribute('aria-expanded')).toBe('true');
+      expect(card(A).querySelector('.suggestion__reason')?.textContent).toContain('The show is about it.');
+      expect(card(A).querySelector('.suggestion__terms')?.textContent).toContain('flat earth, globe');
+    });
+
+    it('offers remove only on a reviewable submission the user can review', async () => {
+      await create(withSuggestion({ canReview: false }));
+      expect(removeBtn()).toBeNull();
+    });
+
+    it('offers no remove once the submission is no longer Pending', async () => {
+      await create(withSuggestion({ status: 'Applied' }));
+      expect(chip()).not.toBeNull();
+      expect(removeBtn()).toBeNull();
+    });
+
+    it('removes with a command, then re-GETs and binds the read model, keeping unsaved picks', async () => {
+      await create(withSuggestion());
+      (card(B).querySelector('mat-card') as HTMLElement).click();
+      fixture.detectChanges();
+      expect(button('apply').textContent).toContain('Apply 1');
+      const after = detail({ etag: 'e9', history: [...detail().history, { at: new Date('2026-10-11T11:00:00Z'), action: 'SubjectSuggestionRemoved', actorSubject: 'sup' }] });
+      service.removeSubjectSuggestion = vi.fn().mockReturnValue(of(undefined));
+      service.get.mockReturnValue(of(after));
+
+      removeBtn()!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(service.removeSubjectSuggestion).toHaveBeenCalledWith('s1', SUG);
+      expect(service.get).toHaveBeenCalledTimes(2);
+      expect(card(A).querySelector('.suggestion__chip')).toBeNull();
+      expect(button('apply').textContent).toContain('Apply 1');
+      expect(el().textContent).toContain('Subject suggestion removed');
+    });
+
+    it('shows a clear message on 409 and still refreshes', async () => {
+      await create(withSuggestion());
+      service.removeSubjectSuggestion = vi.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: {} })));
+
+      removeBtn()!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(el().querySelector('.supervision-error')?.textContent).toContain('can no longer be changed');
+      expect(service.get).toHaveBeenCalledTimes(2);
+      expect(chip()).not.toBeNull();
     });
   });
 });
