@@ -1,0 +1,118 @@
+.order-page
+  padding: 0 12px 32px
+  max-width: 880px
+
+.progress
+  min-height: 4px
+
+.list-header
+  display: flex
+  flex-wrap: wrap
+  align-items: baseline
+  gap: 12px
+  .page-title
+    margin: 16px 0 8px
+    font-size: 1.5rem
+
+.order-count, .order-empty, .order-note, .order-dirty
+  color: var(--mat-sys-on-surface-variant, inherit)
+
+.order-note
+  margin: 0 0 16px
+
+.add-row
+  display: flex
+  gap: 12px
+  align-items: flex-start
+
+.grow
+  flex: 1
+  min-width: 0
+
+.is-blocked, .remove-term[aria-disabled="true"], #add-term[aria-disabled="true"]
+  opacity: 0.6
+  cursor: not-allowed
+
+.reason
+  margin: 4px 0 12px
+  font-size: 0.9em
+  color: var(--mat-sys-on-surface-variant, inherit)
+
+.reason--idle
+  opacity: 0.8
+
+.preview
+  margin: 4px 0 12px
+  font-size: 0.9em
+
+.order-error
+  color: var(--mat-sys-error, #b3261e)
+
+.term-row
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 4px 12px
+  padding: 4px 12px
+  border-radius: 12px
+  background: var(--mat-sys-surface-container-low, rgba(127,127,127,.06))
+  border: 1px solid var(--mat-sys-outline-variant, rgba(127,127,127,.25))
+
+.term-text
+  flex: 1 1 200px
+  min-width: 0
+  overflow-wrap: anywhere
+
+.remove-reason
+  flex-basis: 100%
+  margin: 0 0 4px
+
+.order-dirty
+  font-weight: 600
+
+.order-list
+  list-style: none
+  padding: 0
+  margin: 16px 0 0
+  display: flex
+  flex-direction: column
+  gap: 6px
+
+.order-row
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 4px 12px
+  padding: 4px 12px
+  border-radius: 12px
+  background: var(--mat-sys-surface-container-low, rgba(127,127,127,.06))
+  border: 1px solid var(--mat-sys-outline-variant, rgba(127,127,127,.25))
+  &.is-rejected
+    border-color: var(--mat-sys-error, #b3261e)
+
+.drag-handle
+  cursor: grab
+
+.rank
+  min-width: 2ch
+  font-weight: 600
+
+.item-id
+  flex: 1 1 280px
+  min-width: 0
+  overflow-wrap: anywhere
+
+.rejected-note
+  flex-basis: 100%
+  margin: 0 0 4px
+  color: var(--mat-sys-error, #b3261e)
+
+.actions
+  display: flex
+  flex-wrap: wrap
+  gap: 12px
+  margin-top: 16px
+
+.cdk-drag-preview
+  box-sizing: border-box
+  box-shadow: 0 4px 12px rgba(0,0,0,.3)
