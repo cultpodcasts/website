@@ -117,6 +117,16 @@ export class DiscoverySubmissionsService {
       { context: this.context(DISCOVERY_SUPERVISE_SCOPE) });
   }
 
+  /**
+   * Command (supervise / admin): remove one advisory subject suggestion. Empty 202 (also when already gone);
+   * the caller re-GETs the submission to rebind (CQRS). 409 when the submission is no longer reviewable.
+   */
+  removeSubjectSuggestion(submissionId: string, suggestionId: string): Observable<void> {
+    return this.http.delete<void>(
+      this.url(`/discovery-submissions/${encodeURIComponent(submissionId)}/subject-suggestions/${encodeURIComponent(suggestionId)}`),
+      { context: this.context(DISCOVERY_SUPERVISE_SCOPE) });
+  }
+
   /** Admin override: set the submission status by hand (reports/outcomes unchanged). */
   changeState(id: string, status: DiscoverySubmissionStatus, etag: string, reason?: string): Observable<DiscoverySubmissionCommandResponse> {
     return this.http.post<DiscoverySubmissionCommandResponse>(

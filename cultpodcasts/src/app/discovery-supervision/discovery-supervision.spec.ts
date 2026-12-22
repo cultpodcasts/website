@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  canEditReview, ADMIN_SETTABLE_STATUSES, historyText, inProgressLabel, canRelease, canRetry, canSeeSubmissions, describeSubmissionError, initialFinalIds,
+  canEditReview, ADMIN_SETTABLE_STATUSES, historyText, inProgressLabel, canRelease, canRetry, canSeeSubmissions, describeSubmissionError, describeSuggestionRemovalError, initialFinalIds,
   isSupervisorRole, mapToComments, commentsToMap, pickDiff, pickState, submissionStatusLabel,
   applyPollDelayMs, isApplyTransportError, applyIsSlow, appliedOutputs, APPLY_POLL_CAP_MS
 } from './discovery-supervision';
@@ -193,5 +193,20 @@ describe('subjectLabel / itemChip', () => {
     expect(itemChip('removed', undefined)).toEqual({ text: 'Removed', tone: 'removed' });
     expect(itemChip('kept', { resultId: 'a', state: 'Failed', attempts: 1, error: 'Timeout' })).toEqual({ text: 'Failed: Timeout', tone: 'error' });
     expect(itemChip('none', undefined)).toBeNull();
+  });
+});
+
+describe('subject suggestion helpers (RPP #1984)', () => {
+  it('labels the SubjectSuggestionRemoved history action', () => {
+    expect(historyText({ action: 'SubjectSuggestionRemoved' })).toBe('Subject suggestion removed');
+  });
+
+  it('explains a 409 as the submission no longer being reviewable', () => {
+    const msg = describeSuggestionRemovalError(new HttpErrorResponse({ status: 409, error: {} }));
+    expect(msg).toContain('can no longer be changed');
+  });
+
+  it('falls back to the generic submission error otherwise', () => {
+    expect(describeSuggestionRemovalError(new HttpErrorResponse({ status: 403 }))).toContain('You do not have permission');
   });
 });

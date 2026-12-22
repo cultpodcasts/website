@@ -155,7 +155,9 @@
         }
       </div>
       <discovery-item [result]="row.result" [selectedIds]="finalIds()" (changeState)="toggle($event)"
-        [selectedEvent]="editable() ? unlockedEvent : lockedEvent"></discovery-item>
+        [selectedEvent]="editable() ? unlockedEvent : lockedEvent"
+        [suggestionsRemovable]="editable()" [removingSuggestionIds]="removingSuggestionIds()"
+        (removeSuggestion)="removeSuggestion(row.result.id, $event)"></discovery-item>
       @if (editable() && commentOpen(row.result.id)) {
       <mat-form-field appearance="outline" class="full-width review-item__comment" subscriptSizing="dynamic">
         <mat-label>Comment on this item</mat-label>

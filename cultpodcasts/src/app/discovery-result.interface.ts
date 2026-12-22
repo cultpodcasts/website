@@ -1,6 +1,17 @@
 import { DiscoveryResultUrls } from "./discovery-result-urls.interface";
 import { SubjectMatch } from "./subject-match.interface";
 
+/**
+ * An advisory subject the submitting agent suggested for a result (RPP #1984 / #1995). Read-only apart from removal;
+ * never merged into `subjects` or the subject matcher. Only present on GET /discovery-submissions/{id}.
+ */
+export interface DiscoverySubjectSuggestion {
+    id: string;
+    subject: string;
+    reason: string;
+    matchedTerms: string[];
+}
+
 export interface DiscoveryResult {
     id: string;
     urls: DiscoveryResultUrls;
@@ -13,6 +24,8 @@ export interface DiscoveryResult {
     subjects: string[];
     /** Why each subject matched. null = not recorded (older results); [] = recorded, no evidence. */
     subjectMatches?: SubjectMatch[] | null;
+    /** Advisory suggestions from a supervised submit; omitted when none. Shown even when `subjects` is empty. */
+    subjectSuggestions?: DiscoverySubjectSuggestion[] | null;
     youTubeViews: number | undefined;
     youTubeChannelMembers: number | undefined;
     containsSyntheticMedia: boolean | null | undefined;
