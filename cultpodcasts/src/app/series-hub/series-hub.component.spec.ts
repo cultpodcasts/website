@@ -268,6 +268,65 @@ describe("SeriesHubComponent", () => {
     };
     expect(emptyIdent.identityEpisode()).toBeUndefined();
   });
+  describe("TV show watch links (RPP #1895)", () => {
+    const linksUrl = new URL("/tvshow-links", environment.api).toString();
+    const file = {
+      shows: [
+        { name: "nightly", urls: { hboMax: "https://play.hbomax.com/show/synthetic", netflix: "https://www.netflix.com/title/81000001" } },
+        { name: "Another Show", urls: { tubi: "https://tubitv.com/series/synthetic" } }
+      ]
+    };
+
+    async function renderTv(hits: SearchResult[] = [entity("1")], hub: "tv" | "news" = "tv") {
+      oData = {
+        getEntitiesWithFacets: vi.fn().mockReturnValue(of(page({ entities: hits, count: hits.length }))),
+      };
+      const fixture = await createHub(hub);
+      fixture.detectChanges();
+      return { fixture, http: TestBed.inject(HttpTestingController) };
+    }
+
+    async function buttons(fixture: ComponentFixture<SeriesHubComponent>): Promise<HTMLAnchorElement[]> {
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>("app-tv-show-watch-links a"));
+    }
+
+    it("shows a signed-out visitor a Watch on button for each of the show's links, without a token", async () => {
+      const { fixture, http } = await renderTv();
+      const request = http.expectOne(linksUrl);
+      expect(request.request.headers.has("Authorization")).toBe(false);
+      request.flush(file);
+
+      const links = await buttons(fixture);
+
+      expect(links.map((a) => a.textContent?.trim())).toEqual(["Watch on Netflix", "Watch on HBO Max"]);
+      expect(links[0].getAttribute("href")).toBe("https://www.netflix.com/title/81000001");
+      expect(links[0].getAttribute("target")).toBe("_blank");
+      expect(links[0].getAttribute("rel")).toBe("noopener noreferrer");
+    });
+
+    it("shows the buttons on a show that has no episodes yet", async () => {
+      const { fixture, http } = await renderTv([]);
+      http.expectOne(linksUrl).flush(file);
+
+      expect((await buttons(fixture)).length).toBe(2);
+    });
+
+    it("renders no buttons when the API does not serve the links yet", async () => {
+      const { fixture, http } = await renderTv();
+      http.expectOne(linksUrl).flush("Not Found", { status: 404, statusText: "Not Found" });
+
+      expect(await buttons(fixture)).toEqual([]);
+    });
+
+    it("never reads the TV show links on a news hub", async () => {
+      const { http } = await renderTv([entity("1", "news")], "news");
+
+      http.expectNone(linksUrl);
+    });
+  });
+
   describe("TV show Trailers and extras rail (RPP #1412)", () => {
     const showUrl = new URL("/tvshow/Nightly", environment.api).toString();
     const showId = "9a8b7c6d-5e4f-4a3b-9c2d-1e0f2a3b4c5d";

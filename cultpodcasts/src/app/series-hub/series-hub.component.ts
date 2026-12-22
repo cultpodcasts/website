@@ -22,6 +22,7 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { SeriesHubMenuComponent, SeriesHubSort, seriesHubSortNewest } from "../series-hub-menu/series-hub-menu.component";
 import { EpisodeLinksComponent } from "../episode-links/episode-links.component";
 import { TvShowTrailersComponent } from "../tv-show-trailers/tv-show-trailers.component";
+import { TvShowWatchLinksComponent } from "../tv-show-watch-links/tv-show-watch-links.component";
 import { identityServiceLinks } from "../identity-service-links";
 import { FragmentHistory, keepOffered, readSubjectsFromFragment, routePathKey, subjectsFragment, writeUrlFragment } from "../browse-filter-params";
 
@@ -35,6 +36,7 @@ import { FragmentHistory, keepOffered, readSubjectsFromFragment, routePathKey, s
     SeriesHubMenuComponent,
     EpisodeLinksComponent,
     TvShowTrailersComponent,
+    TvShowWatchLinksComponent,
     NewsOrganisationShowsComponent,
     RouterLink,
   ],
