@@ -47,6 +47,7 @@ import {
   canRetry,
   commentsToMap,
   describeSubmissionError,
+  describeSuggestionRemovalError,
   failedOutcomes,
   succeededEpisodeIds,
   subjectLabel,
@@ -128,6 +129,7 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   private readonly openCommentIds = signal<string[]>([]);
   protected readonly releaseReason = signal('');
   protected readonly abandonIds = signal<string[]>([]);
+  protected readonly removingSuggestionIds = signal<string[]>([]);
 
   protected readonly statusLabel = submissionStatusLabel;
   protected readonly pickLabels = pickStateLabels;
@@ -361,6 +363,34 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     }));
     this.dirty.set(false);
     return resp.etag ?? d.etag;
+  }
+
+  /**
+   * Remove one advisory subject suggestion (command, empty 202), then re-GET and rebind the reports and history.
+   * The supervisor's unsaved picks and comments are kept: only `detail` is replaced, not the working set.
+   */
+  async removeSuggestion(_resultId: string, suggestionId: string): Promise<void> {
+    const d = this.detail();
+    if (!d || !this.editable() || this.removingSuggestionIds().includes(suggestionId)) return;
+    this.error.set(null);
+    this.removingSuggestionIds.update(ids => [...ids, suggestionId]);
+    let message: string | null = null;
+    try {
+      await firstValueFrom(this.service.removeSubjectSuggestion(d.id, suggestionId));
+    } catch (e) {
+      message = describeSuggestionRemovalError(e);
+    }
+    try {
+      const fresh = await firstValueFrom(this.service.get(d.id));
+      this.detail.set(fresh);
+    } catch (e) {
+      message ??= describeSubmissionError(e);
+    } finally {
+      this.removingSuggestionIds.update(ids => ids.filter(id => id !== suggestionId));
+    }
+    if (message) {
+      this.error.set(message);
+    }
   }
 
   async saveDraft(): Promise<void> {
