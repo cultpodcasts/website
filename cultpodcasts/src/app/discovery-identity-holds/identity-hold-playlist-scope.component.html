@@ -1,0 +1,35 @@
+<div class="playlist-scope">
+  <button type="button" mat-button class="playlist-scope__toggle" [attr.aria-expanded]="open()" (click)="toggle()">
+    Set playlist scope for this podcast
+  </button>
+  @if (saved()) {
+  <p class="playlist-scope__saved" role="status">Playlist scope saved. Later videos from this channel resolve on their own.</p>
+  }
+  @if (open()) {
+  <div class="playlist-scope__panel">
+    @if (loading()) {
+    <p>Loading podcast…</p>
+    } @else if (plan(); as scope) {
+    @if (scope.kind === 'none') {
+    <p class="playlist-scope__note">
+      {{ podcastName() || 'This podcast' }} does not list the channel {{ scope.channelId }}. Add the channel in the podcast editor first.
+    </p>
+    } @else {
+    <p class="playlist-scope__note">
+      Videos from channel {{ scope.channelId }} then belong to {{ podcastName() || 'this podcast' }} only when they are in this playlist.
+    </p>
+    <mat-form-field class="playlist-scope__field">
+      <mat-label>YouTube playlist id</mat-label>
+      <input matInput name="playlist" [ngModel]="playlist()" (ngModelChange)="playlist.set($event)" autocomplete="off" />
+    </mat-form-field>
+    <button type="button" mat-flat-button class="playlist-scope__save" [disabled]="saving() || !playlist().trim()" (click)="save()">
+      Save playlist scope
+    </button>
+    }
+    }
+    @if (error()) {
+    <p class="playlist-scope__error" role="alert">{{ error() }}</p>
+    }
+  </div>
+  }
+</div>

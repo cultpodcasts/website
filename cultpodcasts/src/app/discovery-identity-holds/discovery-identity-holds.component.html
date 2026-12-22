@@ -1,0 +1,59 @@
+@if (holds().length > 0) {
+<section class="identity-holds" aria-labelledby="identity-holds-heading">
+  <h3 id="identity-holds-heading">{{ holds().length }} video(s) waiting for a podcast choice</h3>
+  <p class="identity-holds__notice" role="status">
+    These videos come from a channel shared by several podcasts and none of their playlists contains them.
+    Choose the podcast each belongs to, or dismiss the ones you do not want.
+  </p>
+  @if (!canResolve()) {
+  <p class="identity-holds__note">Your submissions are held for a supervisor, so you can dismiss a hold but not resolve it.</p>
+  }
+  <div class="identity-holds__list">
+    @for (hold of holds(); track hold.id) {
+    <mat-card class="identity-hold curator-card" [attr.data-hold-id]="hold.id">
+      <div class="identity-hold__body">
+        @if (hold.thumbnailUrl) {
+        <img class="identity-hold__thumb" [src]="hold.thumbnailUrl" alt="" width="160" height="90" loading="lazy">
+        }
+        <div class="identity-hold__main">
+          <h4 class="identity-hold__title">
+            @if (hold.videoUrl) {
+            <a [href]="hold.videoUrl" target="_blank" rel="noopener">{{ hold.title || hold.videoUrl }}</a>
+            } @else {
+            {{ hold.title || 'Untitled video' }}
+            }
+          </h4>
+          <p class="identity-hold__channel">
+            {{ hold.channelTitle || hold.channelId || 'Unknown channel' }}
+            · held {{ hold.createdUtc | date:'d MMM yyyy H:mm' }}
+          </p>
+          <app-podcast-candidate-picker [candidates]="candidatesOf(hold)" [selectedId]="chosen()[hold.id]"
+            label="Choose podcast" [disabled]="busyHoldId() === hold.id" (picked)="choose(hold, $event.id)" />
+          <div class="identity-hold__actions">
+            @if (canResolve()) {
+            <button type="button" mat-flat-button class="identity-hold__resolve"
+              [disabled]="!chosen()[hold.id] || busyHoldId() !== null" (click)="resolve(hold)">Resolve</button>
+            }
+            <button type="button" mat-button class="identity-hold__dismiss" [disabled]="busyHoldId() !== null"
+              (click)="dismiss(hold)">Dismiss</button>
+          </div>
+          @if (errors()[hold.id]) {
+          <p class="identity-hold__error" role="alert">{{ errors()[hold.id] }}</p>
+          }
+          @if (canSetPlaylistScope() && chosen()[hold.id] && hold.channelId) {
+          <app-identity-hold-playlist-scope [podcastId]="chosen()[hold.id]" [podcastName]="chosenName(hold)"
+            [channelId]="hold.channelId" />
+          }
+        </div>
+      </div>
+    </mat-card>
+    }
+  </div>
+</section>
+}
+@if (loadError()) {
+<section class="identity-holds identity-holds--error">
+  <p role="alert">The identity holds could not be loaded.</p>
+  <button type="button" mat-button (click)="reload()">Try again</button>
+</section>
+}

@@ -35,6 +35,7 @@ import { SubmitUrlOriginResponseSnackbarComponent } from '../submit-url-origin-r
 import { MatBadgeModule } from '@angular/material/badge';
 import { Share } from '../share.interface';
 import { DiscoveryInfoService } from '../discovery-info.service';
+import { DiscoveryIdentityHoldsService } from '../discovery-identity-holds/discovery-identity-holds.service';
 import { submitSeriesFromForm } from '../submit-series.util';
 import { DiscoverySubmissionsService } from '../discovery-supervision/discovery-submissions.service';
 import { canCurateDiscovery, canSeeSubmissions, isSupervisorRole, SUPERVISED_CURATOR_ROLE } from '../discovery-supervision/discovery-supervision';
@@ -80,6 +81,7 @@ export class ToolbarComponent {
   private readonly authChromeReady = signal(false);
 
   protected readonly discoverySubmissions = inject(DiscoverySubmissionsService);
+  protected readonly identityHolds = inject(DiscoveryIdentityHoldsService);
   protected readonly canCurate = () => canCurateDiscovery(this.authRoles());
   protected readonly isSupervisor = () => isSupervisorRole(this.authRoles());
   protected readonly isSupervisedCurator = () => this.authRoles().includes(SUPERVISED_CURATOR_ROLE) && !this.isSupervisor();
@@ -94,6 +96,13 @@ export class ToolbarComponent {
       this.auth.roles.pipe(
         switchMap(roles => isSupervisorRole(roles)
           ? timer(0, 60000).pipe(switchMap(() => this.discoverySubmissions.list().pipe(catchError(() => EMPTY))))
+          : EMPTY),
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe();
+      // Discovery menu badge (#780): open identity holds, polled once a minute for anyone who can open Discovery.
+      this.auth.roles.pipe(
+        switchMap(roles => canCurateDiscovery(roles)
+          ? timer(0, 60000).pipe(switchMap(() => this.identityHolds.list().pipe(catchError(() => EMPTY))))
           : EMPTY),
         takeUntilDestroyed(this.destroyRef)
       ).subscribe();

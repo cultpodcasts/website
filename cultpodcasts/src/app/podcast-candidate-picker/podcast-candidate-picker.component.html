@@ -1,0 +1,21 @@
+<ul class="candidate-picker__list" role="radiogroup" [attr.aria-label]="label()">
+  @for (candidate of candidates(); track candidate.id) {
+  <li class="candidate-picker__item">
+    <button type="button" class="candidate-picker__pick" role="radio" [attr.aria-checked]="candidate.id === selectedId()"
+      [class.candidate-picker__pick--selected]="candidate.id === selectedId()" [disabled]="disabled()"
+      [attr.data-podcast-id]="candidate.id" (click)="pick(candidate)">
+      <span class="candidate-picker__title">{{ displayCatalogName(candidate.name ?? fallbackName()) }}</span>
+      <span class="candidate-picker__meta">id: {{ candidate.id }}</span>
+      @if (hasDetails(candidate)) {
+      <span class="candidate-picker__meta">Spotify: {{ candidate.spotifyId || '—' }}</span>
+      <span class="candidate-picker__meta">Apple: {{ candidate.appleId ?? '—' }}</span>
+      <span class="candidate-picker__meta">YouTube channel: {{ candidate.youTubeChannelId || '—' }}</span>
+      <span class="candidate-picker__meta">YouTube playlist: {{ candidate.youTubePlaylistId || '—' }}</span>
+      <span class="candidate-picker__meta">Twitter: {{ candidate.twitterHandle || '—' }}</span>
+      <span class="candidate-picker__meta">Bluesky: {{ candidate.blueskyHandle || '—' }}</span>
+      <span class="candidate-picker__meta">Removed: {{ candidate.removed ? 'yes' : 'no' }}</span>
+      }
+    </button>
+  </li>
+  }
+</ul>

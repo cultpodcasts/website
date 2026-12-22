@@ -14,6 +14,7 @@ import { SubmitDiscoveryState } from '../submit-discovery-state.interface';
 import { MatButtonToggleChange, MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
+import { DiscoveryIdentityHoldsComponent } from '../discovery-identity-holds/discovery-identity-holds.component';
 import { DiscoveryItemComponent } from '../discovery-item/discovery-item.component';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { DatePipe } from '@angular/common';
@@ -53,6 +54,7 @@ function sameIdSet(a: string[], b: string[]): boolean {
   imports: [
     MatProgressBarModule,
     DiscoveryItemComponent,
+    DiscoveryIdentityHoldsComponent,
     MatButtonToggleModule,
     MatButtonModule,
     MatBadgeModule,
