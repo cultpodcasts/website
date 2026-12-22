@@ -269,6 +269,24 @@ export function describeSuggestionRemovalError(error: unknown): string {
   return `Could not remove the suggestion. ${describeSubmissionError(error)}`;
 }
 
+/**
+ * Item error texts of an outcome 409 (a selected film already holds a different link, RPP #1909 / #1920):
+ * `results` on POST /discovery-curation, `outcome.results` on submission apply / retry. Empty for every other body
+ * (the unavailable-reports 409 is `{ message, documentIds }`). Read from the results rather than the `conflict`
+ * discriminator so an API without it is still explained.
+ */
+function outcomeItemErrors(body: unknown): string[] {
+  const shape = body as { results?: unknown; outcome?: { results?: unknown } | null } | null;
+  const results = shape?.results ?? shape?.outcome?.results;
+  if (!Array.isArray(results)) {
+    return [];
+  }
+  const errors = (results as ({ error?: unknown } | null)[])
+    .map(x => x?.error)
+    .filter((x): x is string => typeof x === 'string' && !!x);
+  return [...new Set(errors)];
+}
+
 export function describeSubmissionError(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
     const body = error.error as { message?: string; resultIds?: string[] | null; documentIds?: string[] | null } | null;
@@ -284,6 +302,10 @@ export function describeSubmissionError(error: unknown): string {
       case 404:
         return 'Not found. It may have been removed.';
       case 409: {
+        const itemErrors = outcomeItemErrors(error.error);
+        if (itemErrors.length) {
+          return `${itemErrors.join(' ')} Nothing was attached.`;
+        }
         const docs = body?.documentIds ?? [];
         const suffix = docs.length ? ` ${docs.length} report(s) are already awaiting review or processed.` : '';
         return `${message ?? 'Someone else changed this first. Reload and try again.'}${suffix}`;
