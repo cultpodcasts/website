@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, Inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { AmbiguousNameCandidate } from '../ambiguous-name-candidate';
-import { displayCatalogName } from '../display-catalog-name';
+import { PodcastCandidatePickerComponent } from '../podcast-candidate-picker/podcast-candidate-picker.component';
 
 export interface SubmitSeriesConflictDialogData {
   name: string;
@@ -18,10 +18,9 @@ export interface SubmitSeriesConflictDialogData {
   templateUrl: './submit-series-conflict-dialog.component.html',
   styleUrl: './submit-series-conflict-dialog.component.sass',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatDialogModule, MatButtonModule]
+  imports: [MatDialogModule, MatButtonModule, PodcastCandidatePickerComponent]
 })
 export class SubmitSeriesConflictDialogComponent {
-  protected readonly displayCatalogName = displayCatalogName;
   protected readonly title = this.data.title ?? 'Choose series';
   protected readonly itemNounPlural = this.data.itemNounPlural ?? 'catalogue rows';
 

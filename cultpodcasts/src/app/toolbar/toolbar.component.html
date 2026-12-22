@@ -30,6 +30,8 @@
           <mat-icon class="material-symbols-outlined">manage_search</mat-icon>
           <span>Discovery@if(disoveryInfo()!=undefined && disoveryInfo()!.documentCount>0){
             <span> ({{disoveryInfo()!.numberOfResults}})</span>
+            }@if (identityHolds.count() > 0) {
+            <span class="hold-count" [attr.aria-label]="identityHolds.count() + ' videos waiting for a podcast choice'"> · {{identityHolds.count()}} held</span>
             }</span>
         </a>
         }
@@ -141,6 +143,8 @@
           <mat-icon class="material-symbols-outlined">manage_search</mat-icon>
           <span>Discovery@if(disoveryInfo()!=undefined && disoveryInfo()!.documentCount>0){
             <span> ({{disoveryInfo()!.numberOfResults}})</span>
+            }@if (identityHolds.count() > 0) {
+            <span class="hold-count" [attr.aria-label]="identityHolds.count() + ' videos waiting for a podcast choice'"> · {{identityHolds.count()}} held</span>
             }</span>
         </a>
         }
