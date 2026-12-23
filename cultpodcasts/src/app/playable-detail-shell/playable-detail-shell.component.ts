@@ -42,6 +42,9 @@ import { ViewerLocaleService } from '../viewer-locale';
 import { alsoKnownAs as alsoKnownAsLabel } from '../also-known-as';
 import { FilmYouTubeAlternatesComponent } from '../film-youtube-alternates/film-youtube-alternates.component';
 import { HeroDescriptionComponent } from '../hero-description/hero-description.component';
+import { HeroCurationService } from '../hero-curation.service';
+import { HeroPromoteButtonComponent } from '../hero-promote-button/hero-promote-button.component';
+import { isWithinHeroWeek } from '../hero-slides';
 
 interface SubjectRail {
   subject: string;
@@ -73,7 +76,8 @@ export const EPISODE_BAND_MIN_ASPECT = 16 / 9;
     QueueButtonComponent,
     SearchDescriptionPipe,
     FilmYouTubeAlternatesComponent,
-    HeroDescriptionComponent
+    HeroDescriptionComponent,
+    HeroPromoteButtonComponent
   ],
   templateUrl: './playable-detail-shell.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -91,6 +95,7 @@ export class PlayableDetailShellComponent {
   private readonly siteService = inject(SiteService);
   private readonly oDataService = inject(ODataService);
   protected readonly playerService = inject(PlayerService);
+  private readonly heroCuration = inject(HeroCurationService);
 
   readonly playable = input.required<SearchResult>();
   /** Parent "More from" rail + hero pill. False for Film (no parent). */
@@ -102,6 +107,8 @@ export class PlayableDetailShellComponent {
   readonly actionsAriaLabel = input('Episode actions');
   readonly editMenuLabel = input('Edit Episode');
   readonly postMenuLabel = input('Post Episode');
+  /** Curators get the hero star (website#766). On for the TV, film and news pages. */
+  readonly heroPromotable = input(false);
 
   /**
    * When true, curator Edit emits `curatorEdit` instead of opening the podcast editor.
@@ -126,6 +133,19 @@ export class PlayableDetailShellComponent {
   protected readonly descriptionClamped = computed(() => this.playable().searchEngine === SearchEngine.D1);
   protected readonly displayCatalogName = displayCatalogName;
   protected readonly authRoles = toSignal(this.auth.roles, { initialValue: [] as string[] });
+
+  /** Curated hero ids; null until read, so the star never renders in the wrong state. */
+  private readonly curatedIds = signal<string[] | null>(null);
+  private readonly curatedUpdatedAt = signal<Date | null>(null);
+  private curationRequested = false;
+  private readonly canCurateHero = computed(() => this.heroPromotable() && this.authRoles().includes('Curator'));
+  /** The episodes page's rule (RPP#1727): inside the homepage's week, or already curated so it can be removed. */
+  protected readonly showHeroPromote = computed(() => {
+    const curated = this.curatedIds();
+    return this.canCurateHero() && curated != null &&
+      (curated.includes(this.playable().id) || isWithinHeroWeek(this.playable().release));
+  });
+  protected readonly heroPromoted = computed(() => this.curatedIds()?.includes(this.playable().id) ?? false);
 
   protected readonly canPlay = computed(() => canPlayEpisode(this.playable()));
   protected readonly playLabel = computed(() => playActionLabel(this.playable()));
@@ -224,6 +244,13 @@ export class PlayableDetailShellComponent {
     });
 
     effect(() => {
+      if (this.canCurateHero() && !this.curationRequested) {
+        this.curationRequested = true;
+        void this.fetchHeroCuration();
+      }
+    });
+
+    effect(() => {
       const id = this.playable().id;
       if (id === this.lastAkaPlayableId) {
         return;
@@ -250,6 +277,30 @@ export class PlayableDetailShellComponent {
     });
 
     this.populatePage();
+  }
+
+  private async fetchHeroCuration(): Promise<void> {
+    const curation = await this.heroCuration.getHeroCuration();
+    this.curatedIds.set(curation.episodeIds);
+    this.curatedUpdatedAt.set(curation.updatedAt);
+  }
+
+  protected async toggleHeroPromote(): Promise<void> {
+    const previous = this.curatedIds();
+    if (previous == null || !this.showHeroPromote()) {
+      return;
+    }
+    const id = this.playable().id;
+    const previousUpdatedAt = this.curatedUpdatedAt();
+    this.curatedIds.set(previous.includes(id) ? previous.filter((other) => other !== id) : [id, ...previous]);
+    try {
+      const saved = await this.heroCuration.toggleEpisode(id, previous, previousUpdatedAt);
+      this.curatedIds.set(saved.episodeIds);
+      this.curatedUpdatedAt.set(saved.updatedAt);
+    } catch {
+      this.curatedIds.set(previous);
+      this.curatedUpdatedAt.set(previousUpdatedAt);
+    }
   }
 
   private readonly onMotionQueryChange = () => {

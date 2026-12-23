@@ -35,6 +35,9 @@
     </div>
 
     <div class="episode-toolbar">
+      @if (showHeroPromote()) {
+      <app-hero-promote-button [promoted]="heroPromoted()" (promoteToggle)="toggleHeroPromote()" />
+      }
       <app-bookmark [episodeId]="playable().id" [hasMenu]="authRoles().includes('Curator')" />
       @if (authRoles().includes('Curator')) {
       <button mat-icon-button class="episode-toolbar__btn" [matMenuTriggerFor]="menu" [attr.aria-label]="actionsAriaLabel()">
