@@ -45,7 +45,6 @@
   </div>
 
   @if (hub() === "tv") {
-  <app-tv-show-watch-links [showName]="seriesName()" />
   <app-tv-show-trailers [showName]="seriesName()" />
   }
 
@@ -72,7 +71,6 @@
   <app-series-hub-menu [hub]="hub()" [seriesName]="seriesName()" [parentCuration]="!isShowHub()" [sortable]="false" (indexed)="reload()" (edited)="showEdited()" />
 </section>
 @if (hub() === "tv") {
-<app-tv-show-watch-links [showName]="seriesName()" />
 <app-tv-show-trailers [showName]="seriesName()" />
 }
 }
