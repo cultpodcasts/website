@@ -14,7 +14,10 @@ import { AuthServiceWrapper } from "../auth-service-wrapper.class";
 import { CatalogueParentEditor } from "../catalogue-parent-editor";
 import {
   CatalogueParentEditModel,
+  catalogueParentBlueskyError,
+  catalogueParentTwitterError,
   historyDateText,
+  normaliseCatalogueParentSocial,
   includeTitleRegexBlocksIndexAllEpisodes,
   releaseAuthorityOptions
 } from "../catalogue-parent-edit";
@@ -86,6 +89,13 @@ export class CatalogueParentFieldsComponent {
     this.model().indexRemoved = checked;
   }
 
+  /** Blur on a social field: prefix `@` / `#` as the podcast dialog does (website#791). */
+  normaliseSocial(): void {
+    normaliseCatalogueParentSocial(this.model());
+  }
+
+  protected readonly catalogueParentTwitterError = catalogueParentTwitterError;
+  protected readonly catalogueParentBlueskyError = catalogueParentBlueskyError;
   protected readonly releaseAuthorityOptions = releaseAuthorityOptions;
   protected readonly historyDateText = historyDateText;
   protected readonly formatHintInstant = formatIndexingHintInstant;

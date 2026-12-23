@@ -109,6 +109,12 @@ describe('EditNewsReportDialogComponent', () => {
     (await expectSoon(api(`/newsorganisation/${outletId}`))).flush({ id: outletId, name: 'Desk', defaultSubject: 'Politics' });
     await settle();
     fixture.detectChanges();
+    // The news show control (inside the Catalogue tab, created with the form) lists the outlet's shows.
+    if (environment.catalogueParentCuration.edit) {
+      (await expectSoon(api(`/newsorganisation/${outletId}/shows`))).flush(outletShows);
+      await settle();
+      fixture.detectChanges();
+    }
     return fixture.componentInstance;
   }
 
@@ -255,11 +261,60 @@ describe('EditNewsReportDialogComponent', () => {
     expect(fixture.componentInstance.isInError()).toBe(true);
   });
 
+  describe('saving indicator and double-submit guard (#802)', () => {
+    const q = <T extends Element>(selector: string) => (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
+    const submitButton = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-dialog-actions button'))
+      .find((b) => b.textContent?.trim() === 'Submit')!;
+    const closeButton = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-dialog-actions button'))
+      .find((b) => b.textContent?.trim() === 'Close')!;
+
+    it('shows Saving, marks the dialog busy and blocks Submit, Close and a second PATCH while the save is in flight', async () => {
+      const dialog = await load();
+      expect(q('[role="status"]')?.textContent?.trim()).toBe('');
+      expect(q('mat-dialog-content')?.getAttribute('aria-busy')).toBe('false');
+      dialog.form()!.patchValue({ explicit: true });
+      const saving = dialog.onSubmit();
+      const patch = await expectSoon(api(`/newsreport/${reportId}`), 'PATCH');
+      fixture.detectChanges();
+      expect(q('[role="status"]')?.textContent).toContain('Saving');
+      expect(q('[role="status"] mat-spinner')).not.toBeNull();
+      expect(q('mat-dialog-content')?.getAttribute('aria-busy')).toBe('true');
+      expect(submitButton().disabled).toBe(true);
+      expect(closeButton().disabled).toBe(true);
+      await dialog.onSubmit();
+      expect(TestBed.inject(HttpTestingController).match((r) => r.method === 'PATCH')).toHaveLength(0);
+      patch.flush({ searchIndexerState: 'Executed' }, { status: 202, statusText: 'Accepted' });
+      await saving;
+      expect(close).toHaveBeenCalledWith(expect.objectContaining({ updated: true }));
+    });
+
+    it('clears the indicator on an error, re-enables Submit and Close and moves focus to the alert', async () => {
+      const dialog = await load();
+      dialog.form()!.patchValue({ explicit: true });
+      const saving = dialog.onSubmit();
+      (await expectSoon(api(`/newsreport/${reportId}`), 'PATCH'))
+        .flush({ message: 'Rejected for test' }, { status: 400, statusText: 'Bad Request' });
+      await saving;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(q('[role="status"]')?.textContent?.trim()).toBe('');
+      expect(q('mat-dialog-content')?.getAttribute('aria-busy')).toBe('false');
+      expect(submitButton().disabled).toBe(false);
+      expect(closeButton().disabled).toBe(false);
+      const alert = q<HTMLElement>('[role="alert"]');
+      expect(alert?.textContent).toContain('Rejected for test');
+      expect(document.activeElement).toBe(alert);
+      expect(close).not.toHaveBeenCalled();
+    });
+  });
+
   function button(selector: string): HTMLButtonElement {
     const el = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(selector);
     expect(el).not.toBeNull();
     return el!;
   }
+
+  const outletShows = [{ id: 'show-1', name: 'Morning Show' }];
 
   const texts = (selector: string) =>
     Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(selector)).map((e) => (e.textContent ?? '').trim());
@@ -301,6 +356,69 @@ describe('EditNewsReportDialogComponent', () => {
       const hint = root.querySelector(`#${b.getAttribute('aria-describedby')}`);
       expect(hint?.classList.contains('catalogue-hint')).toBe(true);
     }
+  });
+
+  it('shows the news show control on the Catalogue tab, for this report and its outlet', async () => {
+    await load();
+    await openCatalogueTab();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-news-show-move')).not.toBeNull();
+    expect(root.querySelector('.news-show-organisation')?.textContent).toContain('Desk');
+    expect(Array.from(root.querySelectorAll<HTMLOptionElement>('select.news-show-select option')).map((o) => o.textContent?.trim()))
+      .toEqual(['Choose a show', 'Morning Show']);
+  });
+
+  it('after a show move GETs the report again and binds that body, not the 202 outcome', async () => {
+    const dialog = await load();
+    await openCatalogueTab();
+    const root = fixture.nativeElement as HTMLElement;
+    const select = root.querySelector<HTMLSelectElement>('select.news-show-select')!;
+    select.value = 'show-1';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('button.move-to-news-show')!.click();
+    (await expectSoon(api('/newsshow/show-1/reports/move'), 'POST')).flush(
+      { targetNewsShowId: 'show-1', targetNewsShowName: 'Morning Show', movedReportIds: [reportId], alreadyMovedReportIds: [], notFoundReportIds: [], conflictReportIds: [] },
+      { status: 202, statusText: 'Accepted' });
+    (await expectSoon(api(`/newsreport/${reportId}`))).flush({ ...synthetic, title: 'Bulletin refreshed' });
+    await settle();
+    expect((dialog as unknown as { original: { title: string } }).original.title).toBe('Bulletin refreshed');
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('shows the current news show by name on open and enables Return to desk for a report on a show', async () => {
+    await load({ ...synthetic, newsShowId: 'show-1', newsShowName: 'Morning Show' });
+    await openCatalogueTab();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.news-show-current')?.textContent?.trim()).toBe('Current show: Morning Show');
+    expect(root.querySelector<HTMLButtonElement>('button.return-to-desk')!.disabled).toBe(false);
+  });
+
+  it('shows the desk state and disables Return to desk for a report with no news show', async () => {
+    await load();
+    await openCatalogueTab();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.news-show-current')?.textContent?.trim()).toBe('Current show: None (on the desk)');
+    expect(root.querySelector<HTMLButtonElement>('button.return-to-desk')!.disabled).toBe(true);
+  });
+
+  it('after a move shows the show from the re-fetched report, not the 202 outcome', async () => {
+    await load();
+    await openCatalogueTab();
+    const root = fixture.nativeElement as HTMLElement;
+    const select = root.querySelector<HTMLSelectElement>('select.news-show-select')!;
+    select.value = 'show-1';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('button.move-to-news-show')!.click();
+    (await expectSoon(api('/newsshow/show-1/reports/move'), 'POST')).flush(
+      { targetNewsShowId: 'show-1', targetNewsShowName: 'Outcome Name', movedReportIds: [reportId], alreadyMovedReportIds: [], notFoundReportIds: [], conflictReportIds: [] },
+      { status: 202, statusText: 'Accepted' });
+    (await expectSoon(api(`/newsreport/${reportId}`))).flush({ ...synthetic, newsShowId: 'show-1', newsShowName: 'Morning Show' });
+    await settle();
+    fixture.detectChanges();
+    expect(root.querySelector('.news-show-current')?.textContent?.trim()).toBe('Current show: Morning Show');
+    expect(root.querySelector<HTMLButtonElement>('button.return-to-desk')!.disabled).toBe(false);
   });
 
   it('shows no Catalogue tab when parent-entity curation is off', async () => {
@@ -440,5 +558,94 @@ describe('announceNewsReportMove', () => {
     expect(patchCatalogueParent).toHaveBeenCalledWith('news', 'outlet-1', { removed: true });
     expect(open).toHaveBeenLastCalledWith('Desk was already removed or no longer exists', 'Ok', { duration: 10000 });
     expect(open).not.toHaveBeenCalledWith('Could not retire Desk', 'Ok', { duration: 10000 });
+  });
+});
+
+describe('EditNewsReportDialogComponent un-tweet fallback (RPP#1936, playable base)', () => {
+  let close: ReturnType<typeof vi.fn>;
+  let openDialog: ReturnType<typeof vi.fn>;
+  let fixture: ComponentFixture<EditNewsReportDialogComponent>;
+
+  beforeEach(async () => {
+    close = vi.fn();
+    openDialog = vi.fn();
+    await TestBed.configureTestingModule({
+      imports: [EditNewsReportDialogComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: MAT_DIALOG_DATA, useValue: { reportId } },
+        { provide: MatDialogRef, useValue: { close } },
+        { provide: MatSnackBar, useValue: { open: vi.fn(() => ({ onAction: () => new Subject<void>() })) } },
+        { provide: Router, useValue: { navigate: vi.fn() } },
+        { provide: AuthServiceWrapper, useValue: { authService: { getAccessTokenSilently: () => of('test-token') } } }
+      ]
+    })
+      .overrideProvider(MatDialog, { useValue: { open: (...args: unknown[]) => (openDialog as unknown as (...a: unknown[]) => unknown)(...args) } })
+      .compileComponents();
+  });
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  async function expectSoon(url: string, method = 'GET') {
+    const http = TestBed.inject(HttpTestingController);
+    for (let i = 0; i < 30; i++) {
+      const hits = http.match((r) => r.urlWithParams === url && r.method === method);
+      if (hits.length === 1) {
+        return hits[0];
+      }
+      await Promise.resolve();
+    }
+    return http.expectOne((r) => r.urlWithParams === url && r.method === method);
+  }
+
+  async function saveUnTweet(patchResponse: object) {
+    fixture = TestBed.createComponent(EditNewsReportDialogComponent);
+    fixture.detectChanges();
+    (await expectSoon(api(`/newsreport/${reportId}`))).flush({ ...synthetic, tweeted: true });
+    (await expectSoon(api('/subjects'))).flush([{ name: 'Politics' }]);
+    (await expectSoon(api('/people'))).flush([]);
+    (await expectSoon(api('/languages'))).flush({ en: 'English' });
+    (await expectSoon(api(`/newsorganisation/${outletId}`))).flush({ id: outletId, name: 'Desk', defaultSubject: 'Politics' });
+    for (let i = 0; i < 15; i++) { await Promise.resolve(); }
+    fixture.detectChanges();
+    (await expectSoon(api(`/newsorganisation/${outletId}/shows`))).flush([]);
+    const dialog = fixture.componentInstance;
+    dialog.form()!.patchValue({ tweeted: false });
+    const saving = dialog.onSubmit();
+    const patch = await expectSoon(api(`/newsreport/${reportId}`), 'PATCH');
+    expect(patch.request.body).toEqual({ tweeted: false });
+    patch.flush(patchResponse, { status: 202, statusText: 'Accepted' });
+    await saving;
+  }
+
+  it('opens the Delete manually dialog after the save when X blocked the tweet delete, then closes resolved when marked', async () => {
+    openDialog.mockReturnValue({ afterClosed: () => of({ markedUnTweeted: true, episode: { id: reportId } }) });
+    await saveUnTweet({ tweetDeleted: false, tweetDeleteFailure: 'TooManyRequests', tweetPostId: '77', blueskyPostDeleted: null, searchIndexerState: 'Executed' });
+
+    expect(openDialog).toHaveBeenCalledTimes(1);
+    expect(openDialog.mock.calls[0][1].data).toEqual({ episodeId: reportId, tweetDeleteFailure: 'TooManyRequests', tweetPostId: '77' });
+    expect(close).toHaveBeenCalledWith({
+      updated: true,
+      response: { tweetDeleted: null, blueskyPostDeleted: null, searchIndexerState: 'Executed' },
+      parentName: 'Desk'
+    });
+  });
+
+  it('still closes as saved, with the original response, when the fallback dialog cannot open', async () => {
+    openDialog.mockImplementation(() => { throw new Error('dialog failed'); });
+    const response = { tweetDeleted: false, tweetDeleteFailure: 'Failed', blueskyPostDeleted: null, searchIndexerState: 'Executed' };
+    await saveUnTweet(response);
+    expect(close).toHaveBeenCalledWith({ updated: true, response, parentName: 'Desk' });
+    expect(fixture.componentInstance.submitError()).toBe('');
+  });
+
+  it('closes with the failure kept when the curator dismisses the fallback', async () => {
+    openDialog.mockReturnValue({ afterClosed: () => of({ closed: true }) });
+    const response = { tweetDeleted: false, tweetDeleteFailure: 'Failed', blueskyPostDeleted: null, searchIndexerState: 'Executed' };
+    await saveUnTweet(response);
+    expect(close).toHaveBeenCalledWith({ updated: true, response, parentName: 'Desk' });
   });
 });

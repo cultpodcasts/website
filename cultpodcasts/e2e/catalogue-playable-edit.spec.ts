@@ -112,6 +112,8 @@ async function fakeLookups(page: Page) {
 	await page.route("**/subjects", (route) => json(route, [{ name: "Politics" }, { name: "Sport" }, { name: "Arts" }, { name: "Film" }]));
 	await page.route("**/people", (route) => json(route, [{ id: "p1", name: "Ann Example" }, { id: "p2", name: "Bob Sample" }]));
 	await page.route("**/languages", (route) => json(route, { en: "English", fr: "French", de: "German" }));
+	await page.route(`**/newsorganisation/${outletId}/shows`, (route) => json(route, []));
+
 	await page.route(`**/newsorganisation/${outletId}`, (route) => json(route, { id: outletId, name: "Desk", defaultSubject: "Politics" }));
 	await page.route(`**/tvshow/${showId}`, (route) => json(route, { id: showId, name: "Nightly" }));
 }
@@ -204,7 +206,7 @@ test.describe("news report / TV episode curator edit", () => {
 		await shot(page, "news-edit-guests");
 		// Website #658: the moves live on the last Catalogue tab, like the podcast Edit Episode dialog.
 		await dialog.getByRole("tab", { name: "Catalogue" }).click();
-		await expect(dialog.getByRole("tabpanel").getByRole("button")).toHaveText(["Move to TV show", "Move to film"]);
+		await expect(dialog.getByRole("tabpanel").getByRole("button")).toHaveText(["Move to show", "Return to desk", "Move to TV show", "Move to film"]);
 		await shot(page, "news-edit-catalogue");
 		await dialog.getByRole("button", { name: "Submit" }).click();
 		await expect.poll(() => sink.body).toEqual({
@@ -240,6 +242,45 @@ test.describe("news report / TV episode curator edit", () => {
 		await expect(page).toHaveURL(/\/news\/Desk$/);
 	});
 
+	test("the review list multi-selects news reports and moves them to one news show, then re-reads them (RPP #1945)", async ({ page }) => {
+		const secondId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
+		const morning = "11111111-1111-4111-8111-111111111111";
+		const row = (id: string, title: string) => ({
+			id, title, displayTitle: title, description: "Synthetic", posted: false, tweeted: false, ignored: false, removed: false,
+			explicit: false, release: "2026-01-02T00:00:00Z", duration: "00:06:30", subjects: ["Politics"],
+			contentKind: "NewsReport", podcastName: "Desk", parentId: outletId, parentName: "Desk"
+		});
+		let rereads = 0;
+		await page.route(`**/episode/${reportId}`, (route) => json(route, row(reportId, "Bulletin")));
+		await page.route(`**/episode/${secondId}`, (route) => {
+			rereads++;
+			return json(route, row(secondId, "Late edition"));
+		});
+		await page.route(`**/newsreport/${reportId}`, (route) => json(route, report));
+		await page.route(`**/newsreport/${secondId}`, (route) => json(route, { ...report, id: secondId, title: "Late edition" }));
+		await page.route(`**/newsorganisation/${outletId}/shows`, (route) => json(route, [{ id: morning, name: "Morning Show" }]));
+		const sink: { body?: unknown } = {};
+		await page.route(`**/newsshow/${morning}/reports/move`, async (route) => {
+			sink.body = route.request().postDataJSON();
+			await json(route, {
+				targetNewsShowId: morning, targetNewsShowName: "Morning Show", movedReportIds: [reportId, secondId],
+				alreadyMovedReportIds: [], notFoundReportIds: [], conflictReportIds: []
+			}, 202);
+		});
+		await page.goto(`/episodes/${encodeURIComponent(JSON.stringify([reportId, secondId]))}`);
+		await page.getByRole("checkbox", { name: "Select news report Bulletin" }).check();
+		await page.getByRole("checkbox", { name: "Select news report Late edition" }).check();
+		await expect(page.getByRole("status").filter({ hasText: "2 news reports selected" })).toBeVisible();
+		await page.getByRole("button", { name: "Move to show..." }).click();
+		await page.getByLabel("Move to show").selectOption({ label: "Morning Show" });
+		const before = rereads;
+		await page.getByRole("button", { name: "Move to show", exact: true }).click();
+		await expect(page.getByText("2 of 2 reports moved to Morning Show.")).toBeVisible();
+		expect(sink.body).toEqual({ reportIds: [reportId, secondId] });
+		await expect.poll(() => rereads).toBeGreaterThan(before);
+		await expect(page.getByText("2 news reports selected")).toHaveCount(0);
+	});
+
 	test("the news report page Edit opens the news report dialog, not the podcast editor", async ({ page }) => {
 		const sink: { body?: unknown } = {};
 		await fakeLookups(page);
@@ -262,6 +303,65 @@ test.describe("news report / TV episode curator edit", () => {
 		await expect.poll(() => sink.body).toEqual({ removed: true });
 		await expect(page.getByText("News report updated")).toBeVisible();
 		expect(podcastEpisodeGet).toBe(false);
+	});
+
+	test("the news report dialog shows the current news show and disables Return to desk once the report is back on the desk (#808)", async ({ page }) => {
+		const morning = "11111111-1111-4111-8111-111111111111";
+		await fakeLookups(page);
+		await page.route(`**/newsorganisation/${outletId}/shows`, (route) => json(route, [{ id: morning, name: "Morning Show" }]));
+		let onShow = true;
+		await page.route(`**/newsreport/${reportId}`, (route) =>
+			json(route, onShow ? { ...report, newsShowId: morning, newsShowName: "Morning Show" } : report));
+		let clears = 0;
+		await page.route("**/newsshow/reports/clear", async (route) => {
+			clears++;
+			onShow = false;
+			// CQRS: an empty 202; the dialog re-GETs the report to learn the show.
+			await route.fulfill({ status: 202, body: "" });
+		});
+		await page.goto(`/news/${encodeURIComponent("Desk")}/${guids.toCatalogueShortId(reportId, "NewsReport")}`);
+		await page.getByRole("button", { name: "News report actions" }).click();
+		await page.getByRole("menuitem", { name: "Edit News Report" }).click();
+		const dialog = page.locator("mat-dialog-container");
+		await dialog.getByRole("tab", { name: "Catalogue" }).click();
+		await expect(dialog.locator(".news-show-current")).toHaveText("Current show: Morning Show");
+		await expect(dialog.getByRole("button", { name: "Return to desk" })).toBeEnabled();
+		await dialog.getByRole("button", { name: "Return to desk" }).click();
+		await expect.poll(() => clears).toBe(1);
+		await expect(dialog.locator(".news-show-current")).toHaveText("Current show: None (on the desk)");
+		await expect(dialog.getByRole("button", { name: "Return to desk" })).toBeDisabled();
+	});
+
+	test("saving a news report shows Saving, disables Submit and Close, and the dialog closes when the PATCH returns (#802)", async ({ page }) => {
+		const sink: { body?: unknown } = {};
+		await fakeLookups(page);
+		let releasePatch!: () => void;
+		const held = new Promise<void>((resolve) => (releasePatch = resolve));
+		let patches = 0;
+		await page.route(`**/newsreport/${reportId}`, async (route) => {
+			if (route.request().method() === "PATCH") {
+				patches++;
+				sink.body = route.request().postDataJSON();
+				await held;
+				await json(route, { searchIndexerState: "Executed" }, 202);
+				return;
+			}
+			await json(route, report);
+		});
+		await page.goto(`/news/${encodeURIComponent("Desk")}/${guids.toCatalogueShortId(reportId, "NewsReport")}`);
+		await page.getByRole("button", { name: "News report actions" }).click();
+		await page.getByRole("menuitem", { name: "Edit News Report" }).click();
+		const dialog = page.locator("mat-dialog-container");
+		await dialog.getByRole("tab", { name: "Flags" }).click();
+		await dialog.getByRole("checkbox", { name: "Removed" }).check();
+		await dialog.getByRole("button", { name: "Submit" }).click();
+		await expect(dialog.getByRole("status")).toContainText("Saving");
+		await expect(dialog.locator("mat-dialog-content")).toHaveAttribute("aria-busy", "true");
+		await expect(dialog.getByRole("button", { name: "Submit" })).toBeDisabled();
+		await expect(dialog.getByRole("button", { name: "Close" })).toBeDisabled();
+		releasePatch();
+		await expect(page.getByText("News report updated")).toBeVisible();
+		expect(patches).toBe(1);
 	});
 
 	test("the TV episode page Edit opens the full TV dialog with an Identity tab", async ({ page }) => {
@@ -353,6 +453,16 @@ test.describe("podcast Edit Episode Catalogue tab", () => {
 		const merge = page.locator("mat-dialog-container").filter({ has: page.getByRole("heading", { name: "Merge duplicates" }) });
 		await expect(merge).toBeVisible();
 		await expect(merge.getByRole("textbox", { name: "Source episode ids" })).toBeVisible();
+		// website#810: a pasted site episode URL or bare compact id enables Merge; junk says why it is blocked (never clicked).
+		const sources = merge.getByRole("textbox", { name: "Source episode ids" });
+		const mergeButton = merge.getByRole("button", { name: "Merge", exact: true });
+		await sources.fill("https://cultpodcasts.com/podcast/Meghan%20Murphy/-YQ-qWxbz0_Dxg6QaYZA5A");
+		await expect(mergeButton).toBeEnabled();
+		await sources.fill("-YQ-qWxbz0_Dxg6QaYZA5A");
+		await expect(mergeButton).toBeEnabled();
+		await sources.fill("not-an-episode");
+		await expect(mergeButton).toBeDisabled();
+		await expect(merge.getByRole("alert")).toContainText("Not an episode id");
 		await merge.getByRole("button", { name: "Cancel" }).click();
 		await expect(merge).toHaveCount(0);
 		await expect(dialog.getByRole("heading", { name: "Edit Episode" })).toBeVisible();
@@ -563,6 +673,8 @@ test.describe("reorder selected subjects and guests", () => {
 		await page.route("**/subjects", (route) => json(route, many.map((name) => ({ name }))));
 		await page.route("**/people", (route) => json(route, [{ id: "p1", name: "Ann Example" }]));
 		await page.route("**/languages", (route) => json(route, { en: "English" }));
+		await page.route(`**/newsorganisation/${outletId}/shows`, (route) => json(route, []));
+
 		await page.route(`**/newsorganisation/${outletId}`, (route) => json(route, { id: outletId, name: "Desk", defaultSubject: "Alpha" }));
 		await fakePlayable(page, `newsreport/${reportId}`, { ...report, subjects: many, guests: ["Ann Example"] }, {});
 		await page.goto(`/news/${encodeURIComponent("Desk")}/${guids.toCatalogueShortId(reportId, "NewsReport")}`);
@@ -607,6 +719,8 @@ test.describe("reorder selected subjects and guests", () => {
 		await page.route("**/subjects", (route) => json(route, many.map((name) => ({ name }))));
 		await page.route("**/people", (route) => json(route, [{ id: "p1", name: "Ann Example" }]));
 		await page.route("**/languages", (route) => json(route, { en: "English" }));
+		await page.route(`**/newsorganisation/${outletId}/shows`, (route) => json(route, []));
+
 		await page.route(`**/newsorganisation/${outletId}`, (route) => json(route, { id: outletId, name: "Desk", defaultSubject: "Alpha" }));
 		const sink: { body?: unknown } = {};
 		await fakePlayable(page, `newsreport/${reportId}`, { ...report, subjects: many, guests: ["Ann Example"] }, sink);

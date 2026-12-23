@@ -17,7 +17,9 @@ import {
   NewsOrganisationEditModel,
   newsOrganisationChanges,
   newsOrganisationEditModel,
+  catalogueParentSocialError,
   isValidAppleIdText,
+  normaliseCatalogueParentSocial,
   isValidDurationText,
   removesCatalogueParent,
   subjectOptions
@@ -29,7 +31,7 @@ import { NewsOrganisationEditFormComponent } from "./news-organisation-edit-form
 import { CurationSubmitService } from "../curation-submit.service";
 import { buildPodcastLanguageOptions } from "../language-options.util";
 import { RegexPresetsService } from "../regex-presets.service";
-import { PODCAST_DETAILS_TAB_INDEX, PODCAST_META_TAB_INDEX } from "../podcast-form.util";
+import { CATALOGUE_PARENT_SOCIAL_TAB_INDEX, PODCAST_DETAILS_TAB_INDEX, PODCAST_META_TAB_INDEX } from "../podcast-form.util";
 import { YOU_TUBE_PLAYLIST_NOT_FOUND, youtubePlaylistEditError } from "../youtube-playlist-edit-error";
 import { bindTabBusy } from '../bind-tab-busy';
 
@@ -222,9 +224,21 @@ export class EditNewsOrganisationDialogComponent {
     return typeof apiMessage === "string" && apiMessage.trim() ? `${message}: ${apiMessage.trim()}` : message;
   }
 
+  /** A social field cannot be saved (invalid Twitter name, bare no-dot Bluesky name): Save is disabled and the field shows why. */
+  protected socialInvalid(): boolean {
+    const model = this.model();
+    return model !== null && catalogueParentSocialError(model) !== null;
+  }
+
   protected async save(): Promise<void> {
     const model = this.model();
     if (!model || !this.original) {
+      return;
+    }
+    normaliseCatalogueParentSocial(model);
+    if (catalogueParentSocialError(model)) {
+      // The message is shown under the Twitter field on the Social tab; switch so it is visible.
+      this.selectedTabIndex.set(CATALOGUE_PARENT_SOCIAL_TAB_INDEX);
       return;
     }
     this.appleIdInvalid.set(!isValidAppleIdText(model.appleId));

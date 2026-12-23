@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { PlayableSavingStatusComponent } from '../playable-saving-status/playable-saving-status.component';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { environment } from '../../environments/environment';
@@ -10,6 +11,7 @@ import { filmPageCommands, tvShowEpisodePageCommands } from '../catalogue-links'
 import { CurationSubmitService } from '../curation-submit.service';
 import { MoveEpisodeToFilmDialogClose, MoveEpisodeToFilmDialogData } from '../episode-film-move.interface';
 import { MoveEpisodeToTvShowDialogClose, MoveEpisodeToTvShowDialogData } from '../episode-tv-show-move.interface';
+import { NewsShowMoveComponent } from '../news-show-move/news-show-move.component';
 import { MoveEpisodeToFilmDialogComponent } from '../move-episode-to-film-dialog/move-episode-to-film-dialog.component';
 import { MoveEpisodeToTvShowDialogComponent } from '../move-episode-to-tv-show-dialog/move-episode-to-tv-show-dialog.component';
 import { PlayableEditFormComponent } from '../playable-edit-form/playable-edit-form.component';
@@ -61,7 +63,7 @@ export function announceNewsReportMove(
 /** Curator edit of a news report (GET/PATCH `newsreport/{id}`), laid out like the podcast Edit Episode dialog. */
 @Component({
   selector: 'app-edit-news-report-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatProgressSpinnerModule, PlayableEditFormComponent],
+  imports: [MatDialogModule, MatButtonModule, MatProgressSpinnerModule, PlayableSavingStatusComponent, PlayableEditFormComponent, NewsShowMoveComponent],
   templateUrl: './edit-news-report-dialog.component.html',
   styleUrl: './edit-news-report-dialog.component.sass',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -75,6 +77,36 @@ export class EditNewsReportDialogComponent extends PlayableEditDialogBase<NewsRe
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
+  /** True while the report is re-fetched after a news show move or return (the 202 is an outcome, not the report). */
+  protected readonly isRefreshing = signal(false);
+  /** The loaded report, for the news show control (null until the load has finished). */
+  protected readonly loadedReport = signal<NewsReportDto | null>(null);
+
+  override async ngOnInit(): Promise<void> {
+    await super.ngOnInit();
+    this.loadedReport.set(this.original ?? null);
+  }
+
+  /**
+   * After the news show control reports an accepted move or return: GET the report and bind that body (CQRS), never
+   * the 202 outcome. The editor's form is left alone (a news show change touches no field it edits), so unsaved edits are kept; later saves diff against the fresh report.
+   */
+  protected onNewsShowChanged(): void {
+    const id = this.playableId();
+    this.isRefreshing.set(true);
+    this.curation.getNewsReport(id).subscribe({
+      next: (fresh) => {
+        this.original = fresh;
+        this.loadedReport.set(fresh);
+        this.isRefreshing.set(false);
+      },
+      error: (e: unknown) => {
+        console.error(e);
+        this.isRefreshing.set(false);
+        this.snackBar.open('The news show changed, but the report could not be reloaded. Close and reopen it to see it.', 'Ok', { duration: 10000 });
+      }
+    });
+  }
 
   protected playableId(): string {
     return this.data.reportId;

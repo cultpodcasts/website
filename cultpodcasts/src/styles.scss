@@ -60,7 +60,11 @@ body {
   font-family: 'Twemoji Country Flags', var(--cp-font-ui);
 }
 
-.curator-card__meta {
+/* Date / duration line + language flag on every curator card (episode, film, TV episode,
+   news report). Material's `.mat-mdc-card-subtitle { display: block }` is injected after this
+   sheet at runtime, so a bare `.curator-card__meta` lost and the gap never applied (#759):
+   the second class lifts specificity above it. */
+.mat-mdc-card-subtitle.curator-card__meta {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -384,6 +388,20 @@ mat-card.curator-card > .curator-card__promote {
   left: auto;
   z-index: 3;
   line-height: 0;
+}
+
+/* Bulk-select tick on a news report card (RPP #1945): its own row above the body, clear of the star and kebab. */
+.curator-card__select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px 0;
+  cursor: pointer;
+}
+
+.curator-card__select input {
+  width: 18px;
+  height: 18px;
 }
 
 mat-card.curator-card mat-card-header {

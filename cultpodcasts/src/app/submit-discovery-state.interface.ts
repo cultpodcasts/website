@@ -6,6 +6,8 @@ export interface SubmitDiscoveryState {
     allErrored: boolean;
     endpointError: boolean;
     episodeIds?: string[] | undefined;
+    /** Staged items the submit produced (message `Staged`, #757): each can be resumed in the Add dialog. */
+    stagedSubmissionIds?: string[];
     /** Set when a supervised submit was held for review (202). Nothing was applied. */
     heldSubmissionId?: string;
     /** Human-readable reason for endpointError (409 / 400 / …). */

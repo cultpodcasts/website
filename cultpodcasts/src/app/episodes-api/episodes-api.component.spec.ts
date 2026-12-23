@@ -1,3 +1,4 @@
+import type { ApiEpisode } from '../api-episode.interface';
 import { TestBed } from '@angular/core/testing';
 import { wireApiEpisode } from '../api-episode.fixture';
 import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
@@ -283,6 +284,59 @@ describe('EpisodesApiComponent (embedded)', () => {
     expect(hrefs).toContain(`/podcast/Synthetic%20Pod/${new GuidService().toBase64(guid)}`);
     expect(hrefs.filter(h => h.includes(guid))).toEqual([]);
   });
+  describe('hero promote control appears only for items the homepage will include (RPP #1727)', () => {
+    const HOUR = 3600_000;
+    const MIN = 60_000;
+    const kinds = [
+      ['podcast Episode', ContentKindDto.Episode],
+      ['TvShowEpisode', ContentKindDto.TvShowEpisode],
+      ['Film', ContentKindDto.Film],
+      ['NewsReport', ContentKindDto.NewsReport],
+    ] as const;
+    const rowId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const render = async (kind: string, releaseOffsetMs: number) => {
+      const fixture = TestBed.createComponent(EpisodesApiComponent);
+      fixture.componentRef.setInput('episodeIds', [rowId]);
+      fixture.componentRef.setInput('embedded', true);
+      fixture.detectChanges();
+      await flushTicks();
+      episodeReqs()[0].flush({
+        id: rowId, title: 'Synthetic', podcastName: 'Synthetic Pod', description: '', posted: false, tweeted: false,
+        ignored: false, removed: false, explicit: false, duration: '00:10:00', subjects: [], contentKind: kind,
+        release: new Date(Date.now() + releaseOffsetMs).toISOString(),
+      });
+      await flushTicks();
+      fixture.detectChanges();
+      return fixture;
+    };
+
+    it.each(kinds)('%s released an hour ago shows the promote star and clicking it promotes that id', async (_name, kind) => {
+      const toggle = TestBed.inject(HeroCurationService).toggleEpisode as ReturnType<typeof vi.fn>;
+      toggle.mockResolvedValue({ episodeIds: [rowId], updatedAt: null });
+      const fixture = await render(kind, -HOUR);
+      const button = (fixture.nativeElement as HTMLElement).querySelector('app-hero-promote-button button') as HTMLButtonElement | null;
+      expect(button).not.toBeNull();
+      button!.click();
+      await flushTicks();
+      expect(toggle).toHaveBeenCalledWith(rowId, [], null);
+    });
+
+    it.each(kinds)('%s released one minute in the future has no promote star (the homepage only includes release <= now)', async (_name, kind) => {
+      const fixture = await render(kind, MIN);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-hero-promote-button')).toBeNull();
+    });
+
+    it.each(kinds)('%s released 23 hours in the future has no promote star', async (_name, kind) => {
+      const fixture = await render(kind, 23 * HOUR);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-hero-promote-button')).toBeNull();
+    });
+
+    it.each(kinds)('%s released 8 days ago has no promote star (outside the 7 day homepage window)', async (_name, kind) => {
+      const fixture = await render(kind, -8 * 24 * HOUR);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-hero-promote-button')).toBeNull();
+    });
+  });
+
   describe('after an edit-podcast save', () => {
     const podId = '11111111-1111-4111-8111-111111111111';
     const otherPodId = '22222222-2222-4222-8222-222222222222';
@@ -397,5 +451,232 @@ describe('EpisodesApiComponent (embedded)', () => {
       expect(card().guestPeople?.map(x => x.name)).toEqual(['Synthetic Guest']);
       expect(card().lang).toBe('hi');
     });
+  });
+});
+
+describe('EpisodesApiComponent un-tweet fallback (RPP#1936)', () => {
+  let http: HttpTestingController;
+  let dialog: { open: ReturnType<typeof vi.fn> };
+  let snackBar: { open: ReturnType<typeof vi.fn> };
+
+  beforeEach(async () => {
+    dialog = { open: vi.fn() };
+    snackBar = { open: vi.fn() };
+    await TestBed.configureTestingModule({
+      imports: [EpisodesApiComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        { provide: ActivatedRoute, useValue: { params: new BehaviorSubject<Record<string, string>>({ episodeIds: JSON.stringify(['t1']) }) } },
+        { provide: AuthServiceWrapper, useValue: { roles: of(['Curator']), authService: { getAccessTokenSilently: vi.fn(() => of('tok')) } } },
+        { provide: SiteService, useValue: { setQuery: vi.fn(), setPodcast: vi.fn(), setSubject: vi.fn() } },
+        { provide: HeroCurationService, useValue: { getHeroCuration: vi.fn(() => Promise.resolve({ episodeIds: [], updatedAt: null })), toggleEpisode: vi.fn() } },
+        { provide: MatDialog, useValue: dialog },
+        { provide: MatSnackBar, useValue: snackBar },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  const card = (tweeted: boolean) => ({
+    id: 't1', title: 'Synthetic', podcastId: 'p1', podcastName: 'Pod', tweeted, duration: '0:30:00', subjects: []
+  });
+
+  async function load() {
+    const fixture = TestBed.createComponent(EpisodesApiComponent);
+    fixture.detectChanges();
+    await tick();
+    http.expectOne(r => new URL(r.url).pathname === '/episode/t1').flush(card(true));
+    await tick();
+    return fixture.componentInstance;
+  }
+
+  async function untweet(component: EpisodesApiComponent, patchBody: object | null, getBody: object) {
+    component.toggleTweeted(rows(component)[0]);
+    await tick();
+    const patch = http.expectOne(r => r.method === 'PATCH');
+    expect(patch.request.body).toEqual({ tweeted: false });
+    patch.flush(patchBody, { status: 202, statusText: 'Accepted' });
+    await tick();
+    http.expectOne(r => r.method === 'GET' && new URL(r.url).pathname === '/episode/t1').flush(getBody);
+    await tick();
+    await tick();
+  }
+
+  it('opens the Delete manually dialog with the failure and stored post id when X blocks the delete', async () => {
+    const component = await load();
+    dialog.open.mockReturnValue({ afterClosed: () => of({ closed: true }) });
+    await untweet(component,
+      { tweetDeleted: false, tweetDeleteFailure: 'TooManyRequests', tweetPostId: '1850000000000000001', blueskyPostDeleted: null, searchIndexerState: null },
+      card(true));
+
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect(dialog.open.mock.calls[0][1].data).toEqual({
+      episodeId: 't1', tweetDeleteFailure: 'TooManyRequests', tweetPostId: '1850000000000000001'
+    });
+    // Closed without marking: the GET body (still tweeted) is what the card shows, not the optimistic flag.
+    expect(rows(component)[0].tweeted).toBe(true);
+  });
+
+  it('binds the re-read episode returned by the dialog after Mark as un-tweeted', async () => {
+    const component = await load();
+    dialog.open.mockReturnValue({ afterClosed: () => of({ markedUnTweeted: true, episode: card(false) }) });
+    await untweet(component,
+      { tweetDeleted: false, tweetDeleteFailure: 'Failed', blueskyPostDeleted: null, searchIndexerState: null },
+      card(true));
+
+    expect(dialog.open.mock.calls[0][1].data).toEqual({ episodeId: 't1', tweetDeleteFailure: 'Failed', tweetPostId: null });
+    expect(rows(component)[0].tweeted).toBe(false);
+  });
+
+  it('reports a failure to open the dialog instead of leaving an unhandled rejection, and restores the tweeted flag', async () => {
+    const component = await load();
+    dialog.open.mockImplementation(() => { throw new Error('dialog failed'); });
+    await untweet(component,
+      { tweetDeleted: false, tweetDeleteFailure: 'Failed', blueskyPostDeleted: null, searchIndexerState: null },
+      card(true));
+    expect(snackBar.open).toHaveBeenCalledWith('Failed to update episode', 'Ok', { duration: 5000 });
+    expect(rows(component)[0].tweeted).toBe(true);
+  });
+
+  it('does not open the dialog when the delete succeeded', async () => {
+    const component = await load();
+    await untweet(component, { tweetDeleted: true, blueskyPostDeleted: null, searchIndexerState: null }, card(false));
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(rows(component)[0].tweeted).toBe(false);
+  });
+});
+
+/** The list signal is protected; read it through a typed view in these specs. */
+function rows(component: unknown): ApiEpisode[] {
+  return (component as { episodes: () => ApiEpisode[] }).episodes();
+}
+
+describe('EpisodesApiComponent multi-select news report move (RPP #1945)', () => {
+  let http: HttpTestingController;
+  const orgA = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const showA = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [EpisodesApiComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PLATFORM_ID, useValue: 'browser' },
+        { provide: ActivatedRoute, useValue: { params: new BehaviorSubject<Record<string, string>>({ episodeIds: JSON.stringify(['n1', 'n2', 'p1']) }) } },
+        { provide: AuthServiceWrapper, useValue: { roles: of(['Curator']), authService: { getAccessTokenSilently: vi.fn(() => of('tok')) } } },
+        { provide: SiteService, useValue: { setQuery: vi.fn(), setPodcast: vi.fn(), setSubject: vi.fn() } },
+        { provide: HeroCurationService, useValue: { getHeroCuration: vi.fn(() => Promise.resolve({ episodeIds: [], updatedAt: null })), toggleEpisode: vi.fn() } },
+        { provide: MatDialog, useValue: { open: vi.fn() } },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  const path = (r: { url: string }) => new URL(r.url).pathname;
+  const report = (id: string, title: string) => ({
+    id, title, contentKind: 'NewsReport', parentName: 'The Desk', podcastName: 'The Desk', duration: '0:05:00', subjects: [], release: '2026-01-01T00:00:00Z'
+  });
+
+  async function load() {
+    const fixture = TestBed.createComponent(EpisodesApiComponent);
+    fixture.detectChanges();
+    await tick();
+    http.expectOne(r => path(r) === '/episode/n1').flush(report('n1', 'First report'));
+    http.expectOne(r => path(r) === '/episode/n2').flush(report('n2', 'Second report'));
+    http.expectOne(r => path(r) === '/episode/p1').flush({ id: 'p1', title: 'A podcast episode', podcastName: 'Pod', podcastId: 'p', duration: '0:30:00', subjects: [], release: '2026-01-01T00:00:00Z' });
+    await tick();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const el = (f: { nativeElement: unknown }) => f.nativeElement as HTMLElement;
+  const boxes = (f: { nativeElement: unknown }) => Array.from(el(f).querySelectorAll<HTMLInputElement>('input.news-report-select'));
+
+  async function tickAll(f: { detectChanges: () => void }) {
+    for (let i = 0; i < 6; i++) {
+      await tick();
+      f.detectChanges();
+    }
+  }
+
+  it('offers a select checkbox on news reports only, labelled with the report title', async () => {
+    const fixture = await load();
+    const found = boxes(fixture);
+    expect(found.length).toBe(2);
+    expect(found[0].getAttribute('aria-label') ?? found[0].labels?.[0]?.textContent).toContain('First report');
+    expect(el(fixture).querySelector('.news-reports-selection')).toBeNull();
+  });
+
+  it('shows the selection count, Move to show and Clear selection once reports are ticked', async () => {
+    const fixture = await load();
+    boxes(fixture)[0].click();
+    boxes(fixture)[1].click();
+    fixture.detectChanges();
+    const bar = el(fixture).querySelector('.news-reports-selection')!;
+    expect(bar.textContent).toContain('2 news reports selected');
+    expect(bar.querySelector('button.open-news-reports-move')).not.toBeNull();
+    (bar.querySelector('button.clear-news-reports-selection') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el(fixture).querySelector('.news-reports-selection')).toBeNull();
+    expect(boxes(fixture).every(b => !b.checked)).toBe(true);
+  });
+
+  it('moves the selected reports then re-GETs each moved report and clears them from the selection (CQRS)', async () => {
+    const fixture = await load();
+    boxes(fixture)[0].click();
+    boxes(fixture)[1].click();
+    fixture.detectChanges();
+    (el(fixture).querySelector('button.open-news-reports-move') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    http.expectOne(r => path(r) === '/newsreport/n1').flush({ id: 'n1', newsOrganisationId: orgA, newsOrganisationName: 'The Desk' });
+    http.expectOne(r => path(r) === '/newsreport/n2').flush({ id: 'n2', newsOrganisationId: orgA, newsOrganisationName: 'The Desk' });
+    await tickAll(fixture);
+    http.expectOne(r => path(r) === `/newsorganisation/${orgA}/shows`).flush([{ id: showA, name: 'Morning Show' }]);
+    await tickAll(fixture);
+    const select = el(fixture).querySelector<HTMLSelectElement>('select.news-reports-select')!;
+    select.value = showA;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    (el(fixture).querySelector('button.move-reports-to-news-show') as HTMLButtonElement).click();
+    await tickAll(fixture);
+    const post = http.expectOne(r => r.method === 'POST' && path(r) === `/newsshow/${showA}/reports/move`);
+    expect(post.request.body).toEqual({ reportIds: ['n1', 'n2'] });
+    http.expectNone(r => r.method === 'GET' && path(r).startsWith('/episode/'));
+    post.flush({ targetNewsShowId: showA, targetNewsShowName: 'Morning Show', movedReportIds: ['n1', 'n2'], alreadyMovedReportIds: [], notFoundReportIds: [], conflictReportIds: [] },
+      { status: 202, statusText: 'Accepted' });
+    await tickAll(fixture);
+    // The 202 is an outcome only: each moved report is re-read and that body is bound.
+    http.expectOne(r => r.method === 'GET' && path(r) === '/episode/n1').flush(report('n1', 'First report'));
+    http.expectOne(r => r.method === 'GET' && path(r) === '/episode/n2').flush(report('n2', 'Second report'));
+    await tickAll(fixture);
+    expect(boxes(fixture).every(b => !b.checked)).toBe(true);
+    expect(el(fixture).querySelector('.news-reports-selection')).toBeNull();
+  });
+
+  it('keeps a conflicting report selected and re-GETs only the reports the command moved', async () => {
+    const fixture = await load();
+    const component = fixture.componentInstance as unknown as {
+      onReportsMoved: (o: { movedReportIds: string[]; alreadyMovedReportIds: string[]; notFoundReportIds: string[]; conflictReportIds: string[] }) => Promise<void>
+    };
+    boxes(fixture)[0].click();
+    boxes(fixture)[1].click();
+    fixture.detectChanges();
+    const done = component.onReportsMoved({ movedReportIds: ['n1'], alreadyMovedReportIds: [], notFoundReportIds: [], conflictReportIds: ['n2'] });
+    await tick();
+    http.expectOne(r => r.method === 'GET' && path(r) === '/episode/n1').flush(report('n1', 'First report'));
+    await done;
+    fixture.detectChanges();
+    expect(boxes(fixture).map(b => b.checked)).toEqual([false, true]);
+    http.expectNone(r => path(r) === '/episode/n2');
   });
 });

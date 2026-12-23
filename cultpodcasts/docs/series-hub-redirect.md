@@ -84,10 +84,10 @@ Flags are on in every environment (dev, local, staging and production) now that 
 
 ## Renamed hub redirect
 
-An admin rename makes RPP write KV `news/{old}` or `tv/{old}` → `{new}` in the Pages `redirects` namespace. The Pages Worker (`server.ts` → `renamedSeriesRedirect` in `src/app/kv-redirect.ts`) 301s:
+An admin rename makes RPP write KV `news/{old}` or `tv/{old}` → `{new}` in the Pages `redirects` namespace; a NewsShow rename writes `newsshow/{old}` → `{new}` (org-independent, bare new name; RPP #1414). The Pages Worker (`server.ts` → `renamedSeriesRedirect` in `src/app/kv-redirect.ts`) 301s:
 
-- `/news/{old}` and `/tv/{old}` (optional trailing slash, query kept) to `/news/{new}` / `/tv/{new}`.
-- A rename redirects exact hub paths only. `/news/{old}/{id}`, `/tv/{old}/{id}` and `/film/…` are not redirected by a rename (a TV show that moved to news is the exception below).
+- `/tv/{old}` (optional trailing slash, query kept) to `/tv/{new}`. A TV rename redirects the exact hub path only; `/tv/{old}/{id}` and `/film/…` are not redirected by a rename (a TV show that moved to news is the exception below).
+- **A renamed organisation keeps the rest of the path** (RPP #1414): KV `news/{old}` redirects `/news/{old}`, `/news/{old}/{show}`, `/news/{old}/{show}/{id}` and `/news/{old}/{id}` to the same path under `{new}`, query kept, the rest byte for byte (a trailing slash after the organisation alone is dropped, as before). A show segment (the first segment after the organisation that is not an item id) also reads `newsshow/{old}` in parallel and is rewritten in the same 301; either rename may apply alone. KV reads: `/news/{org}` and `/news/{org}/{id}` cost 1, `/news/{org}/{show}[/…]` costs 2 (parallel), `/news` and `/news/` none. KV errors or a missing binding pass the request through. Every `/news/**` request costs up to two reads on the edge (bot hits on nonexistent URLs included); acceptable for now, KV `cacheTtl` is the lever if it matters. A show whose name is itself a 22/23-character base64url string reads as an id, so its rename is not redirected (same documented limit as the router). Never chained beyond one hop.
 - Podcast redirects are unchanged: KV key `{old}`, the rest of the path kept.
 - **A TV show that became a NewsShow** (Panorama, RPP #1616 / #1652): KV `tv/{old}` = `news/{org}/{show}` (the value carries the nested hub; segments are names, not slugs). `/tv/{old}` goes to `/news/{org}/{show}`, and `/tv/{old}/{id}` to `/news/{org}/{show}/{id}` (query kept). A TV episode short id (`t` prefix) is rewritten as the same playable's news report short id (`n` prefix) so the prefix needs no second 301 (the report page would otherwise 301 the prefix itself). The item redirect is a single hop only when `{org}` and `{show}` are the display names the report page canonicalises to (`newsReportItemCommands`, `movedKindRedirect`, compared case-sensitively): `news/BBC News/Panorama` lands directly on `/news/BBC%20News/Panorama/{n-id}`, while other casing is followed by a second 301. Values that are not `news/{org}/{show}` (or the legacy flat value below) never redirect item paths. Example: `tv/bbc-panorama` = `news/BBC News/Panorama`; the slice 6 migration (RPP #1646) wrote the flat key and RPP #1652 rewrites it to the nested value, this repo only reads it.
 - **Transition window (flat value):** before RPP rewrites the key, the value is still the flat `news/{show}` written by slice 6. `kv-redirect.ts` still reads it and redirects to the flat `/news/{show}[/{id}]`, because the organisation is not in that value. Since the flat show route is dropped, that target is a dead end (the segment is looked up as an organisation): `/tv/{old}` lands on an empty hub; `/tv/{old}/{id}` lands on the report page, whose id lookup then 301s to the nested path. The window closes when RPP flips the KV value, which runs immediately after the nested-routes website deploy (Jon, 2026-12-03: accepted, no flat-to-nested lookup mapping in the edge redirect). Remove the flat reading afterwards.
@@ -129,13 +129,13 @@ RPP claims `news-` (organisation) and `newsshow-` (show) file keys separately in
 
 ```mermaid
 flowchart TD
-  R["/news/{outlet}, /news/{outlet}/{show} or /tv/{name}"] --> K{"KV news/{name} or tv/{name}?"}
-  K -->|yes| M[301 to the new name]
-  K -->|no| S["SSR: connectCatalogueHubSeo"]
-  S --> P["GET Api /pagedetails/{news|tv}/{name} or /pagedetails/news/{outlet}/{show}"]
+  R["/news/{outlet}[/...] or /tv/{name}"] --> K{"KV reads: news/{outlet} and, when the second segment is not an item id, newsshow/{show} in parallel; tv/{name} for TV"}
+  K -->|a usable rename| M["one 301: outlet and/or show segment rewritten, rest of path and query kept"]
+  K -->|none, or a KV error| S["SSR (fail open): hub or report page"]
+  S --> P["hub: GET Api /pagedetails/{news|tv}/{name} or /pagedetails/news/{outlet}/{show}"]
   P -->|200| T["title, description, og/twitter image"]
   P -->|400 / error| F["title = name"]
-  I["/news/{outlet}/{id}, /news/{outlet}/{show}/{id} or /tv/{name}/{id}"] --> E["SSR: kind-episode-page, /pagedetails/{name}/{id} or /pagedetails/news/{outlet}/{show}/{id}"]
+  S --> E["report: kind-episode-page, /pagedetails/{name}/{id} or /pagedetails/news/{outlet}/{show}/{id}"]
 ```
 
 - Hubs: `connectCatalogueHubSeo` (`src/app/catalogue-hub-seo.ts`) calls Api #175's `/pagedetails/{news|tv}/{name}` on the server. The list itself stays in the client `@defer`, so the server renders the loading placeholder.

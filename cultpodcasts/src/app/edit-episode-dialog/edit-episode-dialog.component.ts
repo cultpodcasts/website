@@ -11,11 +11,14 @@ import { Person } from '../person.interface';
 import { PersonMatch } from '../person-match.interface';
 import { peopleFromDto, personMatchesFromDto } from '../person-dto.util';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { PlayableSavingStatusComponent } from '../playable-saving-status/playable-saving-status.component';
 import { MatButtonModule } from '@angular/material/button';
 import { FormGroup } from '@angular/forms';
 import { EpisodeForm } from '../episode-form.interface';
 import { EpisodePost } from '../episode-post.interface';
 import { EditEpisodeSendComponent } from '../edit-episode-send/edit-episode-send.component';
+import { openUntweetFallbackDialog } from '../untweet-fallback-dialog/untweet-fallback-dialog.component';
+import { untweetFallbackDataFrom, withoutTweetDeleteOutcome } from '../untweet-fallback-dialog/untweet-fallback.util';
 import { socialRetractFailed } from '../social-retract-result';
 import { Podcast } from '../podcast.interface';
 import { podcastGetPath } from '../podcast-get-path';
@@ -57,7 +60,7 @@ import { staleYouTubeAlternatesMessage } from '../youtube-keep-list';
   selector: 'app-edit-episode-dialog',
   imports: [
     MatDialogModule,
-    MatProgressSpinnerModule,
+    MatProgressSpinnerModule, PlayableSavingStatusComponent,
     MatButtonModule,
     EpisodeEditFormComponent
   ],
@@ -73,6 +76,8 @@ export class EditEpisodeDialogComponent {
   readonly isInError = signal<boolean>(false);
   /** Stale additional-YouTube keep-list, shown instead of opening the save dialog. */
   readonly submitError = signal('');
+  /** True from Submit until the save finished or failed (#802): blocks a second Submit and Close, shows Saving. */
+  readonly isSaving = signal(false);
   /** RPP #1484: the loaded episode's approval status (null means approved, as on every ordinary episode). */
   readonly approvalStatus = signal<ApprovalStatusDto | null>(null);
   protected readonly ApprovalStatusDto = ApprovalStatusDto;
@@ -387,7 +392,7 @@ export class EditEpisodeDialogComponent {
 
   onSubmit() {
     const form = this.form();
-    if (form?.valid) {
+    if (form?.valid && !this.isSaving()) {
 
       const update: EpisodeFormUpdate = {
         id: this.episodeId,
@@ -441,6 +446,7 @@ export class EditEpisodeDialogComponent {
    */
   private async sendAfterYouTubeKeepListCheck(changes: EpisodePost): Promise<void> {
     const known = new Set((this.originalEpisode?.additionalYouTube ?? []).map(item => item.youTubeId));
+    this.isSaving.set(true);
     try {
       const token = await firstValueFrom(this.auth.authService.getAccessTokenSilently({
         authorizationParams: {
@@ -457,12 +463,14 @@ export class EditEpisodeDialogComponent {
       const added = (latest.additionalYouTube ?? []).filter(item => !known.has(item.youTubeId));
       if (added.length > 0) {
         this.submitError.set(staleYouTubeAlternatesMessage(added.length, 'episode'));
+        this.isSaving.set(false);
         this.cdr.markForCheck();
         return;
       }
     } catch (e) {
       console.error(e);
       this.submitError.set('Could not check additional YouTube uploads before saving');
+      this.isSaving.set(false);
       this.cdr.markForCheck();
       return;
     }
@@ -471,16 +479,42 @@ export class EditEpisodeDialogComponent {
   }
 
   send(podcastId: string, episodeId: string, changes: EpisodePost) {
+    this.isSaving.set(true);
     const dialogRef = this.dialog.open<EditEpisodeSendComponent, any, { updated: boolean, response: EpisodeUpdateResponse }>(EditEpisodeSendComponent, { disableClose: true, autoFocus: true });
     dialogRef.componentInstance.submit(podcastId, episodeId, changes);
     dialogRef.afterClosed().subscribe(async result => {
+      if (!result?.updated) {
+        // Closed after an error (or dismissed): Submit and Close work again. After a save this dialog closes itself.
+        this.isSaving.set(false);
+      }
       if (result && result.updated) {
         if (socialRetractFailed(result.response)) {
           console.error("Failure to remove tweet/bluesky-post", result.response);
         }
-        this.dialogRef.close({ updated: true, response: result.response, podcastId: podcastId });
+        const response = await this.resolveTweetDeleteFailure(episodeId, result.response);
+        this.dialogRef.close({ updated: true, response, podcastId: podcastId });
       }
     });
+  }
+
+  /**
+   * X blocked the tweet delete (quota or an X error) so the tweeted flag was left set: offer Delete manually then
+   * Mark as un-tweeted (RPP#1936). Returns the response the caller should report: the failure is dropped once the
+   * curator marked the item un-tweeted, kept when they dismissed the dialog.
+   */
+  private async resolveTweetDeleteFailure(episodeId: string, response: EpisodeUpdateResponse): Promise<EpisodeUpdateResponse> {
+    const fallback = untweetFallbackDataFrom(episodeId, response);
+    if (!fallback) {
+      return response;
+    }
+    try {
+      const result = await firstValueFrom(openUntweetFallbackDialog(this.dialog, fallback).afterClosed());
+      return result && 'markedUnTweeted' in result ? withoutTweetDeleteOutcome(response) : response;
+    } catch (e) {
+      // The save itself succeeded: a dialog that cannot open must not leave this dialog open.
+      console.error(e);
+      return response;
+    }
   }
 
   /** Fetches the people list again, for the form to offer a person who was just added or edited. */

@@ -1,4 +1,9 @@
-import type { EpisodeUpdateResponse } from '@cultpodcasts/contracts';
+import type {
+  EpisodeUpdateResponse,
+  NewsReportNewsShowMoveRequest,
+  NewsReportNewsShowMoveResponse,
+  NewsShowDto
+} from '@cultpodcasts/contracts';
 import { HttpClient, HttpContext, HttpResponse } from '@angular/common/http';
 import { Observable, catchError, of, throwError } from 'rxjs';
 import { Injectable } from '@angular/core';
@@ -214,6 +219,33 @@ export class CurationSubmitService {
   postNewsReportToFilm(reportId: string, request: EpisodeFilmMoveRequest = {}) {
     const url = new URL(`/newsreport/${encodeURIComponent(reportId)}/film`, environment.api).toString();
     return this.http.post<EpisodeFilmMoveResponse>(url, request, {
+      context: this.curateContext(),
+      observe: 'response'
+    });
+  }
+
+  /** Curator: the shows of a news organisation (RPP #1946), the targets of a report move. */
+  getNewsOrganisationShows(newsOrganisationId: string) {
+    const url = new URL(`/newsorganisation/${encodeURIComponent(newsOrganisationId)}/shows`, environment.api).toString();
+    return this.http.get<NewsShowDto[]>(url, { context: this.curateContext() });
+  }
+
+  /**
+   * Curator: move news reports onto a news show of their organisation, keeping their ids (RPP #1644). A command
+   * outcome, not the report: 202 on success; 404 / 409 carry the per-id lists (nothing written).
+   */
+  postNewsReportsToNewsShow(newsShowId: string, request: NewsReportNewsShowMoveRequest) {
+    const url = new URL(`/newsshow/${encodeURIComponent(newsShowId)}/reports/move`, environment.api).toString();
+    return this.http.post<NewsReportNewsShowMoveResponse>(url, request, {
+      context: this.curateContext(),
+      observe: 'response'
+    });
+  }
+
+  /** Curator: clear the news show on news reports (back to the desk, RPP #1644). Same body and outcome as the move. */
+  postNewsReportsClearNewsShow(request: NewsReportNewsShowMoveRequest) {
+    const url = new URL('/newsshow/reports/clear', environment.api).toString();
+    return this.http.post<NewsReportNewsShowMoveResponse>(url, request, {
       context: this.curateContext(),
       observe: 'response'
     });

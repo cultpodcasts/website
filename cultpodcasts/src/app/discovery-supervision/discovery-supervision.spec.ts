@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  canEditReview, ADMIN_SETTABLE_STATUSES, historyText, inProgressLabel, canRelease, canRetry, canSeeSubmissions, describeSubmissionError, initialFinalIds,
+  canEditReview, ADMIN_SETTABLE_STATUSES, historyText, inProgressLabel, canRelease, canRetry, canSeeSubmissions, describeSubmissionError, describeSuggestionRemovalError, initialFinalIds,
   isSupervisorRole, mapToComments, commentsToMap, pickDiff, pickState, submissionStatusLabel,
   applyPollDelayMs, isApplyTransportError, applyIsSlow, appliedOutputs, APPLY_POLL_CAP_MS
 } from './discovery-supervision';
@@ -141,6 +141,36 @@ describe('discovery supervision helpers', () => {
       .toBe('Stale etag');
     expect(describeSubmissionError(new Error('x'))).toBe('Request failed.');
   });
+
+  it('shows the item error text of a film-link 409 from POST discovery-curation', () => {
+    expect(describeSubmissionError(new HttpErrorResponse({
+      status: 409,
+      error: {
+        conflict: 'KindTargetConflict', message: 'KindTargetConflict: the film already holds a different link',
+        errorsOccurred: true,
+        results: [
+          { discoveryItemId: 'a', message: 'KindTargetConflict', error: "Film 'A' already has a different spotify link (u1)." },
+          { discoveryItemId: 'b', message: 'KindTargetConflict', error: "Film 'B' already has a different apple link (u2)." }
+        ]
+      }
+    }))).toBe("Film 'A' already has a different spotify link (u1). Film 'B' already has a different apple link (u2). Nothing was attached.");
+  });
+
+  it('shows the item error text of an apply / retry 409, with or without the conflict discriminator', () => {
+    expect(describeSubmissionError(new HttpErrorResponse({
+      status: 409,
+      error: {
+        submissionId: 's', status: 'Conflict', message: 'A selected film already holds a different link. See the item errors.',
+        outcome: { results: [{ discoveryItemId: 'a', message: 'KindTargetConflict', error: "Film 'A' already has a different spotify link (u1)." }] }
+      }
+    }))).toBe("Film 'A' already has a different spotify link (u1). Nothing was attached.");
+  });
+
+  it('keeps the command message for a 409 whose outcome has no item errors', () => {
+    expect(describeSubmissionError(new HttpErrorResponse({
+      status: 409, error: { message: 'Submission is no longer reviewable.', outcome: null }
+    }))).toBe('Submission is no longer reviewable.');
+  });
 });
 
 describe('succeededEpisodeIds / episodesReviewRoute', () => {
@@ -193,5 +223,20 @@ describe('subjectLabel / itemChip', () => {
     expect(itemChip('removed', undefined)).toEqual({ text: 'Removed', tone: 'removed' });
     expect(itemChip('kept', { resultId: 'a', state: 'Failed', attempts: 1, error: 'Timeout' })).toEqual({ text: 'Failed: Timeout', tone: 'error' });
     expect(itemChip('none', undefined)).toBeNull();
+  });
+});
+
+describe('subject suggestion helpers (RPP #1984)', () => {
+  it('labels the SubjectSuggestionRemoved history action', () => {
+    expect(historyText({ action: 'SubjectSuggestionRemoved' })).toBe('Subject suggestion removed');
+  });
+
+  it('explains a 409 as the submission no longer being reviewable', () => {
+    const msg = describeSuggestionRemovalError(new HttpErrorResponse({ status: 409, error: {} }));
+    expect(msg).toContain('can no longer be changed');
+  });
+
+  it('falls back to the generic submission error otherwise', () => {
+    expect(describeSuggestionRemovalError(new HttpErrorResponse({ status: 403 }))).toContain('You do not have permission');
   });
 });

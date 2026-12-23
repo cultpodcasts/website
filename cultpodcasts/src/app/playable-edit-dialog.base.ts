@@ -1,8 +1,8 @@
 import type { EpisodeUpdateResponse } from '@cultpodcasts/contracts';
-import { Directive, inject, OnInit, signal } from '@angular/core';
+import { afterNextRender, Directive, inject, Injector, OnInit, signal } from '@angular/core';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { FormGroup } from '@angular/forms';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Observable, catchError, firstValueFrom, forkJoin, of } from 'rxjs';
 import { CatalogueHub } from './catalogue-hub';
 import { CurationSubmitService } from './curation-submit.service';
@@ -18,6 +18,8 @@ import {
   PlayableFieldsDto
 } from './playable-edit.interface';
 import { socialRetractFailed } from './social-retract-result';
+import { openUntweetFallbackDialog } from './untweet-fallback-dialog/untweet-fallback-dialog.component';
+import { untweetFallbackDataFrom, withoutTweetDeleteOutcome } from './untweet-fallback-dialog/untweet-fallback.util';
 
 export function playableEditApiErrorMessage(error: unknown): string | undefined {
   if (!(error instanceof HttpErrorResponse)) {
@@ -43,6 +45,8 @@ export abstract class PlayableEditDialogBase<TDto extends PlayableFieldsDto, TCh
   implements OnInit {
   protected readonly curation = inject(CurationSubmitService);
   protected readonly dialogRef = inject<MatDialogRef<unknown, EditPlayableDialogResponse>>(MatDialogRef);
+  private readonly matDialog = inject(MatDialog);
+  private readonly injector = inject(Injector);
 
   readonly isLoading = signal(true);
   readonly isInError = signal(false);
@@ -142,9 +146,22 @@ export abstract class PlayableEditDialogBase<TDto extends PlayableFieldsDto, TCh
     this.submitError.set('');
     try {
       const response = await firstValueFrom(this.patch(this.playableId(), changes));
-      const body = response.body ?? null;
+      let body = response.body ?? null;
       if (socialRetractFailed(body)) {
         console.error('Failure to remove tweet/bluesky-post', body);
+      }
+      const fallback = untweetFallbackDataFrom(this.playableId(), body);
+      if (body && fallback) {
+        // X blocked the tweet delete (RPP#1936): offer Delete manually then Mark as un-tweeted before closing.
+        try {
+          const result = await firstValueFrom(openUntweetFallbackDialog(this.matDialog, fallback).afterClosed());
+          if (result && 'markedUnTweeted' in result) {
+            body = withoutTweetDeleteOutcome(body);
+          }
+        } catch (e) {
+          // The save itself succeeded: a dialog that cannot open must not turn into a submit error.
+          console.error(e);
+        }
       }
       this.dialogRef.close({ updated: true, response: body, parentName: this.parentName() });
     } catch (e) {
@@ -152,13 +169,13 @@ export abstract class PlayableEditDialogBase<TDto extends PlayableFieldsDto, TCh
       this.isSaving.set(false);
       if (e instanceof HttpErrorResponse && e.status === 400) {
         this.submitError.set(playableEditApiErrorMessage(e) ?? 'The change was rejected');
-        return;
-      }
-      if (e instanceof HttpErrorResponse && e.status === 404 && this.variant === 'film') {
+      } else if (e instanceof HttpErrorResponse && e.status === 404 && this.variant === 'film') {
         this.submitError.set('This film no longer exists');
-        return;
+      } else {
+        this.submitError.set('An error occurred saving the change');
       }
-      this.submitError.set('An error occurred saving the change');
+      // Submit was disabled while saving, so focus fell out of the dialog: land it on the error (role=alert).
+      afterNextRender(() => document.getElementById('submit-error')?.focus(), { injector: this.injector });
     }
   }
 }

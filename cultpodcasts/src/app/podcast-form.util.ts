@@ -8,6 +8,7 @@ import {
 import { EditPodcastForm } from './edit-podcast-form.interface';
 import { EditPodcastPost } from './edit-podcast-post.interface';
 import { Podcast } from './podcast.interface';
+import { blueskyHandleError, normaliseHandles, normaliseHashTags, twitterHandleError } from './social-handles.util';
 import { PodcastServiceType } from './podcast-service-type.enum';
 
 export { asEmptyString, asStringArray } from './form-value.util';
@@ -25,6 +26,8 @@ export function noCompareFunction(): number {
 
 /** Tab indices shared by add/edit podcast and edit news/TV parent dialogs (Details … Meta, Regexs; Identity last on TV). */
 export const PODCAST_DETAILS_TAB_INDEX = 0;
+/** Social tab on the edit news organisation / TV show dialogs. */
+export const CATALOGUE_PARENT_SOCIAL_TAB_INDEX = 3;
 export const PODCAST_META_TAB_INDEX = 4;
 /** Tab index of Regexs in add/edit podcast dialogs (Details … Meta, then Regexs). */
 export const PODCAST_REGEXS_TAB_INDEX = 5;
@@ -86,18 +89,11 @@ export function splitHandles(value: string): string[] {
 }
 
 /**
- * Trim and ensure a leading `@` on each space-delimited handle.
- * Empty stays empty; lone `@` tokens are dropped (same as backend).
+ * Trim and ensure exactly one leading `@` on each handle (shared rule: `social-handles.util.ts`).
+ * Empty stays empty; lone `@` tokens are dropped.
  */
 export function ensureAtPrefix(value: string | null | undefined): string {
-  const trimmed = (value ?? '').trim();
-  if (!trimmed) {
-    return '';
-  }
-  return splitHandles(trimmed)
-    .map(part => (part.startsWith('@') ? part : `@${part}`))
-    .filter(part => part.length > 1)
-    .join(' ');
+  return normaliseHandles(value);
 }
 
 /**
@@ -119,6 +115,41 @@ export function atPrefixedHandleValidator(): ValidatorFn {
   };
 }
 
+/**
+ * Bluesky field: only the leading `@` is added (no suffix); a bare no-dot name is reported by
+ * {@link blueskyHandleValidator} (website#791).
+ */
+export function ensureBlueskyHandle(value: string | null | undefined): string {
+  return normaliseHandles(value, 'bluesky');
+}
+
+/** Empty is allowed. Each handle must be a valid Twitter name (1 to 15 letters, digits or underscores): `{ twitterHandle: message }`. */
+export function twitterHandleValidator(): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const message = twitterHandleError((control.value ?? '').toString());
+    return message ? { twitterHandle: message } : null;
+  };
+}
+
+/** Empty is allowed. Every handle must be a full dotted handle: a bare name (`@name`) is `{ blueskyHandle: message }`. */
+export function blueskyHandleValidator(): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const message = blueskyHandleError((control.value ?? '').toString());
+    return message ? { blueskyHandle: message } : null;
+  };
+}
+
+export function normalizeBlueskyHandleControl(
+  control: FormControl<string | null | undefined> | FormControl<string | null> | FormControl<string>
+): void {
+  const current = control.value ?? '';
+  const next = ensureBlueskyHandle(current);
+  if (next !== current) {
+    control.setValue(next);
+  }
+  control.updateValueAndValidity({ emitEvent: false });
+}
+
 export function normalizeHandleControl(
   control: FormControl<string | null | undefined> | FormControl<string | null> | FormControl<string>
 ): void {
@@ -132,7 +163,7 @@ export function normalizeHandleControl(
 
 export function normalizePodcastSocialHandles(form: { controls: Pick<EditPodcastForm, 'twitterHandle' | 'blueskyHandle'> }): void {
   normalizeHandleControl(form.controls.twitterHandle);
-  normalizeHandleControl(form.controls.blueskyHandle);
+  normalizeBlueskyHandleControl(form.controls.blueskyHandle);
 }
 
 /**
@@ -140,14 +171,7 @@ export function normalizePodcastSocialHandles(form: { controls: Pick<EditPodcast
  * Empty stays empty; lone `#` tokens are dropped (same pattern as handle `@`).
  */
 export function ensureHashPrefix(value: string | null | undefined): string {
-  const trimmed = (value ?? '').trim();
-  if (!trimmed) {
-    return '';
-  }
-  return splitHandles(trimmed)
-    .map(part => (part.startsWith('#') ? part : `#${part}`))
-    .filter(part => part.length > 1)
-    .join(' ');
+  return normaliseHashTags(value);
 }
 
 /**
@@ -189,6 +213,7 @@ export function buildPodcastFormControls(podcast: Podcast): EditPodcastForm {
     indexAllEpisodes: new FormControl(podcast.indexAllEpisodes, { nonNullable: true }),
     bypassShortEpisodeChecking: new FormControl(podcast.bypassShortEpisodeChecking, { nonNullable: true }),
     alwaysPromoteAsHero: new FormControl(!!podcast.alwaysPromoteAsHero, { nonNullable: true }),
+    carriesFilms: new FormControl(!!podcast.carriesFilms, { nonNullable: true }),
     releaseAuthority: new FormControl(podcast.releaseAuthority ?? PodcastServiceType[PodcastServiceType.Unset], { nonNullable: true }),
     primaryPostService: new FormControl(podcast.primaryPostService ?? PodcastServiceType[PodcastServiceType.Unset], { nonNullable: true }),
     spotifyId: new FormControl(podcast.spotifyId, { nonNullable: true }),
@@ -196,8 +221,8 @@ export function buildPodcastFormControls(podcast: Podcast): EditPodcastForm {
     bbcSoundsBrandPid: new FormControl(podcast.bbcSoundsBrandPid ?? '', { nonNullable: true }),
     youTubePublicationDelay: new FormControl(podcast.youTubePublicationDelay, { nonNullable: true }),
     skipEnrichingFromYouTube: new FormControl(podcast.skipEnrichingFromYouTube, { nonNullable: true }),
-    twitterHandle: new FormControl(ensureAtPrefix(podcast.twitterHandle), { nonNullable: true, validators: handleValidators }),
-    blueskyHandle: new FormControl(ensureAtPrefix(podcast.blueskyHandle), { nonNullable: true, validators: handleValidators }),
+    twitterHandle: new FormControl(ensureAtPrefix(podcast.twitterHandle), { nonNullable: true, validators: [...handleValidators, twitterHandleValidator()] }),
+    blueskyHandle: new FormControl(ensureBlueskyHandle(podcast.blueskyHandle), { nonNullable: true, validators: [...handleValidators, blueskyHandleValidator()] }),
     titleRegex: new FormControl(podcast.titleRegex, { nonNullable: true }),
     descriptionRegex: new FormControl(podcast.descriptionRegex, { nonNullable: true }),
     episodeMatchRegex: new FormControl(podcast.episodeMatchRegex, { nonNullable: true }),
@@ -280,6 +305,7 @@ export function getPodcastChanges(prev: Podcast, now: Podcast): EditPodcastPost 
   if (prev.indexAllEpisodes != now.indexAllEpisodes) changes.indexAllEpisodes = now.indexAllEpisodes;
   if (prev.bypassShortEpisodeChecking != now.bypassShortEpisodeChecking) changes.bypassShortEpisodeChecking = now.bypassShortEpisodeChecking;
   if (!!prev.alwaysPromoteAsHero != !!now.alwaysPromoteAsHero) changes.alwaysPromoteAsHero = !!now.alwaysPromoteAsHero;
+  if (!!prev.carriesFilms != !!now.carriesFilms) changes.carriesFilms = !!now.carriesFilms;
   if (prev.releaseAuthority != now.releaseAuthority && now.releaseAuthority) changes.releaseAuthority = now.releaseAuthority;
   if (prev.releaseAuthority != now.releaseAuthority && now.releaseAuthority == undefined) changes.unsetReleaseAuthority = true;
   if (prev.primaryPostService != now.primaryPostService && now.primaryPostService) changes.primaryPostService = now.primaryPostService;

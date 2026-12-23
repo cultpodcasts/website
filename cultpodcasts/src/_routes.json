@@ -12,7 +12,9 @@
 		"/discovery",
 		"/split-offs",
 		"/episodes/*",
-		"/unauthorised"
+		"/unauthorised",
+		"/sitemap.xml",
+		"/sitemap-hubs-*"
 	],
 	"exclude": [
 		"/content/privacy-policy",

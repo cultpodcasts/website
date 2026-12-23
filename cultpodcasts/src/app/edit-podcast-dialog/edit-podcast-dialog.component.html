@@ -143,6 +143,9 @@
                     <p class="index-backlog-hint">Index All covers future runs. Index backlog now walks the full catalogue past the short hub Index lookback; a long podcast may time out mid-walk — retry later for the rest.</p>
                     <mat-checkbox [formControl]="form()!.controls.bypassShortEpisodeChecking">Bypass Short Episode Checking</mat-checkbox>
                     <mat-checkbox [formControl]="form()!.controls.alwaysPromoteAsHero">Always promote as hero</mat-checkbox>
+                    <mat-checkbox [formControl]="form()!.controls.carriesFilms"
+                        aria-describedby="carries-films-hint">Podcast carries films</mat-checkbox>
+                    <p id="carries-films-hint" class="index-backlog-hint">Discovery offers an existing film on an exact title match for results from this podcast (suggestion only)</p>
                     <mat-checkbox [formControl]="form()!.controls.skipEnrichingFromYouTube">Skip Enriching From YouTube</mat-checkbox>
                     <mat-checkbox [formControl]="form()!.controls.ignoreAllEpisodes">Ignore All Episodes</mat-checkbox>
                 </div>
@@ -192,13 +195,16 @@
                     @if (form()!.controls.twitterHandle.hasError('atPrefixedHandle')) {
                     <mat-error>Each handle must start with @</mat-error>
                     }
+                    @if (form()!.controls.twitterHandle.hasError('twitterHandle')) {
+                    <mat-error id="twitter-handle-error" role="alert">{{ form()!.controls.twitterHandle.errors?.['twitterHandle'] }}</mat-error>
+                    }
                 </mat-form-field>
                 <mat-form-field class="full-width">
                     <mat-label>Bluesky Handle</mat-label>
                     <input type="text" [formControl]="form()!.controls.blueskyHandle" matInput
                         placeholder="@handle.bsky.social @other.bsky.social" (blur)="normalizeBlueskyHandle()">
-                    @if (form()!.controls.blueskyHandle.hasError('atPrefixedHandle')) {
-                    <mat-error>Each handle must start with @</mat-error>
+                    @if (form()!.controls.blueskyHandle.hasError('blueskyHandle')) {
+                    <mat-error id="bluesky-handle-error" role="alert">{{ form()!.controls.blueskyHandle.errors?.['blueskyHandle'] }}</mat-error>
                     }
                 </mat-form-field>
                 <mat-form-field class="full-width">

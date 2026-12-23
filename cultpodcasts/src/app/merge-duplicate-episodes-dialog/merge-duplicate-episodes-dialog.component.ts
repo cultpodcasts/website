@@ -14,6 +14,7 @@ import {
   EpisodeMergeResponse
 } from '../episode-merge.interface';
 import { GUID_PATTERN } from '../guid-text';
+import { GuidService } from '../guid.service';
 
 /** Fresh unanchored GUID token each call (GUID_PATTERN is ^…$; avoid shared /g lastIndex). */
 function guidTokenRegex(): RegExp {
@@ -39,14 +40,26 @@ export function parseGuidTokens(text: string): string[] {
   return dedupeGuids(text.match(guidTokenRegex()) ?? []);
 }
 
+const compactIdSource = '[A-Za-z0-9_-]{22}';
+const shortIds = new GuidService();
+
+/** A site compact id (unprefixed base64url of a 16-byte GUID, exactly 22 characters) to its GUID, else null. */
+export function compactIdToGuid(token: string): string | null {
+  if (!new RegExp(`^${compactIdSource}$`).test(token)) {
+    return null;
+  }
+  const parsed = shortIds.parseCatalogueShortId(token);
+  return parsed && parsed.contentKind === null ? parsed.id : null;
+}
+
 /**
  * Episode ids from paste/drop text. Prefer path-shaped URLs so
- * `/episode/{podcastId}/{episodeId}` contributes only the episode id, and
- * `/episodes/{id}` (comma-separated ok) contributes those ids. Path ids are
- * unioned with any sibling bare GUIDs in the same paste. Incomplete
- * `/episode/{podcastId}` (no episode segment) is stripped so the podcast id
- * is never treated as a source. Result is collapsed ids only (no URL left in
- * the field).
+ * `/episode/{podcastId}/{episodeId}` contributes only the episode id,
+ * `/episodes/{id}` (comma-separated ok) contributes those ids, and a site URL
+ * `/podcast/{name}/{compactId}` contributes the decoded GUID (website#810).
+ * Path ids are unioned with sibling bare GUIDs and bare 22-char compact ids in
+ * the same paste. Incomplete `/episode/{podcastId}` is stripped so the podcast id
+ * is never treated as a source. Result is GUIDs only (no URL left in the field).
  */
 export function parseEpisodeIdsFromPaste(text: string): string[] {
   const fromPaths: string[] = [];
@@ -68,10 +81,35 @@ export function parseEpisodeIdsFromPaste(text: string): string[] {
     ' '
   );
 
+  // Site page: /podcast/{name, may be URL-encoded}/{22-char compact id}[/][?query][#fragment]
+  const sitePath = new RegExp(`/podcast/[^/?#\\r\\n]+/(${compactIdSource})(?=[/?#\\s,;]|$)`, 'g');
+  for (const match of remainder.matchAll(sitePath)) {
+    const guid = compactIdToGuid(match[1]);
+    if (guid) {
+      fromPaths.push(guid);
+    }
+  }
+  remainder = remainder.replace(sitePath, ' ');
+
   // Incomplete /episode/{segment} — drop so the podcast GUID never reaches bare scrape.
   remainder = remainder.replace(/\/episode\/[^/\s?#]+/gi, ' ');
 
-  return dedupeGuids([...fromPaths, ...parseGuidTokens(remainder)]);
+  const bareCompact = remainder
+    .split(/[\s,;]+/)
+    .map(compactIdToGuid)
+    .filter((id): id is string => id !== null);
+
+  return dedupeGuids([...fromPaths, ...parseGuidTokens(remainder), ...bareCompact]);
+}
+
+/**
+ * Whitespace/comma/semicolon separated tokens (URLs kept whole) that carry no episode id, so the dialog can
+ * say exactly which part of the field is being rejected instead of leaving Merge silently disabled.
+ */
+export function rejectedTokens(text: string): string[] {
+  return text
+    .split(/[\s,;]+/)
+    .filter(token => token.length > 0 && parseEpisodeIdsFromPaste(token).length === 0);
 }
 
 /**
@@ -83,7 +121,7 @@ export function collapseEpisodeIdsIntoField(existingField: string, incoming: str
   if (incomingIds.length === 0) {
     return null;
   }
-  return dedupeGuids([...parseGuidTokens(existingField), ...incomingIds]).join('\n');
+  return dedupeGuids([...parseEpisodeIdsFromPaste(existingField), ...incomingIds]).join('\n');
 }
 
 /** text/uri-list may include `#` comment lines; keep non-empty URL lines. */
@@ -110,7 +148,7 @@ export function sourceEpisodeIdsFromText(
   targetEpisodeId: string
 ): { ids: string[]; error: string | null } {
   const target = targetEpisodeId.trim().toLowerCase();
-  const tokens = parseGuidTokens(text);
+  const tokens = parseEpisodeIdsFromPaste(text);
   if (tokens.length === 0) {
     return { ids: [], error: 'Paste or drop one or more episode ids or URLs from this podcast.' };
   }
@@ -155,7 +193,25 @@ export class MergeDuplicateEpisodesDialogComponent {
     if (this.isSending()) {
       return false;
     }
-    return sourceEpisodeIdsFromText(this.sources.value, this.data.episodeId).ids.length > 0;
+    return rejectedTokens(this.sources.value).length === 0
+      && sourceEpisodeIdsFromText(this.sources.value, this.data.episodeId).ids.length > 0;
+  }
+
+  /** Why Merge is disabled (or null when the field does not block it), shown inline under the field. */
+  blockReason(): string | null {
+    const text = this.sources.value;
+    if (text.trim().length === 0) {
+      return null;
+    }
+    const rejected = rejectedTokens(text);
+    if (rejected.length > 0) {
+      const shown = rejected
+        .slice(0, 3)
+        .map(token => `"${token.length > 40 ? token.slice(0, 40) + '…' : token}"`)
+        .join(', ');
+      return `Not an episode id, GUID or site episode URL: ${shown}${rejected.length > 3 ? ' and more' : ''}. Remove it to enable Merge.`;
+    }
+    return sourceEpisodeIdsFromText(text, this.data.episodeId).error;
   }
 
   /** Collapse pasted URLs/GUIDs into bare ids in the field; leave non-id paste alone. */

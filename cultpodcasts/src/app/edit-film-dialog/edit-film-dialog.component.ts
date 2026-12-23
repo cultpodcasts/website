@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { PlayableSavingStatusComponent } from '../playable-saving-status/playable-saving-status.component';
 import { catchError, map, switchMap, throwError } from 'rxjs';
 import { PlayableEditFormComponent } from '../playable-edit-form/playable-edit-form.component';
 import { PlayableEditDialogBase } from '../playable-edit-dialog.base';
@@ -25,7 +26,7 @@ export interface EditFilmDialogData {
  */
 @Component({
   selector: 'app-edit-film-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatProgressSpinnerModule, PlayableEditFormComponent],
+  imports: [MatDialogModule, MatButtonModule, MatProgressSpinnerModule, PlayableSavingStatusComponent, PlayableEditFormComponent],
   templateUrl: './edit-film-dialog.component.html',
   styleUrl: './edit-film-dialog.component.sass',
   changeDetection: ChangeDetectionStrategy.OnPush

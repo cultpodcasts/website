@@ -1,0 +1,64 @@
+<section class="curator-page terms-page">
+  <div class="progress">
+    @if (isLoading() || isWorking()) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
+  </div>
+  <header class="list-header">
+    <h1 class="page-title">Elimination terms</h1>
+    @if (!isLoading() && !loadError()) {
+    <span class="terms-count" id="terms-count">{{ terms().length }} of {{ limit }}</span>
+    }
+  </header>
+
+  <p id="elimination-note" class="terms-note">
+    When a podcast is indexed, an episode that matches a term is dropped: its title or description contains the term
+    (case-insensitive). Adding a term does not remove episodes that are already indexed. Each service picks up a
+    change the next time it starts.
+  </p>
+
+  <form class="add-row" (submit)="$event.preventDefault(); add()">
+    <mat-form-field class="grow" subscriptSizing="dynamic">
+      <mat-label>New term</mat-label>
+      <input matInput id="term-input" type="text" autocomplete="off" [value]="input()" (input)="onInput($event)"
+        [attr.maxlength]="maxLength + 20" aria-describedby="add-reason add-preview">
+    </mat-form-field>
+    <button matButton="filled" type="submit" id="add-term" [disabled]="!!addBlocked()" disabledInteractive
+      [class.is-blocked]="addBlocked()">Add</button>
+  </form>
+  @if (addBlocked(); as reason) {
+  @if (input().trim() || isWorking() || isLoading() || loadError()) {
+  <p id="add-reason" class="reason" role="status">{{ reason }}</p>
+  } @else {
+  <p id="add-reason" class="reason reason--idle">{{ reason }}</p>
+  }
+  }
+  @if (!addBlocked() && preview()) {
+  <p id="add-preview" class="preview">Will be stored as “{{ preview() }}”.</p>
+  }
+
+  @if (loadError(); as message) {
+  <p role="alert" class="terms-error" id="load-error">{{ message }}</p>
+  <button matButton="filled" type="button" id="retry" (click)="load()">Try again</button>
+  } @else if (!isLoading()) {
+  @if (terms().length === 0) {
+  <p id="empty" class="terms-empty">No elimination terms.</p>
+  } @else {
+  <ul class="terms-list" aria-label="Elimination terms">
+    @for (term of terms(); track term) {
+    <li class="term-row">
+      <span class="term-text">{{ term }}</span>
+      <button matButton type="button" class="remove-term" [attr.aria-label]="'Remove ' + term"
+        [disabled]="!!removeBlocked()" disabledInteractive (click)="remove(term)">
+        <mat-icon class="material-symbols-outlined">delete</mat-icon>
+        Remove
+      </button>
+      @if (removeBlocked(); as reason) {
+      <span class="reason remove-reason">{{ reason }}</span>
+      }
+    </li>
+    }
+  </ul>
+  }
+  }
+</section>

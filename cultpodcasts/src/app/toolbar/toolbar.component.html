@@ -30,6 +30,8 @@
           <mat-icon class="material-symbols-outlined">manage_search</mat-icon>
           <span>Discovery@if(disoveryInfo()!=undefined && disoveryInfo()!.documentCount>0){
             <span> ({{disoveryInfo()!.numberOfResults}})</span>
+            }@if (identityHolds.count() > 0) {
+            <span class="hold-count" [attr.aria-label]="identityHolds.count() + ' videos waiting for a podcast choice'"> · {{identityHolds.count()}} held</span>
             }</span>
         </a>
         }
@@ -44,6 +46,12 @@
         <a [routerLink]="['/discovery-submissions']" mat-menu-item class="menu-my-submissions">
           <mat-icon class="material-symbols-outlined">pending_actions</mat-icon>
           <span>My submissions</span>
+        </a>
+        }
+        @if (showTopLevelPending()) {
+        <a [routerLink]="['/pending']" mat-menu-item class="menu-pending">
+          <mat-icon class="material-symbols-outlined">inbox</mat-icon>
+          <span>Pending submissions</span>
         </a>
         }
         @if (authRoles().includes("Curator")) {
@@ -80,6 +88,10 @@
           <mat-icon class="material-symbols-outlined">call_split</mat-icon>
           <span>Split-offs awaiting approval</span>
         </a>
+        <a [routerLink]="['/pending']" mat-menu-item class="menu-pending">
+          <mat-icon class="material-symbols-outlined">inbox</mat-icon>
+          <span>Pending submissions</span>
+        </a>
       </mat-menu>
       <mat-menu #profileAdmin="matMenu">
         <a (click)="runSearchIndexer()" mat-menu-item>
@@ -101,6 +113,14 @@
         <a (click)="openSupportedLanguages()" mat-menu-item>
           <mat-icon class="material-symbols-outlined">translate</mat-icon>
           <span>Supported languages</span>
+        </a>
+        <a routerLink="/elimination-terms" mat-menu-item class="menu-elimination-terms">
+          <mat-icon class="material-symbols-outlined">filter_alt_off</mat-icon>
+          <span>Elimination terms</span>
+        </a>
+        <a routerLink="/x-post-order" mat-menu-item class="menu-x-post-order">
+          <mat-icon class="material-symbols-outlined">reorder</mat-icon>
+          <span>X posting order</span>
         </a>
         <a (click)="openDiscoverySchedule()" mat-menu-item>
           <mat-icon class="material-symbols-outlined">schedule</mat-icon>
@@ -131,6 +151,8 @@
           <mat-icon class="material-symbols-outlined">manage_search</mat-icon>
           <span>Discovery@if(disoveryInfo()!=undefined && disoveryInfo()!.documentCount>0){
             <span> ({{disoveryInfo()!.numberOfResults}})</span>
+            }@if (identityHolds.count() > 0) {
+            <span class="hold-count" [attr.aria-label]="identityHolds.count() + ' videos waiting for a podcast choice'"> · {{identityHolds.count()}} held</span>
             }</span>
         </a>
         }
@@ -145,6 +167,12 @@
         <a [routerLink]="['/discovery-submissions']" mat-menu-item class="menu-my-submissions">
           <mat-icon class="material-symbols-outlined">pending_actions</mat-icon>
           <span>My submissions</span>
+        </a>
+        }
+        @if (showTopLevelPending()) {
+        <a [routerLink]="['/pending']" mat-menu-item class="menu-pending">
+          <mat-icon class="material-symbols-outlined">inbox</mat-icon>
+          <span>Pending submissions</span>
         </a>
         }
         @if (authRoles().includes("Curator")) {
@@ -191,6 +219,10 @@
         <mat-icon class="material-symbols-outlined">call_split</mat-icon>
         <span>Split-offs awaiting approval</span>
       </a>
+      <a [routerLink]="['/pending']" mat-menu-item class="menu-pending">
+        <mat-icon class="material-symbols-outlined">inbox</mat-icon>
+        <span>Pending submissions</span>
+      </a>
     </mat-menu>
     <mat-menu #moreAdmin="matMenu">
       <a (click)="runSearchIndexer()" mat-menu-item>
@@ -212,6 +244,14 @@
       <a (click)="openSupportedLanguages()" mat-menu-item>
         <mat-icon class="material-symbols-outlined">translate</mat-icon>
         <span>Supported languages</span>
+      </a>
+      <a routerLink="/elimination-terms" mat-menu-item class="menu-elimination-terms">
+        <mat-icon class="material-symbols-outlined">filter_alt_off</mat-icon>
+        <span>Elimination terms</span>
+      </a>
+      <a routerLink="/x-post-order" mat-menu-item class="menu-x-post-order">
+        <mat-icon class="material-symbols-outlined">reorder</mat-icon>
+        <span>X posting order</span>
       </a>
       <a (click)="openDiscoverySchedule()" mat-menu-item>
         <mat-icon class="material-symbols-outlined">schedule</mat-icon>

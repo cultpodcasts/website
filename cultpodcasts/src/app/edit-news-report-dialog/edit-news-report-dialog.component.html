@@ -1,13 +1,13 @@
 <h2 mat-dialog-title>Edit News Report</h2>
 
-<mat-dialog-content>
+<mat-dialog-content [attr.aria-busy]="isSaving()">
     @if (isLoading()) {
     <mat-spinner style="margin:0 auto;" mode="indeterminate"></mat-spinner>
     } @else if (isInError()) {
     <p id="error">An error occurred</p>
     } @else if (form(); as f) {
     @if (submitError()) {
-    <p id="submit-error" class="submit-error">{{submitError()}}</p>
+    <p id="submit-error" class="submit-error" role="alert" tabindex="-1">{{submitError()}}</p>
     }
     <app-playable-edit-form [form]="f" parentLabel="News Outlet" [parentName]="parentName()"
         [subjectNames]="subjectNames()" [defaultSubject]="defaultSubject()" [people]="people()"
@@ -17,6 +17,12 @@
         [catalogueTab]="canMove ? catalogueActions : null"
         (submitted)="onSubmit()"></app-playable-edit-form>
     <ng-template #catalogueActions>
+        @if (loadedReport(); as report) {
+        <app-news-show-move class="news-show-move" [reportId]="report.id" [newsOrganisationId]="report.newsOrganisationId"
+            [newsOrganisationName]="parentName()" [currentShowId]="report.newsShowId"
+            [currentShowName]="report.newsShowName" [disabled]="isSaving() || isRefreshing()"
+            (changed)="onNewsShowChanged()"></app-news-show-move>
+        }
         <div class="catalogue-actions">
             <div class="catalogue-action">
                 <button type="button" matButton="filled" class="move-to-tv-show" aria-describedby="catalogue-hint-tv-show"
@@ -35,6 +41,7 @@
 </mat-dialog-content>
 
 <mat-dialog-actions>
+    <app-playable-saving-status [saving]="isSaving()"></app-playable-saving-status>
     <button matButton="text" (click)="close()" [disabled]="isSaving()">Close</button>
     <button matButton="filled" [disabled]="!form() || !form()!.valid || isSaving()" (click)="onSubmit()">Submit</button>
 </mat-dialog-actions>

@@ -13,10 +13,11 @@ import {
   signal
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DiscoveryResult } from "../discovery-result.interface";
+import { DiscoveryResult, DiscoverySubjectSuggestion } from "../discovery-result.interface";
 import { Observable } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { HideDirective } from '../hide.directive';
 import { DatePipe } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
@@ -49,6 +50,7 @@ export interface DiscoveryScoreDisplay {
     HideDirective,
     MatButtonModule,
     MatIconModule,
+    MatTooltipModule,
     DatePipe,
     EpisodeImageComponent,
     SubjectsComponent,
@@ -62,6 +64,11 @@ export class DiscoveryItemComponent implements OnInit {
   result = input.required<DiscoveryResult>();
   selectedIds = input<string[]>([]);
   @Output() changeState = new EventEmitter<{ id: string, selected: boolean }>();
+  /** Show the remove control on each advisory subject suggestion (supervisor on a reviewable submission). */
+  suggestionsRemovable = input(false);
+  /** Suggestion ids whose removal is in flight. */
+  removingSuggestionIds = input<string[]>([]);
+  @Output() removeSuggestion = new EventEmitter<string>();
   @Output() removePodcast = new EventEmitter<DiscoveryResult>();
   @Input() selectedEvent: Observable<boolean> | undefined;
   @Input() resultFilterEvent: Observable<string> | undefined;
@@ -74,6 +81,7 @@ export class DiscoveryItemComponent implements OnInit {
   protected readonly subjectReasons = computed(() =>
     subjectMatchReasons(this.result().subjectMatches)
   );
+  protected readonly expandedSuggestionIds = signal<string[]>([]);
   protected readonly scoreDisplay = computed(() =>
     this.buildScoreDisplay(this.result().acceptProbability)
   );
@@ -88,6 +96,21 @@ export class DiscoveryItemComponent implements OnInit {
     effect(() => {
       this.selected.set(this.selectedIds().includes(this.result().id));
     });
+  }
+
+  /** Tap / Enter on a suggestion chip toggles its reason inline (touch has no hover). */
+  toggleSuggestion(id: string, $event: Event) {
+    $event.stopPropagation();
+    this.expandedSuggestionIds.update(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]);
+  }
+
+  suggestionTooltip(s: DiscoverySubjectSuggestion): string {
+    return s.matchedTerms.length ? `${s.reason} Matched: ${s.matchedTerms.join(', ')}` : s.reason;
+  }
+
+  onRemoveSuggestion(id: string, $event: Event) {
+    $event.stopPropagation();
+    this.removeSuggestion.emit(id);
   }
 
   duration(): { known: boolean, text: string } {

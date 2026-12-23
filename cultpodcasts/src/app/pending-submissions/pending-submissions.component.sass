@@ -1,0 +1,124 @@
+.pending-page
+  padding: 0 12px 32px
+
+.progress
+  min-height: 4px
+
+.list-header
+  display: flex
+  flex-wrap: wrap
+  align-items: baseline
+  gap: 12px
+  .page-title
+    margin: 16px 0 8px
+    font-size: 1.5rem
+
+.bulk-button
+  margin-left: auto
+
+.pending-count, .pending-empty
+  color: var(--mat-sys-on-surface-variant, inherit)
+
+.pending-error
+  color: var(--mat-sys-error, #b3261e)
+
+.pending-list
+  list-style: none
+  padding: 0
+  margin: 0
+  display: flex
+  flex-direction: column
+  gap: 8px
+  max-width: 880px
+
+.pending-row
+  display: flex
+  flex-wrap: wrap
+  gap: 8px 16px
+  align-items: flex-start
+  padding: 12px 16px
+  border-radius: 12px
+  background: var(--mat-sys-surface-container-low, rgba(127,127,127,.06))
+  border: 1px solid var(--mat-sys-outline-variant, rgba(127,127,127,.25))
+
+.pending-row__body
+  flex: 1 1 320px
+  min-width: 0
+  p
+    margin: 2px 0
+
+.pending-row__top
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 8px 12px
+
+.pending-row__title
+  font-weight: 500
+
+.pending-row__url
+  font-size: 13px
+  overflow-wrap: anywhere
+
+.pending-row__submitter, .pending-row__meta, .pending-row__returned, .guess, .source
+  font-size: 13px
+  color: var(--mat-sys-on-surface-variant, inherit)
+
+.pending-row__actions
+  display: flex
+  flex-wrap: wrap
+  gap: 8px
+
+.pending-row__panel
+  flex: 1 1 100%
+
+.pending-row__panel-actions
+  display: flex
+  gap: 8px
+
+.full-width
+  width: 100%
+
+.status-chip
+  display: inline-block
+  font-size: 12px
+  font-weight: 600
+  padding: 2px 10px
+  border-radius: 999px
+  background: var(--mat-sys-secondary-container, #e8def8)
+  color: var(--mat-sys-on-secondary-container, #1d192b)
+  &[data-status="AwaitingSupervisorReview"]
+    background: var(--mat-sys-tertiary-container, #ffd8e4)
+  &[data-status="Added"]
+    background: #c8e6c9
+    color: #1b5e20
+  &[data-status="Not added"]
+    background: var(--mat-sys-error-container, #f9dedc)
+    color: var(--mat-sys-on-error-container, #410e0b)
+
+.bulk-result
+  max-width: 880px
+  margin: 8px 0 16px
+  padding: 8px 16px
+  border-radius: 12px
+  border: 1px solid var(--mat-sys-outline-variant, rgba(127,127,127,.25))
+
+.bulk-rows
+  list-style: none
+  padding: 0
+  margin: 0
+  li
+    display: flex
+    flex-wrap: wrap
+    gap: 4px 10px
+    align-items: baseline
+    padding: 4px 0
+
+.bulk-detail
+  font-size: 13px
+  color: var(--mat-sys-on-surface-variant, inherit)
+
+.pending-row__submitter
+  overflow-wrap: anywhere
+  .submitter-subject
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace

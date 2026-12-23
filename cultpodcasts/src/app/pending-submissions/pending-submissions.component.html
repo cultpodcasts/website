@@ -1,0 +1,119 @@
+<section class="curator-page pending-page">
+  <div class="progress">
+    @if (isLoading() || isWorking()) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
+  </div>
+  <header class="list-header">
+    <h1 class="page-title">{{ isSubmitterView() ? 'My pending submissions' : 'Pending submissions' }}</h1>
+    @if (!isLoading() && rows().length > 0) {
+    <span class="pending-count" id="pending-count">{{ rows().length }} waiting</span>
+    }
+    @if (canBulk()) {
+    <button matButton="filled" type="button" class="bulk-button" id="add-all-high" [disabled]="isWorking()"
+      (click)="addAllHighConfidence()">Add all high-confidence ({{ bulkCount() }})</button>
+    }
+  </header>
+
+  @if (loadError(); as message) {
+  <p role="alert" class="pending-error" id="load-error">{{ message }}</p>
+  <button matButton="filled" type="button" (click)="load()">Try again</button>
+  }
+
+  @if (bulkMessage(); as summary) {
+  <section class="bulk-result" id="bulk-result" aria-label="Add all high-confidence result">
+    <p role="status"><strong>{{ summary }}</strong></p>
+    @if (bulkRows(); as outcomes) {
+    @if (outcomes.length > 0) {
+    <ul class="bulk-rows">
+      @for (row of outcomes; track row.id) {
+      <li [attr.data-bulk-id]="row.id" [attr.data-bulk-status]="row.status">
+        <span class="status-chip" [attr.data-status]="row.status">{{ row.status }}</span>
+        <span class="bulk-label">{{ bulkLabel(row) }}</span>
+        @if (row.detail) {
+        <span class="bulk-detail"> — {{ row.detail }}</span>
+        }
+      </li>
+      }
+    </ul>
+    }
+    }
+  </section>
+  }
+
+  @if (!isLoading() && !loadError()) {
+  @if (rows().length === 0) {
+  <p class="pending-empty" id="pending-empty">{{ isSubmitterView() ? 'You have nothing waiting for review.' : 'Nothing is waiting.' }}</p>
+  } @else {
+  <ul class="pending-list">
+    @for (item of rows(); track item.id) {
+    @let actions = actionsFor(item);
+    <li class="pending-row" [attr.data-staged-id]="item.id" [attr.data-state]="item.state"
+      [attr.data-source]="sourceLabel(item)">
+      <div class="pending-row__body">
+        <div class="pending-row__top">
+          <span class="status-chip" [attr.data-status]="item.state">{{ stateLabel(item.state) }}</span>
+          <span class="guess" [attr.title]="(item.guess?.reasons ?? []).join('; ')">{{ guessLabel(item) }}</span>
+          <span class="source">{{ sourceLabel(item) }}</span>
+        </div>
+        <p class="pending-row__title">{{ item.scraped.title || item.submittedUrl }}</p>
+        <p class="pending-row__url"><a [href]="item.submittedUrl" target="_blank" rel="noopener noreferrer">{{ item.submittedUrl }}</a></p>
+        <p class="pending-row__meta">
+          Created {{ ukDateTime(item.createdAt) }} · Expires {{ ukDateTime(item.expiresAt) }}
+        </p>
+        @if (showSubmitter()) {
+        <p class="pending-row__submitter">
+          <span class="submitter-heading">Submitter:</span>
+          <span class="submitter-subject" [attr.title]="submitterPermissionLabel(item) || null">{{ submitterLabel(item) }}</span>
+          @if (submitterPermissionLabel(item); as permission) {
+          <span class="submitter-permission">({{ permission }})</span>
+          }
+        </p>
+        }
+        @if (item.returns.length > 0) {
+        <p class="pending-row__returned">Returned by a supervisor: {{ item.returns[item.returns.length - 1].reason }}</p>
+        }
+        @if (rowError(); as failure) {
+        @if (failure.id === item.id) {
+        <p role="alert" class="pending-error row-error">{{ failure.message }}</p>
+        }
+        }
+      </div>
+      <div class="pending-row__actions">
+        @if (actions.resume) {
+        <button matButton="filled" type="button" class="resume" [disabled]="isWorking()" (click)="resume(item)">Resume</button>
+        }
+        @if (actions.approve) {
+        <button matButton="filled" type="button" class="approve" [disabled]="isWorking()" (click)="approve(item)">Approve</button>
+        }
+        @if (actions.returnToSubmitter) {
+        <button matButton="outlined" type="button" class="return" [disabled]="isWorking()" (click)="openPanel(item, 'return')">Return</button>
+        }
+        @if (actions.discard) {
+        <button matButton="outlined" type="button" class="discard" [disabled]="isWorking()" (click)="openPanel(item, 'discard')">Discard</button>
+        }
+      </div>
+      @if (panel(); as open) {
+      @if (open.id === item.id) {
+      <div class="pending-row__panel">
+        <mat-form-field class="full-width">
+          <mat-label>{{ open.kind === 'return' ? 'Return reason' : 'Discard reason' }}</mat-label>
+          <input matInput [formControl]="reason" [attr.aria-label]="open.kind === 'return' ? 'Return reason' : 'Discard reason'">
+        </mat-form-field>
+        <div class="pending-row__panel-actions">
+          @if (open.kind === 'return') {
+          <button matButton="filled" type="button" [disabled]="!canConfirmReason() || isWorking()" (click)="returnItem(item)">Confirm return</button>
+          } @else {
+          <button matButton="filled" type="button" [disabled]="!canConfirmReason() || isWorking()" (click)="discard(item)">Confirm discard</button>
+          }
+          <button matButton="outlined" type="button" (click)="cancelPanel()">Keep</button>
+        </div>
+      </div>
+      }
+      }
+    </li>
+    }
+  </ul>
+  }
+  }
+</section>

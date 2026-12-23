@@ -42,7 +42,7 @@ Per-request calls may request a **subset** via `getAccessTokenSilently({ authori
 | *(signed out)* | — | Public browse; Add Podcast / drop → D1 queue only | `POST /submit` → D1; no lookup | — |
 | **Submitter** | `submit` | Submit URL flows (Add Podcast, drop/share, lookup). Series picker remains Curator-only. | `GET /submit/lookup`, Azure `POST /submit` when JWT has `submit` or `curate` | `GET/POST api/SubmitUrl` — `submit` **or** `curate` |
 | **Curator** | `curate` (+ often `submit`) | Discovery, Review Episodes, Outgoing, Curate menu, hero pin/promote, episode/subject/podcast edit affordances, Series picker on submit | All `curate`-gated proxies; submit/lookup when `canCallAzureSubmitBackend` passes (**today:** `curate` only) | Episode, Podcast, Subject, Person, DiscoveryCuration, Publish, Outgoing, … — `curate` |
-| **Admin** | `admin` (+ often `curate`) | Admin menu (indexer, publish homepage, title casing, ignored subjects, supported languages, discovery schedule); push-notification prompt; episode delete affordances; podcast / TV / news Flags **Index removed** (Admin-role UI only) | `admin`-gated proxies | Publish, SearchIndex, SupportedLanguages, TitleCasingRules, DiscoverySchedule, PushSubscription, Episode delete, Podcast rename — `admin` |
+| **Admin** | `admin` (+ often `curate`) | Admin menu (indexer, publish homepage, title casing, ignored subjects, supported languages, elimination terms page `/elimination-terms`, X posting order page `/x-post-order`, discovery schedule); push-notification prompt; episode delete affordances; podcast / TV / news Flags **Index removed** (Admin-role UI only) | `admin`-gated proxies | Publish, SearchIndex, SupportedLanguages, TitleCasingRules, DiscoverySchedule, PushSubscription, Episode delete, Podcast rename — `admin` |
 | *(any signed-in user)* | Valid JWT `sub` (no special permission) | `/bookmarks`, bookmark buttons, profile avatar | `GET/POST/DELETE /bookmark(s)` — authenticated `sub` only | — |
 
 Bookmarks and profile endpoints require **authentication** only — no `submit` / `curate` / `admin` permission.
@@ -85,9 +85,23 @@ Does **not** include admin-only ops (search reindex, homepage R2 publish, title-
 
 | Layer | Gate |
 |-------|------|
-| **Worker** | `permission: "admin"` on `POST /podcast/index/:name/backlog` + `GET /podcast/index/:name/backlog/preview` (Edit/Add podcast **Index backlog now**, RPP #1433), `/searchindex/run`, `/publish/homepage`, `/supported-languages*`, `/title-casing-rules/*`, `/discovery-schedule`, `/pushsubscription`, `/podcast/name/:name` (rename), episode **DELETE** routes. |
+| **Worker** | `permission: "admin"` on `POST /podcast/index/:name/backlog` + `GET /podcast/index/:name/backlog/preview` + `GET /podcast/index/:name/backlog/status` (the 202 job poll, RPP #1668) (Edit/Add podcast **Index backlog now**, RPP #1433), `/searchindex/run`, `/publish/homepage`, `/supported-languages*`, `/title-casing-rules/*`, `/discovery-schedule`, `/pushsubscription`, `/podcast/name/:name` (rename), episode **DELETE** routes. |
 | **Azure** | `PublishController`, `SearchIndexController`, `SupportedLanguagesController`, `TitleCasingRulesController`, `DiscoveryScheduleController`, `PushSubscriptionController`, `EpisodeController` delete, `PodcastController` rename, `IndexBacklog` + `PreviewIndexBacklog`. |
 | **UI** | **`Admin`** role — Admin toolbar menu; `getAccessTokenSilently` with scope **`admin`**. |
+
+---
+
+### `read:mcp`
+
+**Purpose:** Read-only MCP tools on the Api Worker (Api#359). Held only by the M2M client **`mcp-read-tools`** (`client_credentials`, audience: the Api `https://api.cultpodcasts.com/`). Not a user permission: no SPA scope, no UI role. The Auth0 permission, an `MCP Reader` role (assigned to nobody) and the client are created by Terraform in cultpodcasts/Api#373 (open at the time of writing); until that is applied no token carries `read:mcp` and every call is 403.
+
+| Layer | Gate |
+|-------|------|
+| **Worker** | `mcpReadRefusal` (`Api/src/mcpReadAccess.ts`): `POST /mcp`, `GET /search/lookup/episode/{service}/{id}` and `GET /search/docs/{id}`. Missing or invalid token: **401**. A person's token (even carrying `read:mcp`) or an M2M token without `read:mcp`: **403**. `admin` and `curate` do **not** grant access. |
+| **Azure** | None: the tools read the D1 search index, not the Azure proxies. |
+| **UI** | None. |
+
+See Api [`docs/mcp-read-tools.md`](../../../Api/docs/mcp-read-tools.md).
 
 ---
 
@@ -98,10 +112,10 @@ Does **not** include admin-only ops (search reindex, homepage R2 publish, title-
 | Layer | Gate |
 |-------|------|
 | **Azure** | `StagedSubmissionsController` `POST StagedSubmissions/{id}/approve` and `/return`: scopes **`supervise` or `admin`**, never `curate:supervised`; both need `If-Match` (428 without it) and `return` needs a reason. Approve applies the stored decision, return sends the item back to its submitter. |
-| **Worker** | No dedicated Worker route for staged submissions yet: the Worker does not proxy these (discovery routes are covered under Supervised discovery). |
-| **UI** | None yet; **Supervisor** role is assigned in Auth0 and `supervise` is already in the default login scopes. |
+| **Worker** | `POST /staged-submissions/:id/approve` and `/return` (Api #351; scopes `supervise` or `admin`, `If-Match` forwarded). Discovery routes are covered under Supervised discovery. |
+| **UI** | `/pending` (website #757): **Approve** / **Return** on an `AwaitingSupervisorReview` item for a Supervisor or Admin (never a SupervisedCurator). Azure and the Worker accept `supervise` as a read scope (RPP #1867, Api#406), so the server lets a supervise-only caller list and GET any item; the UI still requests `curate curate:supervised submit` for the list (`STAGED_READ_SCOPE`), so a supervise-only account needs a preview check (not verified). `supervise` is in the default login scopes. |
 
-Other staged-submission routes: read (`GET StagedSubmissions`, `GET StagedSubmissions/{id}`) accepts `curate`, `curate:supervised` or `submit`; `commit` accepts `curate` or `curate:supervised`; `discard` accepts `curate`, `curate:supervised` or `submit`; `commit-high-confidence` (bulk) accepts `curate` only.
+Other staged-submission routes: read (`GET StagedSubmissions`, `GET StagedSubmissions/{id}`) accepts `curate`, `curate:supervised`, `submit` or `supervise` (a Submitter reads only their own items; another subject's is 404); `commit` accepts `curate` or `curate:supervised`; `discard` accepts `curate`, `curate:supervised` or `submit`; `commit-high-confidence` (bulk) accepts `curate` only.
 
 ---
 
@@ -172,6 +186,7 @@ Per-feature token requests:
 | **`submit`** / Azure submit | `GET /submit/lookup`, `POST /submit` when JWT has **`submit` or `curate`** (`canCallAzureSubmitBackend`). |
 | **`curate`** | `/discovery-curation`, `/episode/*`, `/episodes/outgoing`, `/podcast/*` (most), `/subject/*`, `/person/*`, `/publish` (catalogue), `/hero-curation/*`, `/flairs`, `/people`, `/subjects` (curator variants), `/languages` (with admin), proxy to Azure submit when curate present |
 | **`admin`** | `/searchindex/run`, `/publish/homepage`, `/supported-languages*`, `/title-casing-rules/*`, `/discovery-schedule`, `/pushsubscription`, `/podcast/name/:name`, `DELETE /episode/*` |
+| **`read:mcp`** (M2M only) | `POST /mcp`, `GET /search/lookup/episode/{service}/{id}`, `GET /search/docs/{id}` (`mcpReadRefusal`, `mcpReadAccess.ts`) |
 | **Auth only (`sub`)** | `/bookmarks`, `/bookmark/:episodeId` |
 | **Public** | `/homepage`, `/search`, `/pagedetails/*`, `/og-image`, `/public/episode/:id`, unsigned `POST /submit` (D1) |
 
@@ -188,7 +203,24 @@ Worker OpenAPI descriptions for submit routes note Curator/`curate` today; align
 | **`["curate", "submit"]`** | `SubmitUrlController` — GET lookup, POST submit |
 | **`["curate"]`** | `EpisodeController` (except delete), `PodcastController` (except rename), `SubjectController`, `PersonController`, `DiscoveryCurationController`, `PublishController` |
 | **`["admin"]`** | `EpisodeController` delete, `PodcastController` rename, `SearchIndexController`, `SupportedLanguagesController`, `TitleCasingRulesController`, `DiscoveryScheduleController`, `PushSubscriptionController`, `PublishController` (homepage publish path via Worker maps here) |
-| **`["supervise", "admin"]`** | `StagedSubmissionsController` approve / return (never `curate:supervised`) |
+| **`["curate", "curate:supervised", "submit", "supervise"]`** | `StagedSubmissionsController` GET and list (a Submitter reads only their own items) |
+| **`["curate", "curate:supervised"]`** | `StagedSubmissionsController` commit (a caller without `curate` is routed to supervisor review) |
+| **`["curate", "curate:supervised", "submit"]`** | `StagedSubmissionsController` discard (a Submitter discards only their own) |
+| **`["curate"]` (staged)** | `StagedSubmissionsController` `commit-high-confidence` |
+| **`["supervise", "admin"]`** | `StagedSubmissionsController` approve / return / bulk-approve (never `curate:supervised`) |
+
+### Staged submissions by role (RPP #1211, rollout #1687)
+
+All staged routes answer 404 while `submitStaging:Enabled` is off (default; no flip yet, RPP #1954), except a full curator's commit and discard of an already-pending item. The Worker (Api#351) proxies the routes above with the same scope arrays, except `bulk-approve`, which has no Worker route.
+
+| Role | What it can do with staging | Source |
+|------|-----------------------------|--------|
+| **Submitter** (`submit`) | Submits are always staged when the flag is on, whatever the `X-Submit-Staging` header says (RPP #1864). Lists, reads and discards **only their own** items (another subject's item is 404); cannot commit; never receives `submittedBy`. | `PostSubmitUrlHandler`; `StagedSubmissionsController` `CanRead`, `DiscardScopes` |
+| **Curator** (`curate`) | Reads every item, commits (Add), discards, "Add all high-confidence" (`commit-high-confidence`). Submits stage only with `X-Submit-Staging: 1`. Receives `submittedBy`. | `CommitScopes`, `ReadScopes`; commit-high-confidence gate `["curate"]` |
+| **SupervisedCurator** (`curate` + `curate:supervised`) | **Intended, not verified live:** Add goes to `AwaitingSupervisorReview` (`SubmitForSupervisorReview`) instead of committing, and `commit-high-confidence` is refused. As built, the server tests `HasScope("curate")` for both, and this role holds `curate` (see Open point), so its Add and bulk-add are likely to commit directly. Reads and discards. Never a supervisor, even holding `supervise` (`IsSupervisor`). | `StagedSubmissionsController` commit branch on `HasScope("curate")` (line 431); `IsSupervisor` |
+| **Supervisor** (`supervise`) / **Admin** | Approve, return (needs `If-Match`; return needs a reason) and bulk-approve items awaiting review; `supervise` also reads and lists any item (RPP #1867). | `SupervisorScopes`; `CanReadAny` |
+
+Open point (not verified; likely a bug): role composition. `ClientPrincipal.HasScope` reads the JWT `permissions` claim, which Auth0 RBAC fills with all of the user's permissions whatever scope the client requests. The SupervisedCurator role carries `curate` + `curate:supervised`, and the commit handler (`StagedSubmissionsController.cs:431`) commits directly whenever `HasScope("curate")` is true, so a role holding both likely always commits directly and never reaches `AwaitingSupervisorReview`. The same applies to the `commit-high-confidence` gate `["curate"]`. A consistent fix would treat `curate:supervised` as dominant, as `IsSupervisor` already does. Smoke step 6 on RPP epic #1211 tests this (a SupervisedCurator's Add should end `AwaitingSupervisorReview`, not `Committed`); until it passes, treat the SupervisedCurator behaviour above as intended only.
 
 Azure does **not** read ID-token roles — only access-token `permissions` / `scope`. See [discovery-curation-api.md](../../../cultpodcasts/RedditPodcastPoster/docs/discovery-curation-api.md) for discovery endpoints.
 
@@ -295,6 +327,7 @@ Existing sessions need an **interactive re-login** to pick up the new login scop
 | [preview-production-secrets.md](./preview-production-secrets.md) | Pages env vars / Auth0 client IDs |
 | [worker-secrets.md](../../../Api/docs/worker-secrets.md) | Worker secrets for Azure proxy endpoints |
 | [Api `hasPermission.ts`](../../../Api/src/hasPermission.ts) | Worker permission helper |
+| [Api `mcp-read-tools.md`](../../../Api/docs/mcp-read-tools.md) | `read:mcp` M2M client, `POST /mcp` and the two search read routes |
 | [Api `submitAccess.ts`](../../../Api/src/submitAccess.ts) | Submit Azure gate (`submit` or `curate`) |
 | [RPP `docs/index-removed.md`](../../../cultpodcasts/RedditPodcastPoster/docs/index-removed.md) | Index-removed semantics; SPA Admin UI vs curator API PATCH |
 
