@@ -25,8 +25,13 @@
     display: flex
     align-items: flex-end
     box-sizing: border-box
+    // Clip Ken Burns / edge extend. Expanded (HERO-DSC-002), the billboard keeps its
+    // collapsed height and spills vertically over following rails so the backdrop never resizes.
     overflow: hidden
     background-color: #0b0b0b
+    &.is-desc-expanded
+        overflow-x: clip
+        overflow-y: visible
     // Room for absolute toolbar over the media.
     padding: 56px 0 0
     --hero-art-aspect: 1.777
@@ -230,6 +235,8 @@
         margin-top: -48px
         padding-top: 12px
         background: linear-gradient(180deg, transparent 0%, #0b0b0b 36px)
+        &.is-desc-expanded
+            background: #0b0b0b
 
 .episode-toolbar
     position: absolute
@@ -321,6 +328,11 @@
         background: rgba(11, 11, 11, 0.93)
         z-index: -1
         pointer-events: none
+    // Expanded: the card must hug the grown copy (toggle band included). A short
+    // bottom inset left the last lines / chevron painting over the artwork.
+    .episode-hero.is-desc-expanded::before
+        bottom: 8px
+        background: #0b0b0b
 
 // Podcast pill and date/duration meta are shared with the homepage billboard
 // (.hero-show / .hero-pill / .hero-meta in styles.scss). Series-row layout:
@@ -400,14 +412,8 @@
     a
         color: var(--nflx-on-media, #fff)
 
-// Visual cap for D1's full descriptions only. Azure / missing-engine hits
-// must not get these rules (same as before #698).
-.episode-hero__desc--d1
-    display: -webkit-box
-    -webkit-box-orient: vertical
-    -webkit-line-clamp: 6
-    line-clamp: 6
-    overflow: hidden
+// D1's full descriptions get the homepage clamp + expander inside app-hero-description
+// ([clamped]); Azure / missing-engine hits stay unclamped (#702).
 
 .episode-hero__subjects
     display: flex

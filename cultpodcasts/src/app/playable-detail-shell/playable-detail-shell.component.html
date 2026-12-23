@@ -1,7 +1,10 @@
 <section id="results" class="episode"
   [class.episode--playing]="!!playerService.episode() && playerService.mode() === 'dock'">
 
-  <div class="episode-billboard"
+  <div class="episode-billboard" #billboard
+    [class.is-desc-expanded]="descExpanded()"
+    [style.align-items]="heroTopLockPx() != null ? 'flex-start' : null"
+    [style.height.px]="billboardLockPx()"
     [class.has-art-aspect]="backdropAspect() != null"
     [class.is-boxy-art]="isBoxyArt()"
     [style.--hero-art-aspect]="backdropAspect() ?? null">
@@ -50,7 +53,7 @@
       }
     </div>
 
-    <div class="episode-hero">
+    <div class="episode-hero" #hero [class.is-desc-expanded]="descExpanded()" [style.margin-top.px]="heroTopLockPx()">
       <p class="hero-show">
         <!-- HERO-KND-001: news / TV / film only. Omit empty podcast host (eats flex gap). -->
         @if (showsKindBadge()) {
@@ -90,7 +93,15 @@
         }
       </p>
 
-      <p class="episode-hero__desc" [class.episode-hero__desc--d1]="playable().searchEngine === SearchEngine.D1">{{ playable().episodeDescription | searchDescription:playable().searchEngine }}</p>
+      <!-- D1 only: the full description with a clamp + expander (#703). Azure / missing engine keep the plain paragraph exactly as before (#702). -->
+      @if (descriptionClamped()) {
+      <app-hero-description class="episode-hero__desc"
+        [text]="playable().episodeDescription | searchDescription:playable().searchEngine"
+        [clamped]="true"
+        (expandedChange)="onDescExpandedChange($event)" />
+      } @else {
+      <p class="episode-hero__desc">{{ playable().episodeDescription | searchDescription:playable().searchEngine }}</p>
+      }
 
       @if (visibleSubjects().length > 0) {
       <div class="episode-hero__subjects" aria-label="Subjects">
