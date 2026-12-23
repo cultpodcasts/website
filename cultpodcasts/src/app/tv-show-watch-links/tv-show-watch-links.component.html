@@ -1,0 +1,14 @@
+@if (links().length > 0) {
+<div class="watch-links">
+  @for (link of links(); track link.key) {
+  <a matButton="outlined" [href]="link.url" target="_blank" rel="noopener noreferrer">
+    @if (link.icon) {
+    <mat-icon [svgIcon]="link.icon"></mat-icon>
+    } @else {
+    <mat-icon>open_in_new</mat-icon>
+    }
+    {{ link.label }}
+  </a>
+  }
+</div>
+}
