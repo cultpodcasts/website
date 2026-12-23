@@ -286,6 +286,13 @@ describe("SeriesHubComponent", () => {
       return { fixture, http: TestBed.inject(HttpTestingController) };
     }
 
+    /** The button's text without its icon ligature. */
+    function label(anchor: HTMLAnchorElement): string {
+      const copy = anchor.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll("mat-icon").forEach((icon) => icon.remove());
+      return copy.textContent?.trim() ?? "";
+    }
+
     async function buttons(fixture: ComponentFixture<SeriesHubComponent>): Promise<HTMLAnchorElement[]> {
       await fixture.whenStable();
       fixture.detectChanges();
@@ -300,10 +307,37 @@ describe("SeriesHubComponent", () => {
 
       const links = await buttons(fixture);
 
-      expect(links.map((a) => a.textContent?.trim())).toEqual(["Watch on Netflix", "Watch on HBO Max"]);
+      expect(links.map(label)).toEqual(["Watch on Netflix", "Watch on HBO Max"]);
       expect(links[0].getAttribute("href")).toBe("https://www.netflix.com/title/81000001");
       expect(links[0].getAttribute("target")).toBe("_blank");
       expect(links[0].getAttribute("rel")).toBe("noopener noreferrer");
+    });
+
+    it("names a service only when the link's host belongs to it, otherwise shows a neutral Watch with the host", async () => {
+      const { fixture, http } = await renderTv();
+      http.expectOne(linksUrl).flush({
+        shows: [{
+          name: "Nightly",
+          urls: {
+            netflix: "https://www.netflix.com.example.test/title/1",
+            hboMax: "https://evilhbomax.com/show/synthetic",
+            tubi: "https://evilnetflix.com/x",
+            disneyPlus: "https://www.netflix.com/title/81000001",
+            invented: "https://example.test/watch",
+            vimeo: "javascript:alert(1)"
+          }
+        }]
+      });
+
+      const links = await buttons(fixture);
+
+      expect(links.map(label).sort()).toEqual([
+        "Watch (evilhbomax.com)",
+        "Watch (evilnetflix.com)",
+        "Watch (example.test)",
+        "Watch (netflix.com)",
+        "Watch (netflix.com.example.test)"
+      ]);
     });
 
     it("shows the buttons on a show that has no episodes yet", async () => {
