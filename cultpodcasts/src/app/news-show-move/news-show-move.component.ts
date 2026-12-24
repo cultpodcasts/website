@@ -52,6 +52,9 @@ export class NewsShowMoveComponent implements OnInit {
   /** Emits the accepted (202) outcome once the move or return has been written. */
   readonly changed = output<NewsReportNewsShowMoveResponse>();
 
+  /** True from the POST until it is answered, so the host can hold its own actions. */
+  readonly sending = output<boolean>();
+
   private readonly curation = inject(CurationSubmitService);
   private readonly injector = inject(Injector);
   private readonly outcomeRegion = viewChild<ElementRef<HTMLElement>>('outcomeRegion');
@@ -81,7 +84,8 @@ export class NewsShowMoveComponent implements OnInit {
   ngOnInit(): void {
     this.curation.getNewsOrganisationShows(this.newsOrganisationId()).subscribe({
       next: (shows) => {
-        this.shows.set(shows ?? []);
+        // The API refuses a removed show as a target.
+        this.shows.set((shows ?? []).filter((s) => !s.removed));
         this.isLoadingShows.set(false);
       },
       error: (e: unknown) => {
@@ -125,6 +129,7 @@ export class NewsShowMoveComponent implements OnInit {
     }
     this.last = command;
     this.isSending.set(true);
+    this.sending.emit(true);
     this.status.set('');
     this.error.set('');
     this.canRetry.set(false);
@@ -135,10 +140,12 @@ export class NewsShowMoveComponent implements OnInit {
     call.subscribe({
       next: (resp) => {
         this.isSending.set(false);
+        this.sending.emit(false);
         this.onAccepted(command, resp.body);
       },
       error: (e: unknown) => {
         this.isSending.set(false);
+        this.sending.emit(false);
         this.onRefused(command, e);
       }
     });
@@ -171,9 +178,9 @@ export class NewsShowMoveComponent implements OnInit {
     if (outcome?.notFoundReportIds?.includes(id)) {
       message = 'This report was not found, so nothing was changed. It may have been deleted or moved elsewhere.';
     } else if (outcome?.conflictReportIds?.includes(id)) {
-      message = command.kind === 'move'
-        ? `${outcome.targetNewsShowName || target} already has a report with the same video, so this report cannot move there. Nothing was changed.`
-        : 'This report cannot return to the desk because the desk already has a report with the same video. Nothing was changed.';
+      message = apiMessage || (command.kind === 'move'
+        ? `This report cannot move to ${outcome.targetNewsShowName || target}. Nothing was changed.`
+        : 'This report cannot return to the desk. Nothing was changed.');
     } else if (http?.status === 400) {
       message = apiMessage || 'The request was not valid. Nothing was changed.';
     } else if (http?.status === 500) {

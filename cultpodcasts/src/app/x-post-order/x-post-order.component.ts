@@ -187,7 +187,10 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
       this.snackBar.open(done, 'Ok', { duration: 5000 });
     } catch (error) {
       console.error(error);
-      this.loadError.set(xPostOrderErrorMessage(this.statusOf(error), 'load'));
+      // The write was accepted, so a failing GET does not leave the page dirty.
+      this.storedIds.set(items.map(i => i.id));
+      this.saved.set([...this.items()]);
+      this.loadError.set(`${done.replace(/\.$/, '')}, but the queue could not be reloaded.`);
     } finally {
       this.isWorking.set(false);
     }

@@ -46,8 +46,7 @@ export interface XPostQueueResponse {
 
 /**
  * Admin calls on the curator's X posting order (`x-post-order`, RPP #1990). The query returns the stored order; the
- * PUT command answers an empty 202 (or 400 `{ error }`), after which callers GET again (CQRS). The Worker proxy is
- * cultpodcasts/Api#432: until it ships these calls are only exercised against fixtures.
+ * PUT command answers an empty 202 (or 400 `{ error }`), after which callers GET again (CQRS).
  */
 @Injectable({ providedIn: 'root' })
 export class XPostOrderService {

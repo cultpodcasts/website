@@ -36,12 +36,17 @@ export class IdentityHoldPlaylistScopeComponent {
   protected readonly playlist = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly saved = signal(false);
+  /** Bumped when the podcast or channel changes: an answer for an earlier offer is dropped. */
+  private offer = 0;
 
   constructor() {
     // A different podcast (or channel) is a different offer: forget the previous podcast's state.
     effect(() => {
       this.podcastId();
       this.channelId();
+      this.offer++;
+      this.loading.set(false);
+      this.saving.set(false);
       this.open.set(false);
       this.podcast.set(null);
       this.plan.set(null);
@@ -63,8 +68,12 @@ export class IdentityHoldPlaylistScopeComponent {
       return;
     }
     this.loading.set(true);
+    const offer = this.offer;
     this.curation.getPodcast(this.podcastId()).subscribe({
       next: (podcast) => {
+        if (offer !== this.offer) {
+          return;
+        }
         const plan = playlistScopePlan(podcast, this.channelId());
         this.podcast.set(podcast);
         this.plan.set(plan);
@@ -72,6 +81,9 @@ export class IdentityHoldPlaylistScopeComponent {
         this.loading.set(false);
       },
       error: () => {
+        if (offer !== this.offer) {
+          return;
+        }
         this.loading.set(false);
         this.error.set('The podcast could not be loaded. Try again.');
       }
@@ -91,8 +103,12 @@ export class IdentityHoldPlaylistScopeComponent {
     }
     this.saving.set(true);
     this.error.set(null);
+    const offer = this.offer;
     this.curation.patchPodcast(this.podcastId(), patch).subscribe({
       next: () => {
+        if (offer !== this.offer) {
+          return;
+        }
         // The PATCH answers an acknowledgement; the stored value is now what the curator typed.
         this.saving.set(false);
         this.saved.set(true);
@@ -100,6 +116,9 @@ export class IdentityHoldPlaylistScopeComponent {
         this.podcast.set(null);
       },
       error: (e) => {
+        if (offer !== this.offer) {
+          return;
+        }
         this.saving.set(false);
         this.error.set(youtubePlaylistEditError(e)?.message ?? 'The playlist could not be saved. Try again.');
       }

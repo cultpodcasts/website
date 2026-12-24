@@ -1212,6 +1212,8 @@ describe('HomepageHeroComponent', () => {
       expect(desc.id).toBe('billboard-desc');
       expect(button.getAttribute('aria-controls')).toBe(desc.id);
       expect(desc.hasAttribute('tabindex')).toBe(false);
+      expect(desc.hasAttribute('role')).toBe(false);
+      expect(desc.hasAttribute('aria-label')).toBe(false);
     });
 
     describe('HERO-WID-001: wide keeps the card bottom-anchored in the hero band', () => {
@@ -1635,6 +1637,8 @@ describe('HomepageHeroComponent', () => {
       const desc = root().querySelector('.billboard__desc') as HTMLElement;
       expect(desc.classList.contains('is-expanded')).toBe(true);
       expect(desc.textContent).toBe(longDesc);
+      expect(desc.getAttribute('role')).toBe('region');
+      expect(desc.getAttribute('aria-label')).toBe('Description');
       expect(toggle()!.querySelector('mat-icon')?.textContent?.trim()).toBe('expand_less');
       expect(toggle()!.getAttribute('aria-label')).toBe('Collapse description');
       expect(toggle()!.getAttribute('aria-expanded')).toBe('true');
@@ -1643,6 +1647,8 @@ describe('HomepageHeroComponent', () => {
       toggle()!.click();
       fixture.detectChanges();
       expect(desc.classList.contains('is-expanded')).toBe(false);
+      expect(desc.hasAttribute('role')).toBe(false);
+      expect(desc.hasAttribute('aria-label')).toBe(false);
       expect(toggle()!.getAttribute('aria-expanded')).toBe('false');
       expect(component['heroPaused']()).toBe(false);
     });

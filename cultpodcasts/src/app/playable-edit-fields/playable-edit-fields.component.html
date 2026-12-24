@@ -1,5 +1,6 @@
 @let f = form();
-<mat-tab-group class="playable-edit-tabs">
+<!-- News keeps visited tabs alive: the Catalogue tab's news show move must still report after the curator leaves it. -->
+<mat-tab-group class="playable-edit-tabs" [preserveContent]="variant() === 'news'">
     <mat-tab label="Details">
         @if (film()) {
         <mat-form-field class="full-width">

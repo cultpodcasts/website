@@ -190,4 +190,37 @@ describe('XPostOrderComponent', () => {
     expect(ids()).toEqual([H, A, B, C]);
     expect(await fixture.componentInstance.canLeave()).toBe(true);
   });
+
+  async function acceptThenFailTheRead() {
+    http.expectOne(orderUrl).flush(null, { status: 202, statusText: 'Accepted' });
+    await settle();
+    http.expectOne(queueUrl).flush({}, { status: 500, statusText: 'Error' });
+    http.expectOne(orderUrl).flush({ items: [] });
+    await settle();
+  }
+
+  it('a Save that was accepted leaves nothing unsaved when the reload fails', async () => {
+    await flushReads(queue());
+    click('.move-down', 1);
+    click('#save');
+    await settle();
+    await acceptThenFailTheRead();
+    confirmed = false;
+
+    expect(q('#load-error')!.textContent).toContain('saved, but the queue could not be reloaded');
+    expect(q('#save-error')).toBeNull();
+    expect(await fixture.componentInstance.canLeave()).toBe(true);
+  });
+
+  it('a Clear order that was accepted leaves nothing unsaved when the reload fails', async () => {
+    await flushReads(queue(), [C]);
+    click('.move-down', 1);
+    click('#clear');
+    await settle();
+    await acceptThenFailTheRead();
+    confirmed = false;
+
+    expect(q('#load-error')!.textContent).toContain('cleared, but the queue could not be reloaded');
+    expect(await fixture.componentInstance.canLeave()).toBe(true);
+  });
 });

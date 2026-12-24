@@ -10,5 +10,5 @@ Contract, `admin` scope: `GET /x-post-order` -> `XPostOrderResponse { items: [{ 
 - **Stale entries.** Saved ids no longer in the queue are counted on the page and left out by the next save. On a 400 the page keeps the draft, shows the server message, flags the row it names and offers **Drop this entry**.
 - Dirty state, **Discard changes**, an unsaved-changes route guard (`unsavedChangesGuard`) and a `beforeunload` prompt.
 - DTOs are local (`x-post-order.service.ts`): `@cultpodcasts/contracts` 0.3.7 does not carry them; switch to the contract import when it does.
-- The Api Worker proxy for these routes is cultpodcasts/Api#432 (merge order: RPP #1998, Api#432, website #815): until it ships the page is exercised against fixtures only.
+- The Api Worker proxies these routes.
 - Tests: `src/app/x-post-order/*.spec.ts`, `e2e/x-post-order.spec.ts` (catalogue config).

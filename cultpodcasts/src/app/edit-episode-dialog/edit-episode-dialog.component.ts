@@ -179,7 +179,7 @@ export class EditEpisodeDialogComponent {
 
   /** Curator: move this one episode into a new Film, then open the film page by its short id. */
   moveToFilm() {
-    if (!this.podcastId || !this.originalEpisode) {
+    if (this.isSaving() || !this.podcastId || !this.originalEpisode) {
       return;
     }
     const data: MoveEpisodeToFilmDialogData = {
@@ -204,7 +204,7 @@ export class EditEpisodeDialogComponent {
 
   /** Admin: re-parent this episode under another podcast (same shortId), then open the new podcast page. */
   moveToPodcast() {
-    if (!this.podcastId || !this.originalEpisode || !this.canMoveToPodcast()) {
+    if (this.isSaving() || !this.podcastId || !this.originalEpisode || !this.canMoveToPodcast()) {
       return;
     }
     const data: MoveEpisodeToPodcastDialogData = {
@@ -240,7 +240,7 @@ export class EditEpisodeDialogComponent {
    * Curator: merge one or more same-podcast duplicates into this episode (RPP #1471), then GET-refresh the target.
    */
   mergeDuplicates() {
-    if (!this.podcastId || !this.originalEpisode) {
+    if (this.isSaving() || !this.podcastId || !this.originalEpisode) {
       return;
     }
     const data: MergeDuplicateEpisodesDialogData = {
@@ -280,7 +280,7 @@ export class EditEpisodeDialogComponent {
 
   /** Curator: attach this one episode to a film as a trailer (creating the film if none has the name), then open the film page. */
   attachAsTrailer() {
-    if (!this.podcastId || !this.originalEpisode) {
+    if (this.isSaving() || !this.podcastId || !this.originalEpisode) {
       return;
     }
     const data: AttachTrailerDialogData = {
@@ -310,7 +310,7 @@ export class EditEpisodeDialogComponent {
    * the TV show page, which lists its trailers (RPP #1412).
    */
   attachAsTvShowTrailer() {
-    if (!this.podcastId || !this.originalEpisode) {
+    if (this.isSaving() || !this.podcastId || !this.originalEpisode) {
       return;
     }
     const data: AttachTvShowTrailerDialogData = {
@@ -337,7 +337,7 @@ export class EditEpisodeDialogComponent {
 
   /** Curator: move this one episode into an existing or new TV show, then open the TV episode page by its short id. */
   moveToTvShow() {
-    if (!this.podcastId || !this.originalEpisode) {
+    if (this.isSaving() || !this.podcastId || !this.originalEpisode) {
       return;
     }
     const data: MoveEpisodeToTvShowDialogData = {
@@ -462,20 +462,24 @@ export class EditEpisodeDialogComponent {
       const latest = await firstValueFrom(this.http.get<ApiEpisode>(episodeEndpoint, { headers }));
       const added = (latest.additionalYouTube ?? []).filter(item => !known.has(item.youTubeId));
       if (added.length > 0) {
-        this.submitError.set(staleYouTubeAlternatesMessage(added.length, 'episode'));
-        this.isSaving.set(false);
-        this.cdr.markForCheck();
+        this.showKeepListError(staleYouTubeAlternatesMessage(added.length, 'episode'));
         return;
       }
     } catch (e) {
       console.error(e);
-      this.submitError.set('Could not check additional YouTube uploads before saving');
-      this.isSaving.set(false);
-      this.cdr.markForCheck();
+      this.showKeepListError('Could not check additional YouTube uploads before saving');
       return;
     }
     this.submitError.set('');
     this.send(this.originalEpisode?.podcastId!, this.episodeId, changes);
+  }
+
+  /** Submit was disabled during the check, so focus fell out of the dialog: render the error and land on it. */
+  private showKeepListError(message: string): void {
+    this.submitError.set(message);
+    this.isSaving.set(false);
+    this.cdr.detectChanges();
+    document.getElementById('submit-error')?.focus();
   }
 
   send(podcastId: string, episodeId: string, changes: EpisodePost) {

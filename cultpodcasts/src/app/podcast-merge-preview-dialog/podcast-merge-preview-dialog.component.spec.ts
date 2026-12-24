@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog } from '@angular/material/dialog';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { CurationSubmitService } from '../curation-submit.service';
 import { SearchSuggestionsService } from '../search-suggestions.service';
 import { PodcastMergePreviewDialogComponent } from './podcast-merge-preview-dialog.component';
@@ -124,5 +124,59 @@ describe('PodcastMergePreviewDialogComponent', () => {
     await ask('Nope');
 
     expect(q('[role="alert"]')!.textContent).toContain('No podcast found');
+  });
+
+  it.each([
+    [403, 'Forbidden', 'needs the admin permission'],
+    [500, 'Error', 'The preview could not be loaded.']
+  ])('a %i shows the fixed message, not the server word', async (status, word, message) => {
+    get.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error: { error: word } })));
+
+    await ask(OTHER);
+
+    expect(q('[role="alert"]')!.textContent).toContain(message);
+    expect(q('[role="alert"]')!.textContent).not.toContain(word);
+  });
+
+  async function type(value: string) {
+    const input = q('input') as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+  }
+
+  it('drops a preview that arrives after the curator types again, and allows a new one', async () => {
+    const pending = new Subject<PodcastMergePreview>();
+    get.mockReturnValue(pending);
+    await ask(OTHER);
+
+    await type('Synthetic');
+    expect((q('button.load') as HTMLButtonElement).disabled).toBe(false);
+    pending.next(preview);
+    pending.complete();
+    await settle();
+
+    expect(q('.summary')).toBeNull();
+    expect(q('[role="alert"]')).toBeNull();
+  });
+
+  it.each(['types again', 'closes the dialog'])('opens no same-name picker when the curator %s during the lookup', async action => {
+    const lookup = new Subject<never>();
+    getPodcast.mockImplementation((identifier: string) =>
+      identifier === 'Synthetic Show' ? lookup : of({ id: identifier, name: 'Synthetic Show' }));
+    await ask(OTHER);
+
+    if (action === 'types again') {
+      await type('Synthetic');
+    } else {
+      fixture.destroy();
+    }
+    lookup.error(new HttpErrorResponse({ status: 409, error: [KEEP, OTHER] }));
+    for (let i = 0; i < 30; i++) {
+      await Promise.resolve();
+    }
+
+    expect(open).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
   });
 });

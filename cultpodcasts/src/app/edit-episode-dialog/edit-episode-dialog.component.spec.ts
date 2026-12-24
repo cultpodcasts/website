@@ -304,4 +304,18 @@ describe('EditEpisodeDialogComponent curator moves', () => {
       expect(snackBarOpen).not.toHaveBeenCalled();
     });
   });
+
+  it.each(['moveToFilm', 'moveToPodcast', 'mergeDuplicates', 'attachAsTrailer', 'attachAsTvShowTrailer', 'moveToTvShow'] as const)(
+    '%s cannot be started while the keep-list check is in flight', method => {
+      const token = new Subject<string>();
+      (component as unknown as { auth: unknown }).auth = { authService: { getAccessTokenSilently: () => token } };
+      vi.spyOn(component, 'canMoveToPodcast').mockReturnValue(true);
+      void (component as unknown as { sendAfterYouTubeKeepListCheck(changes: object): Promise<void> })
+        .sendAfterYouTubeKeepListCheck({});
+
+      component[method]();
+
+      expect(component.isSaving()).toBe(true);
+      expect(open).not.toHaveBeenCalled();
+    });
 });

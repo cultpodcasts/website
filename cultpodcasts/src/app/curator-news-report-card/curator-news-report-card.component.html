@@ -6,7 +6,8 @@
   }
   @if (showSelect()) {
   <label class="curator-card__select">
-    <input type="checkbox" class="news-report-select" [checked]="selected()" (change)="selectToggle.emit(episode())"
+    <input type="checkbox" class="news-report-select" [checked]="selected()" [disabled]="selectDisabled()"
+      (change)="selectToggle.emit(episode())"
       [attr.aria-label]="'Select news report ' + episode().title" />
     <span>Select</span>
   </label>

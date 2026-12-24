@@ -902,4 +902,46 @@ describe('DiscoverySubmissionDetailComponent', () => {
       expect(chip()).not.toBeNull();
     });
   });
+
+  describe('removing a suggestion after someone else saved a review (website #842)', () => {
+    const SUG = 'cccccccc-0000-4000-8000-000000000001';
+
+    async function removeWhileAnotherSaved(edit: boolean) {
+      const before = detail();
+      (before.reports[0].results[0] as unknown as Record<string, unknown>)['subjectSuggestions'] =
+        [{ id: SUG, subject: 'Flat Earth', reason: 'About it.', matchedTerms: [] }];
+      await create(before);
+      if (edit) {
+        (card(B).querySelector('mat-card') as HTMLElement).click();
+        fixture.detectChanges();
+      }
+      service.removeSubjectSuggestion = vi.fn().mockReturnValue(of(undefined));
+      service.get.mockReturnValue(of(detail({ etag: 'e9', supervisorAcceptedResultIds: [C] })));
+      (card(A).querySelector('.suggestion__remove') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    async function save() {
+      button('save-draft').click();
+      await fixture.whenStable();
+      return service.saveReview.mock.calls[0][1];
+    }
+
+    it('with no unsaved edits binds the new accepted set', async () => {
+      await removeWhileAnotherSaved(false);
+
+      expect(button('apply').textContent).toContain('Apply 1');
+      expect(el().querySelector('.supervision-error')).toBeNull();
+    });
+
+    it('with unsaved edits keeps them and the old etag, and asks for a reload', async () => {
+      await removeWhileAnotherSaved(true);
+
+      expect(el().querySelector('.supervision-error')?.textContent).toContain('Someone else saved this review');
+      const sent = await save();
+      expect(sent.etag).toBe('e1');
+      expect(sent.acceptedResultIds).toEqual([A]);
+    });
+  });
 });

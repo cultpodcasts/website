@@ -3,7 +3,8 @@
 <div class="hero-desc__wrap" [class.is-expanded]="expanded()">
   <p class="hero-desc__text" #desc [id]="descId()" [class.is-clamped]="clamped()" [class.is-expanded]="expanded()"
     [style.height.px]="expandDescPx()" [style.max-height.px]="expandDescPx()"
-    [attr.tabindex]="expanded() ? 0 : null">{{ text() }}</p>
+    [attr.tabindex]="expanded() ? 0 : null" [attr.role]="expanded() ? 'region' : null"
+    [attr.aria-label]="expanded() ? 'Description' : null">{{ text() }}</p>
   @if (showToggle()) {
   @if (!expanded()) {
   <span class="hero-desc__fade" aria-hidden="true"></span>

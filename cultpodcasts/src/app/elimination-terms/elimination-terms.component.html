@@ -13,8 +13,9 @@
 
   <p id="elimination-note" class="terms-note">
     When a podcast is indexed, an episode that matches a term is dropped: its title or description contains the term
-    (case-insensitive). Adding a term does not remove episodes that are already indexed. Each service picks up a
-    change the next time it starts.
+    (case-insensitive). Indexing also marks recent stored episodes that match a term as removed, for podcasts, TV
+    shows and news, and deleting the term does not restore them. Each service picks up a change the next time it
+    starts.
   </p>
 
   <form class="add-row" (submit)="$event.preventDefault(); add()">

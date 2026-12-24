@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
@@ -48,7 +48,7 @@ const REASONS: Record<PodcastMergeReason, string> = {
   SameTargetAsAnother: 'Another episode matches the same one.'
 };
 
-/** Stops a lookup when the curator closes the same-name picker. */
+/** Stops a lookup when the curator closes the same-name picker, types again or closes the dialog. */
 class Cancelled extends Error {}
 
 /**
@@ -93,15 +93,20 @@ export class PodcastMergePreviewDialogComponent {
   protected readonly postStateCount = computed(() => (this.preview()?.episodes ?? []).filter(e => e.hasPostState).length);
 
   private queryVersion = 0;
+  /** Bumped by a new preview, a new query and closing the dialog: an older lookup is dropped. */
+  private loadVersion = 0;
 
   constructor() {
     this.suggestions.preload();
+    inject(DestroyRef).onDestroy(() => this.loadVersion++);
   }
 
   protected async onQuery(value: string): Promise<void> {
     this.sourceText.set(value);
     this.error.set(null);
     this.preview.set(null);
+    this.loadVersion++;
+    this.isLoading.set(false);
     const text = value.trim();
     const version = ++this.queryVersion;
     const found = text.length < 2 || isGuidText(text) ? [] : await this.suggestions.suggest(text, 10, 'podcast');
@@ -115,32 +120,45 @@ export class PodcastMergePreviewDialogComponent {
     if (!source || this.isLoading()) {
       return;
     }
+    const version = ++this.loadVersion;
     this.isLoading.set(true);
     this.error.set(null);
     this.preview.set(null);
     try {
-      const target = await this.find(this.data.podcastName, 'Choose the podcast to keep');
-      const other = await this.find(source, 'Choose the podcast to merge in');
+      const target = await this.find(this.data.podcastName, 'Choose the podcast to keep', version);
+      const other = await this.find(source, 'Choose the podcast to merge in', version);
       if (target.id === other.id) {
         this.error.set('That is the same podcast.');
         return;
       }
-      this.preview.set(await firstValueFrom(this.merges.get(target.id!, other.id!)));
+      const result = await firstValueFrom(this.merges.get(target.id!, other.id!));
+      if (version === this.loadVersion) {
+        this.preview.set(result);
+      }
     } catch (error) {
-      if (!(error instanceof Cancelled)) {
+      if (version === this.loadVersion && !(error instanceof Cancelled)) {
         console.error(error);
         this.error.set(previewErrorMessage(error));
       }
     } finally {
-      this.isLoading.set(false);
+      if (version === this.loadVersion) {
+        this.isLoading.set(false);
+      }
     }
   }
 
   /** The podcast for a name or id; a shared name (409 with ids) opens the picker. */
-  private async find(identifier: string, pickerTitle: string): Promise<Podcast> {
+  private async find(identifier: string, pickerTitle: string, version: number): Promise<Podcast> {
+    const current = <T>(value: T): T => {
+      if (version !== this.loadVersion) {
+        throw new Cancelled();
+      }
+      return value;
+    };
     try {
-      return await firstValueFrom(this.curation.getPodcast(identifier));
+      return current(await firstValueFrom(this.curation.getPodcast(identifier)));
     } catch (error) {
+      current(undefined);
       if (!(error instanceof HttpErrorResponse)) {
         throw error;
       }
@@ -150,11 +168,13 @@ export class PodcastMergePreviewDialogComponent {
       }
       const outcome = await resolveAmbiguousEditRows<Podcast>(
         ids,
-        id => firstValueFrom(this.curation.getPodcast(id)),
+        // A stale row fails the set, so the picker never opens for an abandoned lookup.
+        async id => current(await firstValueFrom(this.curation.getPodcast(id))),
         this.dialog,
         identifier,
         { toCandidate: ambiguousCandidateFromPodcast, title: pickerTitle, itemNounPlural: 'podcasts' }
       );
+      current(undefined);
       if (outcome.kind === 'cancelled') {
         throw new Cancelled();
       }
@@ -170,8 +190,9 @@ export function previewErrorMessage(error: unknown): string {
   if (!(error instanceof HttpErrorResponse)) {
     return error instanceof Error ? error.message : 'The preview could not be loaded.';
   }
+  // Only a refused request carries a message written for the curator; other bodies read "Error" or "Forbidden".
   const message = (error.error as { error?: unknown } | null)?.error;
-  if (typeof message === 'string' && message) {
+  if ((error.status === 400 || error.status === 404) && typeof message === 'string' && message) {
     return message;
   }
   if (error.status === 401 || error.status === 403) {

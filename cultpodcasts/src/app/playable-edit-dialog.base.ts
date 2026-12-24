@@ -118,7 +118,17 @@ export abstract class PlayableEditDialogBase<TDto extends PlayableFieldsDto, TCh
   }
 
   close(): void {
-    this.dialogRef.close({ closed: true });
+    this.dialogRef.close(this.closedResult());
+  }
+
+  /** What Close answers; a dialog that has already written something says so. */
+  protected closedResult(): EditPlayableDialogResponse {
+    return { closed: true };
+  }
+
+  /** What a Submit with nothing changed answers. */
+  protected unchangedResult(): EditPlayableDialogResponse {
+    return { noChange: true, parentName: this.parentName() };
   }
 
   /** After episode Look up PATCHes blank show ids, keep local parent id state in sync. */
@@ -139,7 +149,7 @@ export abstract class PlayableEditDialogBase<TDto extends PlayableFieldsDto, TCh
     }
     const changes = this.changes(this.original, form.getRawValue());
     if (Object.keys(changes).length === 0) {
-      this.dialogRef.close({ noChange: true, parentName: this.parentName() });
+      this.dialogRef.close(this.unchangedResult());
       return;
     }
     this.isSaving.set(true);

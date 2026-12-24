@@ -76,7 +76,8 @@
             <p class="billboard__desc" #heroDesc [id]="descId"
               [class.is-expanded]="descExpanded()"
               [style.height.px]="descLayout()?.descPx ?? null"
-              [attr.tabindex]="descExpanded() ? 0 : null">{{ featuredDesc() }}</p>
+              [attr.tabindex]="descExpanded() ? 0 : null" [attr.role]="descExpanded() ? 'region' : null"
+              [attr.aria-label]="descExpanded() ? 'Description' : null">{{ featuredDesc() }}</p>
             @if (showDescToggle()) {
             @if (!descExpanded()) {
             <span class="billboard__desc-fade" aria-hidden="true"></span>
