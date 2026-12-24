@@ -7,7 +7,8 @@
   <header class="list-header">
     <h1 class="page-title">X posting order</h1>
     @if (!isLoading() && !loadError()) {
-    <span class="order-count" id="order-count">{{ items().length }} of {{ limit }}</span>
+    <span class="order-count" id="order-count">{{ items().length }} eligible</span>
+    <span class="order-mode" id="order-mode">{{ isDefaultOrder() ? 'Default order' : hasStoredOrder() ? 'Saved order' : 'New order' }}</span>
     }
     @if (dirty()) {
     <span class="order-dirty" id="dirty">Unsaved changes</span>
@@ -15,34 +16,14 @@
   </header>
 
   <p id="order-note" class="order-note">
-    The first item is posted to X first when the daily budget is spent. An item that is no longer eligible (already
-    tweeted, or too old) is rejected on save: remove it. An empty order uses the default ranking. Ids are the
-    episode ids.
+    Posting takes items from the top while the daily budget lasts. Heroes always go first. Items released after you save
+    go behind the ones you arranged.
   </p>
-
-  <form class="add-row" (submit)="$event.preventDefault(); add()">
-    <mat-form-field class="grow" subscriptSizing="dynamic">
-      <mat-label>Add by id</mat-label>
-      <input matInput id="item-id" type="text" autocomplete="off" [ngModel]="newId()" (ngModelChange)="newId.set($event)"
-        name="id" aria-describedby="add-reason">
-    </mat-form-field>
-    <mat-form-field subscriptSizing="dynamic">
-      <mat-label>Kind</mat-label>
-      <mat-select id="item-kind" [ngModel]="newKind()" (ngModelChange)="newKind.set($event)" name="kind">
-        @for (kind of kinds; track kind) {
-        <mat-option [value]="kind">{{ kind }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-    <button matButton="filled" type="submit" id="add-item" [disabled]="!!addBlocked()" disabledInteractive
-      [class.is-blocked]="addBlocked()">Add</button>
-  </form>
-  @if (addBlocked(); as reason) {
-  @if (newId().trim() || isWorking() || isLoading() || loadError()) {
-  <p id="add-reason" class="reason" role="status">{{ reason }}</p>
-  } @else {
-  <p id="add-reason" class="reason reason--idle">{{ reason }}</p>
+  @if (staleCount() > 0) {
+  <p id="stale" class="reason" role="status">{{ staleCount() }} saved item(s) are no longer eligible. Posting skips them, and the next save leaves them out.</p>
   }
+  @if (items().length > limit) {
+  <p class="reason">A saved order holds the first {{ limit }} items.</p>
   }
 
   @if (loadError(); as message) {
@@ -50,27 +31,31 @@
   <button matButton="filled" type="button" id="retry" (click)="load()">Try again</button>
   } @else if (!isLoading()) {
   @if (items().length === 0) {
-  <p id="empty" class="order-empty">No order is set: the default ranking applies.</p>
+  <p id="empty" class="order-empty">Nothing is eligible for an X post now.</p>
   } @else {
   <ol class="order-list" aria-label="X posting order" cdkDropList (cdkDropListDropped)="drop($event)">
-    @for (entry of items(); track entry.id; let i = $index; let first = $first; let last = $last) {
-    <li class="order-row" [class.is-rejected]="isRejected(entry)" cdkDrag cdkDragLockAxis="y">
+    @for (entry of items(); track entry.id; let i = $index) {
+    <li class="order-row" [attr.data-id]="entry.id" [class.is-rejected]="isRejected(entry)" cdkDrag cdkDragLockAxis="y">
       <mat-icon class="material-symbols-outlined drag-handle" cdkDragHandle aria-hidden="true">drag_indicator</mat-icon>
       <span class="rank">{{ i + 1 }}</span>
-      <span class="kind">{{ entry.kind }}</span>
-      <code class="item-id">{{ entry.id }}</code>
+      <span class="item">
+        <span class="item-title">{{ entry.title }}</span>
+        <span class="item-meta">{{ entry.parentName }} · {{ entry.kind }} · {{ ukDateTime(entry.release) }}</span>
+      </span>
+      @if (entry.reason === 'Hero') {
+      <span class="chip hero">Hero</span>
+      }
+      @if (isDefaultOrder()) {
+      <span class="chip budget" [class.over]="!entry.fitsTodaysBudget">{{ entry.fitsTodaysBudget ? 'Fits today’s budget' : 'Over today’s budget' }}</span>
+      }
       <span class="row-actions">
-        <button matIconButton type="button" class="move-up" [attr.aria-label]="'Move ' + entry.id + ' up'"
-          [disabled]="first || !!busyReason()" disabledInteractive (click)="move(i, i - 1)">
+        <button matIconButton type="button" class="move-up" [attr.aria-label]="'Move ' + entry.title + ' up'"
+          [disabled]="!canMove(i, -1)" disabledInteractive (click)="move(i, i - 1)">
           <mat-icon class="material-symbols-outlined">arrow_upward</mat-icon>
         </button>
-        <button matIconButton type="button" class="move-down" [attr.aria-label]="'Move ' + entry.id + ' down'"
-          [disabled]="last || !!busyReason()" disabledInteractive (click)="move(i, i + 1)">
+        <button matIconButton type="button" class="move-down" [attr.aria-label]="'Move ' + entry.title + ' down'"
+          [disabled]="!canMove(i, 1)" disabledInteractive (click)="move(i, i + 1)">
           <mat-icon class="material-symbols-outlined">arrow_downward</mat-icon>
-        </button>
-        <button matIconButton type="button" class="remove-item" [attr.aria-label]="'Remove ' + entry.id"
-          [disabled]="!!busyReason()" disabledInteractive (click)="removeAt(i)">
-          <mat-icon class="material-symbols-outlined">delete</mat-icon>
         </button>
       </span>
       @if (isRejected(entry)) {
@@ -93,7 +78,7 @@
       [class.is-blocked]="saveBlocked()" (click)="save()">Save order</button>
     <button matButton type="button" id="discard" [disabled]="!dirty() || !!busyReason()" disabledInteractive
       (click)="discard()">Discard changes</button>
-    <button matButton type="button" id="clear" [disabled]="items().length === 0 || !!busyReason()" disabledInteractive
+    <button matButton type="button" id="clear" [disabled]="!hasStoredOrder() || !!busyReason()" disabledInteractive
       (click)="clear()">Clear order</button>
   </div>
   @if (saveBlocked(); as reason) {
