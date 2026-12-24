@@ -36,9 +36,14 @@ export class SignedOutQueueComponent implements OnInit {
   protected readonly hasMore = signal(false);
   protected readonly hidden = signal(true);
   protected readonly isWorking = signal(false);
+  protected readonly isLoading = signal(false);
   protected readonly loadError = signal<string | null>(null);
   protected readonly rowError = signal<{ id: number; message: string } | null>(null);
   protected readonly ukDateTime = ukDateTime;
+
+  private pagesLoaded = 0;
+  /** Only the newest read may change the list: an older one still in flight is dropped. */
+  private latestRead = 0;
 
   private readonly _tabBusy = (bindTabBusy(this.isWorking), true);
 
@@ -52,28 +57,65 @@ export class SignedOutQueueComponent implements OnInit {
     return /^https?:\/\//i.test(url);
   }
 
-  async load(before?: number): Promise<void> {
+  /** Reads from the newest link, as many pages as are already loaded, and replaces the rows. */
+  load(): Promise<void> {
+    const wanted = Math.max(this.pagesLoaded, 1);
+    return this.read(async () => {
+      let rows: SignedOutSubmission[] = [];
+      let pages = 0;
+      let hasMore = false;
+      do {
+        const page = await firstValueFrom(this.queue.list(rows.at(-1)?.id));
+        rows = [...rows, ...(page?.submissions ?? [])];
+        hasMore = page?.hasMore ?? false;
+        pages++;
+      } while (pages < wanted && hasMore);
+      return { rows, hasMore, pages };
+    });
+  }
+
+  loadMore(): void {
+    const loaded = this.rows();
+    const last = loaded.at(-1);
+    if (!last || this.isLoading() || this.isWorking()) {
+      return;
+    }
+    const pages = this.pagesLoaded + 1;
+    void this.read(async () => {
+      const page = await firstValueFrom(this.queue.list(last.id));
+      return { rows: [...loaded, ...(page?.submissions ?? [])], hasMore: page?.hasMore ?? false, pages };
+    });
+  }
+
+  private async read(
+    fetch: () => Promise<{ rows: SignedOutSubmission[]; hasMore: boolean; pages: number }>
+  ): Promise<void> {
+    const read = ++this.latestRead;
+    this.isLoading.set(true);
     this.loadError.set(null);
     try {
-      const page = await firstValueFrom(this.queue.list(before));
-      const submissions = page?.submissions ?? [];
-      this.rows.update(rows => before === undefined ? submissions : [...rows, ...submissions]);
-      this.hasMore.set(page?.hasMore ?? false);
+      const { rows, hasMore, pages } = await fetch();
+      if (read !== this.latestRead) {
+        return;
+      }
+      this.pagesLoaded = pages;
+      this.rows.set(rows);
+      this.hasMore.set(hasMore);
       this.hidden.set(false);
     } catch (error) {
+      if (read !== this.latestRead) {
+        return;
+      }
       console.error(error);
       const status = error instanceof HttpErrorResponse ? error.status : 0;
       this.hidden.set(status === 404);
       if (status !== 404) {
         this.loadError.set(status === 503 ? UNAVAILABLE : 'The signed-out queue could not be loaded.');
       }
-    }
-  }
-
-  loadMore(): void {
-    const last = this.rows().at(-1);
-    if (last) {
-      void this.load(last.id);
+    } finally {
+      if (read === this.latestRead) {
+        this.isLoading.set(false);
+      }
     }
   }
 

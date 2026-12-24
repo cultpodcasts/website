@@ -2,10 +2,10 @@ import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
 import { SignedOutQueueComponent } from './signed-out-queue.component';
-import { SignedOutQueueService, SignedOutSubmission } from './signed-out-queue.service';
+import { SignedOutQueueService, SignedOutSubmission, SignedOutSubmissionList } from './signed-out-queue.service';
 
 /** Website #825 (Api#353): the signed-out queue on /pending and "Promote to pending". */
 describe('SignedOutQueueComponent', () => {
@@ -157,5 +157,101 @@ describe('SignedOutQueueComponent', () => {
     expect(service.list).toHaveBeenLastCalledWith(8);
     expect(rows()).toHaveLength(3);
     expect(q('button.load-more')).toBeNull();
+  });
+
+  const loadMore = () => q('button.load-more') as HTMLButtonElement;
+  const retry = () => q('button.retry') as HTMLButtonElement;
+  const ids = () => rows().map(r => Number(r.dataset['submissionId']));
+
+  it('a second Load more while the first is pending reads and appends the page once', async () => {
+    service.list.mockReturnValue(page([row(9), row(8)], true));
+    await create();
+    const pending = new Subject<SignedOutSubmissionList>();
+    service.list.mockReturnValue(pending);
+
+    loadMore().click();
+    loadMore().click();
+    await settle();
+    expect(loadMore().disabled).toBe(true);
+    loadMore().click();
+    pending.next({ submissions: [row(7)], hasMore: true });
+    pending.complete();
+    await settle();
+
+    expect(service.list).toHaveBeenCalledTimes(2);
+    expect(ids()).toEqual([9, 8, 7]);
+    expect(loadMore().disabled).toBe(false);
+  });
+
+  it('drops a Load more page that arrives after a promote re-read the queue', async () => {
+    service.list.mockReturnValue(page([row(9), row(8)], true));
+    service.promote.mockReturnValue(answer({ outcome: 'AlreadyPromoted' }));
+    await create();
+    const older = new Subject<SignedOutSubmissionList>();
+    service.list.mockReturnValue(older);
+    loadMore().click();
+    await settle();
+    service.list.mockReturnValue(page([row(8)], true));
+
+    await promote();
+    older.next({ submissions: [row(7)], hasMore: false });
+    older.complete();
+    await settle();
+
+    expect(ids()).toEqual([8]);
+    expect(loadMore().disabled).toBe(false);
+  });
+
+  it('a promote re-reads as many pages as were loaded', async () => {
+    service.list.mockReturnValue(page([row(9), row(8)], true));
+    service.promote.mockReturnValue(answer({ outcome: 'AlreadyPromoted' }));
+    await create();
+    service.list.mockReturnValue(page([row(7), row(6)], true));
+    loadMore().click();
+    await settle();
+    service.list.mockClear();
+    service.list.mockImplementation((before?: number) =>
+      before === undefined ? page([row(8), row(7)], true) : page([row(6), row(5)], true));
+
+    await promote();
+
+    expect(service.list.mock.calls).toEqual([[undefined], [7]]);
+    expect(ids()).toEqual([8, 7, 6, 5]);
+    expect(loadMore()).not.toBeNull();
+  });
+
+  it('the re-read stops early when the queue has fewer pages than were loaded', async () => {
+    service.list.mockReturnValue(page([row(9)], true));
+    service.promote.mockReturnValue(answer({ outcome: 'AlreadyPromoted' }));
+    await create();
+    service.list.mockReturnValue(page([row(8)]));
+    loadMore().click();
+    await settle();
+    service.list.mockClear();
+
+    await promote();
+
+    expect(service.list).toHaveBeenCalledTimes(1);
+    expect(ids()).toEqual([8]);
+  });
+
+  it('while Try again is reading, offers no second read and does not call the queue empty', async () => {
+    service.list.mockReturnValue(fail(503));
+    await create();
+    const pending = new Subject<SignedOutSubmissionList>();
+    service.list.mockReturnValue(pending);
+    service.list.mockClear();
+
+    retry().click();
+    await settle();
+
+    expect(service.list).toHaveBeenCalledTimes(1);
+    expect(retry()).toBeNull();
+    expect(q('.signed-out__empty')).toBeNull();
+    pending.next({ submissions: [row(9)], hasMore: false });
+    pending.complete();
+    await settle();
+    expect(q('[role="alert"]')).toBeNull();
+    expect(ids()).toEqual([9]);
   });
 });

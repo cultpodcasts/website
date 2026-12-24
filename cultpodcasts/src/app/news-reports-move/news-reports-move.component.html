@@ -16,7 +16,7 @@
     <p class="news-reports-organisation">News organisation: <strong>{{ org.name || 'Unknown' }}</strong></p>
     <p class="news-reports-help" [id]="uid + '-help'">
         Moving keeps the same reports: ids, links, post state and hero star stay with them. Only the news show changes.
-        If any report is not found or would duplicate a video in the target, nothing is moved.
+        If any report is not found or cannot be moved, nothing is moved.
     </p>
     <mat-form-field class="news-reports-field">
         <mat-label>Move to show</mat-label>

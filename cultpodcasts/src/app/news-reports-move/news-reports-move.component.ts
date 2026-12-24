@@ -19,13 +19,17 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import type { NewsReportNewsShowMoveResponse, NewsShowDto } from '@cultpodcasts/contracts';
-import { Observable } from 'rxjs';
+import { catchError, map, mergeMap, Observable, of, Subject } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CurationSubmitService } from '../curation-submit.service';
 
 let nextId = 0;
 
 /** The API accepts 1-500 report ids per request. */
 export const maxReportsPerMove = 500;
+
+/** At most this many `GET newsreport/{id}` reads run at once. */
+export const maxConcurrentReportReads = 8;
 
 export interface SelectedNewsReport {
   id: string;
@@ -34,7 +38,9 @@ export interface SelectedNewsReport {
 
 type Organisation = { id: string; name: string };
 type Outcome = 'moved' | 'already' | 'notFound' | 'conflict' | 'untouched';
-type LastCommand = { kind: 'move'; showId: string; showName: string } | { kind: 'clear' };
+type Command = { kind: 'move'; showId: string; showName: string } | { kind: 'clear' };
+/** A command with the reports it was sent for: Retry, the outcome lines and the re-read use these, not the live selection. */
+type LastCommand = Command & { reports: readonly SelectedNewsReport[] };
 
 /**
  * Move several selected news reports to one news show of their organisation, or return them to the desk
@@ -58,7 +64,10 @@ export class NewsReportsMoveComponent {
   /** Emits the accepted (202) command outcome so the host can re-GET the reports and prune its selection. */
   readonly changed = output<NewsReportNewsShowMoveResponse>();
 
-  /** Ids the host should re-GET after an unfinished (500) move, which may have written some of them. */
+  /** True from the POST until it is answered, so the host can hold the selection still. */
+  readonly sending = output<boolean>();
+
+  /** Ids the host should re-GET after an unfinished (500 or no answer) move, which may have written some of them. */
   readonly refetch = output<string[]>();
   /** The curator dismissed the panel. */
   readonly closed = output<void>();
@@ -71,6 +80,7 @@ export class NewsReportsMoveComponent {
   /** Organisation per report id; `null` when it could not be read. Absent while being read. */
   private readonly organisationOf = signal<Record<string, Organisation | null>>({});
   private readonly requested = new Set<string>();
+  private readonly reportReads = new Subject<string>();
   protected readonly shows = signal<NewsShowDto[]>([]);
   protected readonly isLoadingShows = signal(false);
   protected readonly showsFailed = signal(false);
@@ -133,6 +143,22 @@ export class NewsReportsMoveComponent {
   private loadedShowsFor: string | null = null;
 
   constructor() {
+    this.reportReads.pipe(
+      mergeMap((reportId) => this.curation.getNewsReport(reportId).pipe(
+        map((dto) => ({
+          reportId,
+          organisation: dto?.newsOrganisationId
+            ? { id: dto.newsOrganisationId, name: dto.newsOrganisationName ?? '' }
+            : null
+        })),
+        catchError((e: unknown) => {
+          console.error(e);
+          return of({ reportId, organisation: null });
+        })
+      ), maxConcurrentReportReads),
+      takeUntilDestroyed()
+    ).subscribe(({ reportId, organisation }) =>
+      this.organisationOf.update((m) => ({ ...m, [reportId]: organisation })));
     effect(() => {
       const missing = this.reports().filter((r) => !this.requested.has(r.id));
       untracked(() => missing.forEach((r) => this.resolve(r.id)));
@@ -149,18 +175,7 @@ export class NewsReportsMoveComponent {
 
   private resolve(reportId: string): void {
     this.requested.add(reportId);
-    this.curation.getNewsReport(reportId).subscribe({
-      next: (dto) => this.organisationOf.update((m) => ({
-        ...m,
-        [reportId]: dto?.newsOrganisationId
-          ? { id: dto.newsOrganisationId, name: dto.newsOrganisationName ?? '' }
-          : null
-      })),
-      error: (e: unknown) => {
-        console.error(e);
-        this.organisationOf.update((m) => ({ ...m, [reportId]: null }));
-      }
-    });
+    this.reportReads.next(reportId);
   }
 
   private loadShows(organisationId: string): void {
@@ -174,7 +189,8 @@ export class NewsReportsMoveComponent {
         if (this.loadedShowsFor !== organisationId) {
           return;
         }
-        this.shows.set(shows ?? []);
+        // The API refuses a removed show as a target.
+        this.shows.set((shows ?? []).filter((s) => !s.removed));
         this.isLoadingShows.set(false);
       },
       error: (e: unknown) => {
@@ -203,18 +219,18 @@ export class NewsReportsMoveComponent {
     if (!show || !this.canMove()) {
       return;
     }
-    this.send({ kind: 'move', showId, showName: show.name });
+    this.send({ kind: 'move', showId, showName: show.name, reports: [...this.reports()] });
   }
 
   protected returnToDesk(): void {
     if (!this.canReturn()) {
       return;
     }
-    this.send({ kind: 'clear' });
+    this.send({ kind: 'clear', reports: [...this.reports()] });
   }
 
   protected retry(): void {
-    if (this.last && this.ready() && !this.busy()) {
+    if (this.last && !this.busy()) {
       this.send(this.last);
     }
   }
@@ -225,21 +241,24 @@ export class NewsReportsMoveComponent {
     }
     this.last = command;
     this.isSending.set(true);
+    this.sending.emit(true);
     this.summary.set('');
     this.error.set('');
     this.lines.set([]);
     this.canRetry.set(false);
-    const request = { reportIds: this.reports().map((r) => r.id) };
+    const request = { reportIds: command.reports.map((r) => r.id) };
     const call: Observable<HttpResponse<NewsReportNewsShowMoveResponse>> = command.kind === 'move'
       ? this.curation.postNewsReportsToNewsShow(command.showId, request)
       : this.curation.postNewsReportsClearNewsShow(request);
     call.subscribe({
       next: (resp) => {
         this.isSending.set(false);
+        this.sending.emit(false);
         this.onAccepted(command, resp.body);
       },
       error: (e: unknown) => {
         this.isSending.set(false);
+        this.sending.emit(false);
         this.onRefused(command, e);
       }
     });
@@ -252,7 +271,7 @@ export class NewsReportsMoveComponent {
   private describe(command: LastCommand, outcome: Partial<NewsReportNewsShowMoveResponse> | null, refused: boolean) {
     const target = this.target(command, outcome);
     const has = (list: string[] | null | undefined, id: string) => !!list?.includes(id);
-    return this.reports().map((r) => {
+    return command.reports.map((r) => {
       let kind: Outcome;
       let text: string;
       if (has(outcome?.notFoundReportIds, r.id)) {
@@ -261,8 +280,8 @@ export class NewsReportsMoveComponent {
       } else if (has(outcome?.conflictReportIds, r.id)) {
         kind = 'conflict';
         text = command.kind === 'move'
-          ? `cannot move to ${target}: it already has a report with the same video.`
-          : 'cannot return to the desk: the desk already has a report with the same video.';
+          ? `cannot move to ${target}.`
+          : 'cannot return to the desk.';
       } else if (has(outcome?.alreadyMovedReportIds, r.id)) {
         kind = 'already';
         text = `was already on ${target}.`;
@@ -307,26 +326,31 @@ export class NewsReportsMoveComponent {
     const apiMessage = (outcome?.error || outcome?.message || (typeof body === 'string' ? body : '') || '').trim();
     const notFound = outcome?.notFoundReportIds?.length ?? 0;
     const conflict = outcome?.conflictReportIds?.length ?? 0;
+    const written = (outcome?.movedReportIds?.length ?? 0) + (outcome?.alreadyMovedReportIds?.length ?? 0);
+    // A 500 or a lost response may have written some reports.
+    const unfinished = !http || http.status === 0 || http.status === 500;
     let message: string;
-    if (notFound > 0 || conflict > 0) {
-      message = `Nothing was moved: ${notFound > 0 ? `${notFound} not found` : ''}${notFound > 0 && conflict > 0 ? ', ' : ''}${conflict > 0 ? `${conflict} would duplicate a video` : ''}. The whole batch was refused. Clear the listed reports from the selection and send again.`;
-      if (apiMessage && outcome?.retryable) {
-        message = `${apiMessage} Nothing was moved.`;
-      }
+    if (http?.status === 500) {
+      message = `${apiMessage || 'The move did not finish.'} Send it again to resume.`;
+    } else if (notFound > 0 || conflict > 0) {
+      const counts = [notFound > 0 ? `${notFound} not found` : '', conflict > 0 ? `${conflict} cannot be moved` : '']
+        .filter(Boolean).join(', ');
+      const headline = apiMessage || `Nothing was moved: ${counts}.`;
+      message = outcome?.retryable
+        ? `${headline}${apiMessage ? ' Nothing was moved.' : ''}`
+        : `${headline} The whole batch was refused. Clear the listed reports from the selection and send again.`;
     } else if (http?.status === 400) {
       message = apiMessage || 'The request was not valid. Nothing was changed.';
-    } else if (http?.status === 500) {
-      message = `${apiMessage || 'The move did not finish.'} Send it again to resume.`;
     } else {
       message = apiMessage || 'The move failed. Nothing was confirmed.';
     }
-    this.lines.set(notFound > 0 || conflict > 0 ? this.describe(command, outcome, true) : []);
+    this.lines.set(notFound > 0 || conflict > 0 || written > 0 ? this.describe(command, outcome, !unfinished) : []);
     this.error.set(message);
-    this.canRetry.set(outcome?.retryable === true || http?.status === 500 || !http || http.status === 0);
+    this.canRetry.set(outcome?.retryable === true || unfinished);
     this.focusOutcome();
-    if (http?.status === 500) {
-      // A move that did not finish may have written some reports: the host re-GETs what it shows.
-      this.refetch.emit(this.reports().map((r) => r.id));
+    if (unfinished) {
+      // The host re-GETs what it shows.
+      this.refetch.emit(command.reports.map((r) => r.id));
     }
   }
 

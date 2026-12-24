@@ -21,7 +21,7 @@
             (dragover)="onDragOver($event)"
             (dragleave)="onDragLeave()"
             (drop)="onDrop($event)"></textarea>
-        <mat-hint>Paste or drop curator/API episode URLs (collapsed to ids) GUIDs or compact ids — spaces, commas or new lines</mat-hint>
+        <mat-hint>Paste or drop curator/API episode URLs (collapsed to ids), GUIDs or compact ids — spaces, commas or new lines</mat-hint>
     </mat-form-field>
     @if (blockReason(); as reason) {
     <p class="error block-reason" role="alert">{{ reason }}</p>

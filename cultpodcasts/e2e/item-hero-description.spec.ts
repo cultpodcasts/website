@@ -232,6 +232,7 @@ test.describe("item page hero description (#703)", () => {
 				expect(Math.abs((await heroTop()) - collapsedTop), `hero top moved after resizing to ${width}`).toBeLessThanOrEqual(1);
 			}
 		});
+
 		test(`${item.name}: medium text expands in full (no inner scroll)`, async ({ page }) => {
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await openItem(page, item, MEDIUM_DESC);

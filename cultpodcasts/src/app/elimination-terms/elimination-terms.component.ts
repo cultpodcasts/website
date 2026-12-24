@@ -90,15 +90,24 @@ export class EliminationTermsComponent implements OnInit {
     }
     const raw = this.input().trim();
     const stored = normaliseEliminationTerm(raw);
+    const confirmed = await this.confirm('Add elimination term',
+      `Add “${stored}”? Any episode whose title or description contains it, including inside longer words, is affected.`);
+    // Checked again: the list or a command can have changed while the question was open.
+    if (!confirmed || this.addBlocked()) {
+      return;
+    }
     this.isWorking.set(true);
     try {
-      await firstValueFrom(this.service.add(raw));
-      await this.reload();
+      try {
+        await firstValueFrom(this.service.add(raw));
+      } catch (error) {
+        console.error(error);
+        this.snackBar.open(eliminationTermErrorMessage(this.statusOf(error), 'add'), 'Ok', { duration: 8000 });
+        await this.reloadQuietly();
+        return;
+      }
       this.input.set('');
       this.snackBar.open(`Added “${stored}”.`, 'Ok', { duration: 5000 });
-    } catch (error) {
-      console.error(error);
-      this.snackBar.open(eliminationTermErrorMessage(this.statusOf(error), 'add'), 'Ok', { duration: 8000 });
       await this.reloadQuietly();
     } finally {
       this.isWorking.set(false);
@@ -109,39 +118,39 @@ export class EliminationTermsComponent implements OnInit {
     if (this.removeBlocked()) {
       return;
     }
-    const ref = this.dialog.open(ConfirmComponent, {
-      data: {
-        title: 'Remove elimination term',
-        question: `Remove “${term}”? Episodes whose title or description contains it will no longer be dropped when a podcast is indexed.`
-      },
-      disableClose: true,
-      autoFocus: true
-    });
-    if ((await firstValueFrom(ref.afterClosed()))?.result !== true) {
+    const confirmed = await this.confirm('Remove elimination term',
+      `Remove “${term}”? Episodes whose title or description contains it will no longer be dropped when a podcast is indexed.`);
+    if (!confirmed) {
       return;
     }
     this.isWorking.set(true);
     try {
-      await firstValueFrom(this.service.remove(term));
-      await this.reload();
+      try {
+        await firstValueFrom(this.service.remove(term));
+      } catch (error) {
+        console.error(error);
+        this.snackBar.open(eliminationTermErrorMessage(this.statusOf(error), 'remove'), 'Ok', { duration: 8000 });
+        await this.reloadQuietly();
+        return;
+      }
       this.snackBar.open(`Removed “${term}”.`, 'Ok', { duration: 5000 });
-    } catch (error) {
-      console.error(error);
-      this.snackBar.open(eliminationTermErrorMessage(this.statusOf(error), 'remove'), 'Ok', { duration: 8000 });
       await this.reloadQuietly();
     } finally {
       this.isWorking.set(false);
     }
   }
 
-  private async reload(): Promise<void> {
-    this.terms.set((await firstValueFrom(this.service.list())).terms ?? []);
+  private async confirm(title: string, question: string): Promise<boolean> {
+    const ref = this.dialog.open(ConfirmComponent, { data: { title, question }, disableClose: true, autoFocus: true });
+    return (await firstValueFrom(ref.afterClosed()))?.result === true;
   }
 
-  /** After a failed command the list may have changed (409): GET it again, but keep the original error as the message. */
+  /**
+   * GET the list after a command (a 409 means it changed too). A failing GET is a load error, never a failed command.
+   */
   private async reloadQuietly(): Promise<void> {
     try {
-      await this.reload();
+      this.terms.set((await firstValueFrom(this.service.list())).terms ?? []);
     } catch (error) {
       console.error(error);
       this.loadError.set(eliminationTermErrorMessage(this.statusOf(error), 'load'));

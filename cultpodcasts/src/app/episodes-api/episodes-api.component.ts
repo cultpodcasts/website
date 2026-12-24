@@ -107,6 +107,8 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
   protected readonly selectedCount = computed(() => this.selectedReports().length);
   /** True while the moved reports are being re-read after a command. */
   protected readonly isRefreshingSelection = signal(false);
+  /** True while the bulk move is being sent: the selection must not change and the panel must stay. */
+  protected readonly isMovingReports = signal(false);
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
@@ -256,6 +258,7 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
   protected clearReportSelection(): void {
     this.selectedReportIds.set(new Set());
     this.moveOpen.set(false);
+    this.isMovingReports.set(false);
   }
 
   /**
@@ -265,20 +268,30 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
   protected async onReportsMoved(outcome: NewsReportNewsShowMoveResponse): Promise<void> {
     const done = [...(outcome.movedReportIds ?? []), ...(outcome.alreadyMovedReportIds ?? [])];
     this.isRefreshingSelection.set(true);
+    let reread: boolean[] = [];
     try {
-      await Promise.all(done.map(id => this.refreshEpisode(id)));
+      reread = await Promise.all(done.map(id => this.refreshEpisode(id)));
     } finally {
       this.isRefreshingSelection.set(false);
     }
     const next = new Set(this.selectedReportIds());
-    done.forEach(id => next.delete(id));
+    // A report whose card could not be re-read is stale: keep it ticked and say so.
+    done.filter((_, i) => reread[i]).forEach(id => next.delete(id));
+    if (reread.includes(false)) {
+      this.snackBar.open('The move was saved, but some cards could not be re-read. Press Refresh.', 'Ok', { duration: 10000 });
+    }
     // The panel stays open so the per-report outcome remains readable; the curator closes it.
     this.selectedReportIds.set(next);
   }
 
   /** An unfinished move may have written some reports: re-read them all. */
   protected async onReportsRefetch(ids: string[]): Promise<void> {
-    await Promise.all(ids.map(id => this.refreshEpisode(id)));
+    this.isRefreshingSelection.set(true);
+    try {
+      await Promise.all(ids.map(id => this.refreshEpisode(id)));
+    } finally {
+      this.isRefreshingSelection.set(false);
+    }
   }
 
   handleRequest(that: EpisodesApiComponent) {
@@ -429,12 +442,15 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
     return this.episodeUpdate.refreshPodcastCards(this.episodes, podcast, id => this.isUpdating(id) || !!this.addingGuest()[id]);
   }
 
-  async refreshEpisode(episodeId: string) {
+  /** Re-GET one card. False when the read failed and the card is left as it was. */
+  async refreshEpisode(episodeId: string): Promise<boolean> {
     try {
       const updated = await this.episodeUpdate.fetchEpisode(episodeId);
       this.episodes.set(this.episodeUpdate.replaceEpisode(this.episodes(), updated) ?? []);
+      return true;
     } catch (e) {
       console.error(e);
+      return false;
     }
   }
 

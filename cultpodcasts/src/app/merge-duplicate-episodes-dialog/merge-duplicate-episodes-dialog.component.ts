@@ -49,7 +49,9 @@ export function compactIdToGuid(token: string): string | null {
     return null;
   }
   const parsed = shortIds.parseCatalogueShortId(token);
-  return parsed && parsed.contentKind === null ? parsed.id : null;
+  // Canonical only: other 22-character ids also decode, ignoring the spare bits. This rejects most Spotify ids,
+  // not all (about 1 in 16 is already canonical); the API answers not-found for those.
+  return parsed && parsed.contentKind === null && shortIds.toCatalogueShortId(parsed.id) === token ? parsed.id : null;
 }
 
 /**

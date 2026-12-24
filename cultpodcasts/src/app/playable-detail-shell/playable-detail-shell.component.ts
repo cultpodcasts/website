@@ -538,6 +538,7 @@ export class PlayableDetailShellComponent {
   }
 
   private isBottomAnchored(billboard: HTMLElement): boolean {
+    // Writes behind the [style.align-items] binding; safe only because the value is restored before returning.
     const pinned = billboard.style.alignItems;
     billboard.style.alignItems = '';
     const anchored = getComputedStyle(billboard).alignItems === 'flex-end';

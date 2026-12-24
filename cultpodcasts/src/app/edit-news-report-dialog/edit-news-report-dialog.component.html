@@ -21,17 +21,17 @@
         <app-news-show-move class="news-show-move" [reportId]="report.id" [newsOrganisationId]="report.newsOrganisationId"
             [newsOrganisationName]="parentName()" [currentShowId]="report.newsShowId"
             [currentShowName]="report.newsShowName" [disabled]="isSaving() || isRefreshing()"
-            (changed)="onNewsShowChanged()"></app-news-show-move>
+            (sending)="isMoving.set($event)" (changed)="onNewsShowChanged()"></app-news-show-move>
         }
         <div class="catalogue-actions">
             <div class="catalogue-action">
                 <button type="button" matButton="filled" class="move-to-tv-show" aria-describedby="catalogue-hint-tv-show"
-                    [disabled]="isSaving()" (click)="moveToTvShow()">Move to TV show</button>
+                    [disabled]="isBusy()" (click)="moveToTvShow()">Move to TV show</button>
                 <p id="catalogue-hint-tv-show" class="catalogue-hint">Takes this report out of the news organisation and makes it an episode of a new or existing TV show.</p>
             </div>
             <div class="catalogue-action">
                 <button type="button" matButton="filled" class="move-to-film" aria-describedby="catalogue-hint-film"
-                    [disabled]="isSaving()" (click)="moveToFilm()">Move to film</button>
+                    [disabled]="isBusy()" (click)="moveToFilm()">Move to film</button>
                 <p id="catalogue-hint-film" class="catalogue-hint">Takes this report out of the news organisation and makes it a new film.</p>
             </div>
             <p class="catalogue-confirm-note">Each one asks you to confirm first.</p>
@@ -42,6 +42,6 @@
 
 <mat-dialog-actions>
     <app-playable-saving-status [saving]="isSaving()"></app-playable-saving-status>
-    <button matButton="text" (click)="close()" [disabled]="isSaving()">Close</button>
-    <button matButton="filled" [disabled]="!form() || !form()!.valid || isSaving()" (click)="onSubmit()">Submit</button>
+    <button matButton="text" (click)="close()" [disabled]="isBusy()">Close</button>
+    <button matButton="filled" [disabled]="!form() || !form()!.valid || isBusy()" (click)="onSubmit()">Submit</button>
 </mat-dialog-actions>
