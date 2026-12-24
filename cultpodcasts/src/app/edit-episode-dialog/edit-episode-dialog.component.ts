@@ -179,7 +179,7 @@ export class EditEpisodeDialogComponent {
 
   /** Curator: move this one episode into a new Film, then open the film page by its short id. */
   moveToFilm() {
-    if (!this.podcastId || !this.originalEpisode) {
+    if (this.isSaving() || !this.podcastId || !this.originalEpisode) {
       return;
     }
     const data: MoveEpisodeToFilmDialogData = {
@@ -204,7 +204,7 @@ export class EditEpisodeDialogComponent {
 
   /** Admin: re-parent this episode under another podcast (same shortId), then open the new podcast page. */
   moveToPodcast() {
-    if (!this.podcastId || !this.originalEpisode || !this.canMoveToPodcast()) {
+    if (this.isSaving() || !this.podcastId || !this.originalEpisode || !this.canMoveToPodcast()) {
       return;
     }
     const data: MoveEpisodeToPodcastDialogData = {
@@ -240,7 +240,7 @@ export class EditEpisodeDialogComponent {
    * Curator: merge one or more same-podcast duplicates into this episode (RPP #1471), then GET-refresh the target.
    */
   mergeDuplicates() {
-    if (!this.podcastId || !this.originalEpisode) {
+    if (this.isSaving() || !this.podcastId || !this.originalEpisode) {
       return;
     }
     const data: MergeDuplicateEpisodesDialogData = {
@@ -280,7 +280,7 @@ export class EditEpisodeDialogComponent {
 
   /** Curator: attach this one episode to a film as a trailer (creating the film if none has the name), then open the film page. */
   attachAsTrailer() {
-    if (!this.podcastId || !this.originalEpisode) {
+    if (this.isSaving() || !this.podcastId || !this.originalEpisode) {
       return;
     }
     const data: AttachTrailerDialogData = {
@@ -310,7 +310,7 @@ export class EditEpisodeDialogComponent {
    * the TV show page, which lists its trailers (RPP #1412).
    */
   attachAsTvShowTrailer() {
-    if (!this.podcastId || !this.originalEpisode) {
+    if (this.isSaving() || !this.podcastId || !this.originalEpisode) {
       return;
     }
     const data: AttachTvShowTrailerDialogData = {
@@ -337,7 +337,7 @@ export class EditEpisodeDialogComponent {
 
   /** Curator: move this one episode into an existing or new TV show, then open the TV episode page by its short id. */
   moveToTvShow() {
-    if (!this.podcastId || !this.originalEpisode) {
+    if (this.isSaving() || !this.podcastId || !this.originalEpisode) {
       return;
     }
     const data: MoveEpisodeToTvShowDialogData = {
