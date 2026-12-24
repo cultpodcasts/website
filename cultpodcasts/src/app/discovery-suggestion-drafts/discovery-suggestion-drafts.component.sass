@@ -1,0 +1,46 @@
+:host
+    display: block
+    margin-top: 8px
+    font-size: 0.82rem
+    cursor: auto
+
+summary
+    cursor: pointer
+    color: color-mix(in srgb, var(--mat-sys-on-surface, #e8e8e8) 72%, transparent)
+
+.drafts__list
+    list-style: none
+    margin: 6px 0
+    padding: 0
+
+.draft
+    display: flex
+    flex-wrap: wrap
+    gap: 4px 8px
+    align-items: baseline
+    padding: 4px 0
+    &__subject
+        font-weight: 600
+
+.drafts__form
+    display: flex
+    flex-direction: column
+    align-items: flex-start
+    gap: 6px
+    margin-top: 6px
+    label
+        display: flex
+        flex-direction: column
+        gap: 2px
+        width: 100%
+    input,
+    textarea
+        font: inherit
+        color: inherit
+        background: transparent
+        border: 1px solid var(--mat-sys-outline-variant, #888)
+        border-radius: 4px
+        padding: 4px 6px
+    p
+        margin: 0
+        color: var(--cp-warn, #f44336)

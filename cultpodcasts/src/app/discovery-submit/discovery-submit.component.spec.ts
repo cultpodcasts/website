@@ -53,6 +53,24 @@ describe('DiscoverySubmitComponent supervised submits', () => {
     expect(getToken.mock.calls[0][0].authorizationParams.scope).toContain('curate:supervised');
   });
 
+  const suggestion = { resultId: 'r1', subject: 'Flat Earth', reason: 'why', matchedTerms: ['globe'] };
+
+  it('sends the drafted subject suggestions with the save (#822)', async () => {
+    const { component } = create();
+    const done = component.submit({ documentIds: ['d1'], resultIds: ['r1'], subjectSuggestions: [suggestion] });
+    const req = await vi.waitFor(() => http.expectOne(new URL('/discovery-curation', environment.api).toString()));
+    expect(req.request.body).toEqual({ ids: ['d1'], resultIds: ['r1'], subjectSuggestions: [suggestion] });
+    req.flush({ submissionId: 's1', status: 'Pending' }, { status: 202, statusText: 'Accepted' });
+    await done;
+  });
+
+  it('shows the Api message of a 400 on a suggestion rule', async () => {
+    const component = await submit(req => req.flush(
+      { message: 'subject must be 200 characters or fewer' }, { status: 400, statusText: 'Bad Request' }));
+    expect(component.submitState().errorMessage).toContain('subject must be 200 characters or fewer');
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it('closes with the held submission id on 202 instead of an ingest outcome', async () => {
     await submit(req => req.flush({ submissionId: 's1', status: 'Pending' }, { status: 202, statusText: 'Accepted' }));
     expect(close).toHaveBeenCalledWith(expect.objectContaining({ heldSubmissionId: 's1', endpointError: false }));
@@ -142,7 +160,7 @@ describe('DiscoverySubmitComponent supervised submits', () => {
 
   it('asks about an unsupported language before the creating post', async () => {
     const { component, openDialog } = create('continue');
-    const done = component.submit({ documentIds: ['d1'], resultIds: ['r1'] });
+    const done = component.submit({ documentIds: ['d1'], resultIds: ['r1'], subjectSuggestions: [suggestion] });
     const probe = await vi.waitFor(() => http.expectOne(new URL('/discovery-curation', environment.api).toString()));
     expect(openDialog).not.toHaveBeenCalled();
     probe.flush({
@@ -161,7 +179,8 @@ describe('DiscoverySubmitComponent supervised submits', () => {
     expect(creating.request.body).toEqual({
       ids: ['d1'],
       resultIds: ['r1'],
-      languageDecisions: { r1: 'continue' }
+      languageDecisions: { r1: 'continue' },
+      subjectSuggestions: [suggestion]
     });
     creating.flush({ message: 'Success', errorsOccurred: false, results: [] });
     await done;

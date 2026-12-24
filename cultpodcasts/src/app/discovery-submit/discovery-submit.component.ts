@@ -70,6 +70,7 @@ export class DiscoverySubmitComponent {
   public async submit(data: DiscoverySubmit) {
     let headers: HttpHeaders | undefined;
     let resultIds = data.resultIds;
+    const suggestions = data.subjectSuggestions?.length ? { subjectSuggestions: data.subjectSuggestions } : {};
     try {
       var token = await firstValueFrom(this.auth.authService.getAccessTokenSilently({
         authorizationParams: {
@@ -91,7 +92,7 @@ export class DiscoverySubmitComponent {
       var resp = await firstValueFrom<HttpResponse<SubmitDiscoveryResponse | DiscoverySubmissionHeld>>(
         this.http.post<SubmitDiscoveryResponse | DiscoverySubmissionHeld>(
           endpoint,
-          { ids: data.documentIds, resultIds },
+          { ids: data.documentIds, resultIds, ...suggestions },
           { headers: headers, observe: "response" }
         ));
       if (resp.status === 200) {
@@ -108,7 +109,7 @@ export class DiscoverySubmitComponent {
           resp = await firstValueFrom<HttpResponse<SubmitDiscoveryResponse | DiscoverySubmissionHeld>>(
             this.http.post<SubmitDiscoveryResponse | DiscoverySubmissionHeld>(
               endpoint,
-              { ids: data.documentIds, resultIds, languageDecisions },
+              { ids: data.documentIds, resultIds, languageDecisions, ...suggestions },
               { headers: headers, observe: "response" }
             ));
         }
@@ -131,6 +132,7 @@ export class DiscoverySubmitComponent {
               {
                 ids: data.documentIds,
                 resultIds,
+                ...suggestions,
                 ...(languageDecisions ? { languageDecisions } : {}),
                 kindDecisions,
                 ...(selectedKindKeys && Object.keys(selectedKindKeys).length > 0 ? { selectedKindKeys } : {})
@@ -157,6 +159,7 @@ export class DiscoverySubmitComponent {
               {
                 ids: data.documentIds,
                 resultIds,
+                ...suggestions,
                 ...(languageDecisions ? { languageDecisions } : {}),
                 ...(kindDecisions ? { kindDecisions } : {}),
                 ...(selectedKindKeys && Object.keys(selectedKindKeys).length > 0 ? { selectedKindKeys } : {}),
