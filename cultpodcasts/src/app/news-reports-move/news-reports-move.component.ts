@@ -19,13 +19,17 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import type { NewsReportNewsShowMoveResponse, NewsShowDto } from '@cultpodcasts/contracts';
-import { Observable } from 'rxjs';
+import { catchError, map, mergeMap, Observable, of, Subject } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CurationSubmitService } from '../curation-submit.service';
 
 let nextId = 0;
 
 /** The API accepts 1-500 report ids per request. */
 export const maxReportsPerMove = 500;
+
+/** At most this many `GET newsreport/{id}` reads run at once. */
+export const maxConcurrentReportReads = 8;
 
 export interface SelectedNewsReport {
   id: string;
@@ -76,6 +80,7 @@ export class NewsReportsMoveComponent {
   /** Organisation per report id; `null` when it could not be read. Absent while being read. */
   private readonly organisationOf = signal<Record<string, Organisation | null>>({});
   private readonly requested = new Set<string>();
+  private readonly reportReads = new Subject<string>();
   protected readonly shows = signal<NewsShowDto[]>([]);
   protected readonly isLoadingShows = signal(false);
   protected readonly showsFailed = signal(false);
@@ -138,6 +143,22 @@ export class NewsReportsMoveComponent {
   private loadedShowsFor: string | null = null;
 
   constructor() {
+    this.reportReads.pipe(
+      mergeMap((reportId) => this.curation.getNewsReport(reportId).pipe(
+        map((dto) => ({
+          reportId,
+          organisation: dto?.newsOrganisationId
+            ? { id: dto.newsOrganisationId, name: dto.newsOrganisationName ?? '' }
+            : null
+        })),
+        catchError((e: unknown) => {
+          console.error(e);
+          return of({ reportId, organisation: null });
+        })
+      ), maxConcurrentReportReads),
+      takeUntilDestroyed()
+    ).subscribe(({ reportId, organisation }) =>
+      this.organisationOf.update((m) => ({ ...m, [reportId]: organisation })));
     effect(() => {
       const missing = this.reports().filter((r) => !this.requested.has(r.id));
       untracked(() => missing.forEach((r) => this.resolve(r.id)));
@@ -154,18 +175,7 @@ export class NewsReportsMoveComponent {
 
   private resolve(reportId: string): void {
     this.requested.add(reportId);
-    this.curation.getNewsReport(reportId).subscribe({
-      next: (dto) => this.organisationOf.update((m) => ({
-        ...m,
-        [reportId]: dto?.newsOrganisationId
-          ? { id: dto.newsOrganisationId, name: dto.newsOrganisationName ?? '' }
-          : null
-      })),
-      error: (e: unknown) => {
-        console.error(e);
-        this.organisationOf.update((m) => ({ ...m, [reportId]: null }));
-      }
-    });
+    this.reportReads.next(reportId);
   }
 
   private loadShows(organisationId: string): void {

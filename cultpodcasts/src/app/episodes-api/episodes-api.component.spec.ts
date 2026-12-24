@@ -337,6 +337,107 @@ describe('EpisodesApiComponent (embedded)', () => {
     });
   });
 
+  describe('bulk news report move, host wiring (website #838)', () => {
+    const org = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const show = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    const report = (id: string) => ({
+      id, title: `Synthetic ${id}`, contentKind: 'NewsReport', parentName: 'Synthetic Desk', duration: '0:05:00', subjects: [],
+      release: '2026-01-02T00:00:00Z',
+    });
+    const move = { targetNewsShowId: show, targetNewsShowName: 'Morning Show', movedReportIds: ['n1'], alreadyMovedReportIds: [], notFoundReportIds: [], conflictReportIds: [] };
+    type Fixture = ReturnType<typeof TestBed.createComponent<EpisodesApiComponent>>;
+
+    async function settle(fixture: Fixture) {
+      for (let i = 0; i < 5; i++) {
+        await flushTicks();
+        fixture.detectChanges();
+      }
+    }
+    const el = (fixture: Fixture) => fixture.nativeElement as HTMLElement;
+    const button = (fixture: Fixture, selector: string) => el(fixture).querySelector<HTMLButtonElement>(selector);
+    const toolbarButton = (fixture: Fixture, label: string) =>
+      Array.from(el(fixture).querySelectorAll('button')).find(b => b.textContent?.trim() === label);
+    const checkboxes = (fixture: Fixture) => Array.from(el(fixture).querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+
+    /** Loads the ids (those in `failing` answer 500), ticks the first card, opens the panel and leaves the move POST pending. */
+    async function startMove(ids: string[], failing: string[] = []) {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const fixture = TestBed.createComponent(EpisodesApiComponent);
+      fixture.componentRef.setInput('episodeIds', ids);
+      fixture.componentRef.setInput('embedded', true);
+      await settle(fixture);
+      for (const req of episodeReqs()) {
+        const id = req.request.url.split('/').pop()!;
+        if (failing.includes(id)) {
+          req.flush({}, { status: 500, statusText: 'Server Error' });
+        } else {
+          req.flush(report(id));
+        }
+      }
+      await settle(fixture);
+      checkboxes(fixture)[0].click();
+      await settle(fixture);
+      button(fixture, '.open-news-reports-move')!.click();
+      await settle(fixture);
+      http.expectOne(r => r.url.endsWith('/newsreport/n1')).flush({ id: 'n1', newsOrganisationId: org, newsOrganisationName: 'Synthetic Desk' });
+      await settle(fixture);
+      http.expectOne(r => r.url.endsWith(`/newsorganisation/${org}/shows`)).flush([{ id: show, name: 'Morning Show' }]);
+      await settle(fixture);
+      const select = el(fixture).querySelector<HTMLSelectElement>('select.news-reports-select')!;
+      select.value = show;
+      select.dispatchEvent(new Event('change'));
+      await settle(fixture);
+      button(fixture, '.move-reports-to-news-show')!.click();
+      await settle(fixture);
+      const post = http.expectOne(r => r.method === 'POST' && r.url.endsWith(`/newsshow/${show}/reports/move`));
+      return { fixture, post };
+    }
+
+    it('holds the card checkboxes, both bar buttons and Refresh while the move is being sent, then releases them', async () => {
+      const { fixture, post } = await startMove(['n1', 'n2']);
+      const held = () => [
+        ...checkboxes(fixture).map(c => c.disabled),
+        button(fixture, '.open-news-reports-move')!.disabled,
+        button(fixture, '.clear-news-reports-selection')!.disabled,
+        toolbarButton(fixture, 'Refresh')!.disabled,
+      ];
+      expect(held()).toEqual([true, true, true, true, true]);
+
+      post.flush({ ...move, movedReportIds: [], notFoundReportIds: ['n1'] }, { status: 202, statusText: 'Accepted' });
+      await settle(fixture);
+
+      expect(held()).toEqual([false, false, false, false, false]);
+    });
+
+    it('holds Try again while the move is being sent', async () => {
+      const { fixture, post } = await startMove(['n1', 'n2'], ['n2']);
+      expect(toolbarButton(fixture, 'Try again')!.disabled).toBe(true);
+      post.flush({ ...move, movedReportIds: [] }, { status: 202, statusText: 'Accepted' });
+      await settle(fixture);
+      expect(toolbarButton(fixture, 'Try again')!.disabled).toBe(false);
+    });
+
+    it('unticks a moved report once its card is re-read', async () => {
+      const { fixture, post } = await startMove(['n1']);
+      post.flush(move, { status: 202, statusText: 'Accepted' });
+      await settle(fixture);
+      episodeReqs()[0].flush(report('n1'));
+      await settle(fixture);
+      expect(checkboxes(fixture)[0].checked).toBe(false);
+      expect(snackBar.open).not.toHaveBeenCalled();
+    });
+
+    it('keeps a moved report ticked and says so when its card cannot be re-read', async () => {
+      const { fixture, post } = await startMove(['n1']);
+      post.flush(move, { status: 202, statusText: 'Accepted' });
+      await settle(fixture);
+      episodeReqs()[0].flush({}, { status: 500, statusText: 'Server Error' });
+      await settle(fixture);
+      expect(checkboxes(fixture)[0].checked).toBe(true);
+      expect(snackBar.open).toHaveBeenCalledWith('The move was saved, but some cards could not be re-read. Press Refresh.', 'Ok', { duration: 10000 });
+    });
+  });
+
   describe('after an edit-podcast save', () => {
     const podId = '11111111-1111-4111-8111-111111111111';
     const otherPodId = '22222222-2222-4222-8222-222222222222';

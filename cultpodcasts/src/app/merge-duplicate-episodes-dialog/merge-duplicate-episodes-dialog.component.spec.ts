@@ -125,7 +125,7 @@ describe('compact (base64url) site episode ids (website#810)', () => {
     expect(sourceEpisodeIdsFromText('not-an-id', targetId).ids).toEqual([]);
   });
 
-  it('rejects a Spotify episode id, 22 characters but not a canonical compact id, and says why', () => {
+  it('rejects a 22-character Spotify episode id that is not a canonical compact id (most are not), and says why', () => {
     const spotifyShaped = '4rOoJ6Egrf8K2IrywzwOMk';
     expect(compactIdToGuid(spotifyShaped)).toBeNull();
     expect(sourceEpisodeIdsFromText(spotifyShaped, targetId).ids).toEqual([]);

@@ -309,6 +309,27 @@ describe('NewsReportsMoveComponent', () => {
     TestBed.inject(HttpTestingController).expectNone((r) => r.url.includes('/shows'));
   });
 
+  it('reads at most 8 report organisations at once, and the rest as those are answered', async () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ id: `id-${i}`, title: `T${i}` }));
+    fixture = TestBed.createComponent(NewsReportsMoveComponent);
+    fixture.componentRef.setInput('reports', many);
+    fixture.detectChanges();
+    await settle();
+    const http = TestBed.inject(HttpTestingController);
+    const pending = () => http.match((r) => r.url.includes('/newsreport/'));
+    const answer = (req: TestRequest) => req.flush({ newsOrganisationId: orgA, newsOrganisationName: 'The Desk' });
+    let batch = pending();
+    const sizes: number[] = [];
+    while (batch.length > 0) {
+      sizes.push(batch.length);
+      batch.forEach(answer);
+      await settle();
+      batch = pending();
+    }
+    expect(sizes).toEqual([8, 8, 4]);
+    (await expectSoon(api(`/newsorganisation/${orgA}/shows`), 'GET')).flush(shows);
+  });
+
   it('Close asks the host to dismiss the panel', async () => {
     await open();
     const closed = vi.fn();

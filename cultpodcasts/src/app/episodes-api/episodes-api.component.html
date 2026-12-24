@@ -53,7 +53,7 @@
     <ng-container>
         <p id="error">An error occurred.</p>
         <div id="cta-button">
-            <button mat-flat-button color="primary" (click)="refresh()">Try again</button>
+            <button mat-flat-button color="primary" type="button" [disabled]="isMovingReports()" (click)="refresh()">Try again</button>
         </div>
     </ng-container>
     }

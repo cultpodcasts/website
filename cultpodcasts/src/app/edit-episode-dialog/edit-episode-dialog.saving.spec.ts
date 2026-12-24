@@ -89,8 +89,16 @@ describe('EditEpisodeDialogComponent keep-list check saving guard', () => {
   const known = { youTubeId: 'known1', url: 'https://www.youtube.com/watch?v=known1', title: 'Known', channelName: 'Chan' };
   const unseen = { ...known, youTubeId: 'unseen1', url: 'https://www.youtube.com/watch?v=unseen1' };
   const settle = async () => { for (let i = 0; i < 10; i++) { await Promise.resolve(); } };
+  let errorParagraph: HTMLElement;
+  // Stands in for the template: the error paragraph exists only once the view is re-rendered.
+  const detectChanges = vi.fn(() => document.body.appendChild(errorParagraph));
+
+  afterEach(() => errorParagraph.remove());
 
   beforeEach(() => {
+    errorParagraph = document.createElement('p');
+    errorParagraph.id = 'submit-error';
+    errorParagraph.tabIndex = -1;
     getToken = vi.fn(() => of('test-token'));
     httpGet = vi.fn(() => of({ additionalYouTube: [known] }));
     sendClosed = new Subject();
@@ -102,7 +110,7 @@ describe('EditEpisodeDialogComponent keep-list check saving guard', () => {
       { close: vi.fn() } as unknown as MatDialogRef<EditEpisodeDialogComponent, any>,
       { podcastIdentifier: 'Synthetic Podcast', episodeId },
       { open } as unknown as MatDialog,
-      { markForCheck: vi.fn() } as unknown as ChangeDetectorRef,
+      { markForCheck: vi.fn(), detectChanges } as unknown as ChangeDetectorRef,
       { navigate: vi.fn() } as unknown as Router,
       { open: vi.fn() } as unknown as MatSnackBar);
     component.podcastId = podcastId;
@@ -133,6 +141,7 @@ describe('EditEpisodeDialogComponent keep-list check saving guard', () => {
     await settle();
     expect(component.isSaving()).toBe(false);
     expect(component.submitError()).toBe(staleYouTubeAlternatesMessage(1, 'episode'));
+    expect(document.activeElement).toBe(errorParagraph);
     expect(open).not.toHaveBeenCalled();
   });
 
@@ -140,6 +149,7 @@ describe('EditEpisodeDialogComponent keep-list check saving guard', () => {
     getToken.mockReturnValue(throwError(() => new Error('no token')));
     component.onSubmit();
     await settle();
+    expect(document.activeElement).toBe(errorParagraph);
     expect(component.isSaving()).toBe(false);
     expect(component.submitError()).toBe('Could not check additional YouTube uploads before saving');
     expect(open).not.toHaveBeenCalled();

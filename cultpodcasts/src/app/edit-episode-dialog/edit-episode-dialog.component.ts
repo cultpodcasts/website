@@ -462,20 +462,24 @@ export class EditEpisodeDialogComponent {
       const latest = await firstValueFrom(this.http.get<ApiEpisode>(episodeEndpoint, { headers }));
       const added = (latest.additionalYouTube ?? []).filter(item => !known.has(item.youTubeId));
       if (added.length > 0) {
-        this.submitError.set(staleYouTubeAlternatesMessage(added.length, 'episode'));
-        this.isSaving.set(false);
-        this.cdr.markForCheck();
+        this.showKeepListError(staleYouTubeAlternatesMessage(added.length, 'episode'));
         return;
       }
     } catch (e) {
       console.error(e);
-      this.submitError.set('Could not check additional YouTube uploads before saving');
-      this.isSaving.set(false);
-      this.cdr.markForCheck();
+      this.showKeepListError('Could not check additional YouTube uploads before saving');
       return;
     }
     this.submitError.set('');
     this.send(this.originalEpisode?.podcastId!, this.episodeId, changes);
+  }
+
+  /** Submit was disabled during the check, so focus fell out of the dialog: render the error and land on it. */
+  private showKeepListError(message: string): void {
+    this.submitError.set(message);
+    this.isSaving.set(false);
+    this.cdr.detectChanges();
+    document.getElementById('submit-error')?.focus();
   }
 
   send(podcastId: string, episodeId: string, changes: EpisodePost) {
