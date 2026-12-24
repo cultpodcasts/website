@@ -117,3 +117,105 @@ test.describe("discovery subject suggestions", () => {
 		await expect(page.locator(".suggestion__remove")).toHaveCount(0);
 	});
 });
+
+/** Website #822: a supervised agent drafts suggestions on /discovery; Save sends them and a 400 keeps them. */
+test.describe("discovery subject suggestions on /discovery", () => {
+	const DOC = "44444444-4444-4444-8444-444444444444";
+
+	async function fakeDiscovery(page: Page): Promise<unknown[]> {
+		const posts: unknown[] = [];
+		const session: { selectedResultIds: string[]; rev: number } = { selectedResultIds: [], rev: 0 };
+		const snapshot = () => ({
+			includedDocumentIds: [DOC], pendingDocumentIds: [], votesByResultId: {}, presence: {},
+			updatedAt: "2026-10-11T10:00:00Z", ...session
+		});
+		await page.route("**/*", async (route) => {
+			const request = route.request();
+			if (request.url().startsWith(appOrigin)) {
+				await route.continue();
+				return;
+			}
+			const path = new URL(request.url()).pathname;
+			const method = request.method();
+			if (method === "OPTIONS") {
+				await route.fulfill({ status: 204 });
+				return;
+			}
+			if (path === "/discovery-curation/holds") {
+				await json(route, { count: 0, holds: [] });
+				return;
+			}
+			if (path.startsWith("/discovery-curation/session")) {
+				if (path.endsWith("/vote")) {
+					const vote = request.postDataJSON() as { resultId: string; selected: boolean };
+					session.selectedResultIds = vote.selected ? [vote.resultId] : [];
+					session.rev++;
+				}
+				await json(route, snapshot());
+				return;
+			}
+			if (path === "/discovery-curation" && method === "GET") {
+				await json(route, {
+					ids: [DOC], hiddenCount: 0, awaitingReview: [],
+					results: [{
+						id: RESULT, urls: {}, episodeName: "Synthetic Episode", showName: "Synthetic Show", episodeDescription: "d",
+						released: "2026-10-01T10:00:00Z", subjects: [], enrichedTimeFromApple: false, enrichedUrlFromSpotify: false,
+						matchingPodcasts: null, acceptProbability: 0.7, autoHidden: false
+					}]
+				});
+				return;
+			}
+			if (path === "/discovery-curation" && method === "POST") {
+				posts.push(request.postDataJSON());
+				if (posts.length === 1) {
+					await json(route, { message: "reason must be 1000 characters or fewer" }, 400);
+				} else {
+					await json(route, { submissionId: SUBMISSION, status: "Pending" }, 202);
+				}
+				return;
+			}
+			await json(route, {});
+		});
+		return posts;
+	}
+
+	test("a supervised curator adds and removes suggestions; a 400 keeps them and the resend carries them", async ({ page }) => {
+		await signIn(page, ["SupervisedCurator"]);
+		const posts = await fakeDiscovery(page);
+		await page.goto("/discovery");
+		const card = page.locator(`mat-card[data-id="${RESULT}"]`);
+		await card.getByText("Suggest a subject").click();
+		for (const subject of ["Flat Earth", "Wrong One"]) {
+			await card.getByLabel("Subject", { exact: true }).fill(subject);
+			await card.getByLabel("Reason").fill("The show is about it.");
+			await card.getByLabel("Matched terms").fill("flat earth, globe");
+			await card.getByRole("button", { name: "Add suggestion" }).click();
+		}
+		await card.getByRole("button", { name: "Remove suggestion Wrong One" }).click();
+		await expect(card).not.toHaveClass(/selected/);
+		await card.getByText("Synthetic Episode").click();
+		await expect(card).toHaveClass(/selected/);
+
+		await page.locator(".curator-toolbar__save").click();
+		await expect(page.locator("mat-dialog-container").getByRole("alert")).toContainText("1000 characters or fewer");
+		await page.locator("mat-dialog-container").getByRole("button", { name: "Close" }).click();
+		await expect(card.locator(".draft__subject")).toHaveText("Flat Earth");
+
+		await page.locator(".curator-toolbar__save").click();
+		// The 400's snackbar can still be on screen beside this one.
+		await expect(page.locator("simple-snack-bar").filter({ hasText: "Submitted for review" })).toBeVisible();
+		const expected = {
+			ids: [DOC], resultIds: [RESULT],
+			subjectSuggestions: [{ resultId: RESULT, subject: "Flat Earth", reason: "The show is about it.", matchedTerms: ["flat earth", "globe"] }]
+		};
+		expect(posts).toEqual([expected, expected]);
+	});
+
+	test("a full curator sees no suggestion form", async ({ page }) => {
+		await signIn(page, ["Curator"]);
+		await fakeDiscovery(page);
+		await page.goto("/discovery");
+		await expect(page.locator(`mat-card[data-id="${RESULT}"]`)).toBeVisible();
+		await expect(page.getByText("Suggest a subject")).toHaveCount(0);
+	});
+});

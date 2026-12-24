@@ -24,7 +24,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { DiscoveryAwaitingReview } from '../discovery-supervision/discovery-supervision.models';
 import { DiscoverySubmissionsService } from '../discovery-supervision/discovery-submissions.service';
-import { ADMIN_ROLE, canSeeSubmissions, describeSubmissionError, isSupervisorRole } from '../discovery-supervision/discovery-supervision';
+import { ADMIN_ROLE, canSeeSubmissions, describeSubmissionError, isSupervisorRole, SUPERVISED_CURATOR_ROLE } from '../discovery-supervision/discovery-supervision';
 import { banFailureMessage, BannedChannel, matchesBannedChannel, saveResultIds } from '../discovery-ban';
 import { DiscoveryBanService } from '../discovery-ban.service';
 import { DiscoveryCurationSessionService } from '../discovery-curation-session.service';
@@ -37,6 +37,8 @@ import {
 import { DiscoverySubmitOutcomeState } from '../discovery-submit-outcome-state.enum';
 import { discoveryStagedMessage, stagedDiscoveryIds } from '../pending-submissions.util';
 import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
+import { DiscoverySuggestionDraftsComponent } from '../discovery-suggestion-drafts/discovery-suggestion-drafts.component';
+import { SuggestionDraftStore } from '../discovery-suggestion-drafts/suggestion-draft.store';
 
 const likelyMatchThreshold = 0.5;
 const autoHiddenThreshold = 0.05;
@@ -55,6 +57,7 @@ function sameIdSet(a: string[], b: string[]): boolean {
     MatProgressBarModule,
     DiscoveryItemComponent,
     DiscoveryIdentityHoldsComponent,
+    DiscoverySuggestionDraftsComponent,
     MatButtonToggleModule,
     MatButtonModule,
     MatBadgeModule,
@@ -63,7 +66,8 @@ function sameIdSet(a: string[], b: string[]): boolean {
   ],
   templateUrl: './discovery-api.component.html',
   styleUrl: './discovery-api.component.sass',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [SuggestionDraftStore]
 })
 export class DiscoveryApiComponent implements AfterViewInit {
   @ViewChild('curatorToolbar', { static: false }) curatorToolbar: ElementRef<HTMLElement> | undefined;
@@ -97,6 +101,9 @@ export class DiscoveryApiComponent implements AfterViewInit {
   protected readonly roles = toSignal(inject(AuthServiceWrapper).roles, { initialValue: [] as string[] });
   protected readonly isAdmin = () => this.roles().includes(ADMIN_ROLE);
   protected readonly isSupervisor = () => isSupervisorRole(this.roles());
+  /** `curate:supervised`: Save is held for review and may carry subject suggestions (website #822). */
+  protected readonly isSupervisedCurator = () => this.roles().includes(SUPERVISED_CURATOR_ROLE);
+  private readonly suggestionDrafts = inject(SuggestionDraftStore);
   protected readonly canSeeSubmissions = () => canSeeSubmissions(this.roles());
   protected readonly pendingDocumentCount = () => this.session.snapshot()?.pendingDocumentIds.length ?? 0;
 
@@ -263,9 +270,11 @@ export class DiscoveryApiComponent implements AfterViewInit {
     const hiddenNote = this.hiddenCount() > 0
       ? ` ${this.hiddenCount()} auto-hidden item(s) will also be rejected.`
       : '';
+    const unadded = this.unaddedSuggestionWarning();
+    const unaddedNote = unadded ? ` ${unadded}.` : '';
     let dialogRef = this.dialog.open(ConfirmComponent, {
       data: {
-        question: `Are you sure you want to close without accepting any episodes? All ${this.visibleResults().length} visible result(s) will be rejected.${hiddenNote}`,
+        question: `Are you sure you want to close without accepting any episodes? All ${this.visibleResults().length} visible result(s) will be rejected.${hiddenNote}${unaddedNote}`,
         title: 'Confirm Close'
       },
       disableClose: true,
@@ -295,6 +304,10 @@ export class DiscoveryApiComponent implements AfterViewInit {
     if (pendingDocs > 0) {
       parts.push(`${pendingDocs} newer report(s) will be left for later`);
     }
+    const unadded = this.unaddedSuggestionWarning();
+    if (unadded) {
+      parts.push(unadded);
+    }
     // Skip only when there is nothing to warn about — including pending newer reports
     // when every visible item is already selected.
     if (parts.length === 0) {
@@ -323,6 +336,9 @@ export class DiscoveryApiComponent implements AfterViewInit {
     this.submittedSubject.next(true);
 
     const submittedResultIds = this.acceptedResultIds();
+    const subjectSuggestions = this.isSupervisedCurator()
+      ? this.suggestionDrafts.payload(this.suggestibleResultIds())
+      : [];
     const dialog = this.dialog
       .open<DiscoverySubmitComponent, any, SubmitDiscoveryState>(DiscoverySubmitComponent, { disableClose: true, autoFocus: true });
     dialog
@@ -336,6 +352,7 @@ export class DiscoveryApiComponent implements AfterViewInit {
           }
           this.displaySave.set(false);
           this.submitted.set(true);
+          this.suggestionDrafts.clear();
           this.submittedSubject.next(true);
           this.selectedIds.set([]);
           this.loadResults(false);
@@ -382,6 +399,7 @@ export class DiscoveryApiComponent implements AfterViewInit {
           if (accepted > 0 && incomplete === 0) {
             this.displaySave.set(false);
             this.submitted.set(true);
+            this.suggestionDrafts.clear();
             this.submittedSubject.next(true);
             this.selectedIds.set([]);
             void this.session.clearVotes(
@@ -439,6 +457,7 @@ export class DiscoveryApiComponent implements AfterViewInit {
           }
           this.displaySave.set(false);
           this.submitted.set(true);
+          this.suggestionDrafts.clear();
           this.submittedSubject.next(this.submitted());
           void this.session.clearVotes(submittedResultIds);
           this.selectedIds.set([]);
@@ -452,7 +471,8 @@ export class DiscoveryApiComponent implements AfterViewInit {
       });
     await dialog.componentInstance.submit({
       documentIds: this.documentIds(),
-      resultIds: submittedResultIds
+      resultIds: submittedResultIds,
+      ...(subjectSuggestions.length ? { subjectSuggestions } : {})
     });
   }
 
@@ -487,6 +507,15 @@ export class DiscoveryApiComponent implements AfterViewInit {
 
   acceptedResultIds(): string[] {
     return saveResultIds(this.results() ?? [], this.selectedIds(), this.bannedChannels());
+  }
+
+  private suggestibleResultIds(): string[] {
+    return (this.results() ?? []).filter(x => !this.matchesBanned(x)).map(x => x.id);
+  }
+
+  private unaddedSuggestionWarning(): string {
+    const count = this.isSupervisedCurator() ? this.suggestionDrafts.unaddedCount(this.suggestibleResultIds()) : 0;
+    return count > 0 ? `${count} typed subject suggestion(s) not added will not be sent` : '';
   }
 
   private matchesBanned(result: DiscoveryResult): boolean {

@@ -1,0 +1,37 @@
+@let added = store.addedFor(resultId());
+@let typed = store.typedFor(resultId());
+<details class="drafts" [open]="opened() || added.length > 0 || !!(typed.subject || typed.reason || typed.matchedTerms)"
+    (toggle)="onToggle($event)">
+    <summary>Suggest a subject@if (added.length) { ({{added.length}} to send)}</summary>
+    @if (added.length) {
+    <ul class="drafts__list">
+        @for (draft of added; track $index) {
+        <li class="draft">
+            <span class="draft__subject">{{draft.subject}}</span>
+            <span class="draft__reason">{{draft.reason}}</span>
+            @if (draft.matchedTerms.length) {
+            <span class="draft__terms">Matched: {{draft.matchedTerms.join(', ')}}</span>
+            }
+            <button type="button" class="draft__remove" [attr.aria-label]="'Remove suggestion ' + draft.subject"
+                (click)="store.remove(resultId(), $index)">Remove</button>
+        </li>
+        }
+    </ul>
+    }
+    <form class="drafts__form" novalidate (submit)="add($event)">
+        <label>Subject
+            <input type="text" name="subject" autocomplete="off" [value]="typed.subject" (input)="type('subject', $event)">
+        </label>
+        <label>Reason
+            <textarea name="reason" rows="2" [value]="typed.reason" (input)="type('reason', $event)"></textarea>
+        </label>
+        <label>Matched terms (comma-separated, optional)
+            <input type="text" name="matchedTerms" autocomplete="off" [value]="typed.matchedTerms"
+                (input)="type('matchedTerms', $event)">
+        </label>
+        <button type="submit">Add suggestion</button>
+        @if (incomplete()) {
+        <p role="alert">Enter a subject and a reason.</p>
+        }
+    </form>
+</details>
