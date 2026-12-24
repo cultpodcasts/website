@@ -22,6 +22,7 @@ import {
   bulkOutcomeRows,
   bulkSummary,
   canAddAllHighConfidence,
+  canSeeSignedOutQueue,
   canSeeSubmitter,
   guessLabel,
   highConfidenceCandidates,
@@ -36,6 +37,7 @@ import {
 } from '../pending-submissions.util';
 import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
 import { StagedSubmissionService } from '../staged-submission.service';
+import { SignedOutQueueComponent } from '../signed-out-queue/signed-out-queue.component';
 
 type RowPanel = { id: string; kind: 'discard' | 'return' };
 
@@ -55,7 +57,8 @@ type RowPanel = { id: string; kind: 'discard' | 'return' };
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatProgressBarModule
+    MatProgressBarModule,
+    SignedOutQueueComponent
   ],
   templateUrl: './pending-submissions.component.html',
   styleUrl: './pending-submissions.component.sass',
@@ -89,6 +92,7 @@ export class PendingSubmissionsComponent implements OnInit {
   protected readonly rows = computed(() => activePendingItems(this.items()));
   protected readonly isSubmitterView = computed(() => isSubmitterOnly(this.roles()));
   protected readonly showSubmitter = computed(() => canSeeSubmitter(this.roles()));
+  protected readonly showSignedOutQueue = computed(() => canSeeSignedOutQueue(this.roles()));
   protected readonly canBulk = computed(() => canAddAllHighConfidence(this.roles(), this.rows()));
   protected readonly bulkCount = computed(() => highConfidenceCandidates(this.rows()).length);
   protected readonly canConfirmReason = computed(() => this.reasonValue().trim().length > 0);
@@ -206,7 +210,7 @@ export class PendingSubmissionsComponent implements OnInit {
     }
   }
 
-  private async reloadQuietly(): Promise<void> {
+  protected async reloadQuietly(): Promise<void> {
     try {
       this.items.set(await firstValueFrom(this.staged.list()));
     } catch (error) {

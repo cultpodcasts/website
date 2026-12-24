@@ -56,6 +56,11 @@ export function isFullCurator(roles: readonly string[]): boolean {
   return roles.includes(CURATOR_ROLE) && !roles.includes(SUPERVISED_CURATOR_ROLE);
 }
 
+/** The signed-out queue (Api#353) needs `curate`, which supervised curators hold too. */
+export function canSeeSignedOutQueue(roles: readonly string[]): boolean {
+  return roles.includes(CURATOR_ROLE) || roles.includes(SUPERVISED_CURATOR_ROLE);
+}
+
 /** True when a Submitter is the only staged-submission role the caller holds, so they see only their own items. */
 export function isSubmitterOnly(roles: readonly string[]): boolean {
   return roles.includes(SUBMITTER_ROLE)

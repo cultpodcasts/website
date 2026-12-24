@@ -10,6 +10,7 @@ import { StagedSubmissionLauncher } from '../staged-submission-launcher.service'
 import { StagedSubmissionService } from '../staged-submission.service';
 import { stagedIds } from '../submit-url-contract';
 import { PendingSubmissionsComponent } from './pending-submissions.component';
+import { SignedOutQueueService } from '../signed-out-queue/signed-out-queue.service';
 
 function stagedItem(over: Partial<StagedSubmissionDto> = {}): StagedSubmissionDto {
   return {
@@ -86,12 +87,19 @@ describe('PendingSubmissionsComponent', () => {
         provideZonelessChangeDetection(),
         { provide: AuthServiceWrapper, useFactory: () => ({ roles: roleStream }) },
         { provide: StagedSubmissionService, useValue: service },
+        { provide: SignedOutQueueService, useValue: { list: () => of({ submissions: [], hasMore: false }), promote: vi.fn() } },
         { provide: StagedSubmissionLauncher, useValue: launcher },
         { provide: MatDialog, useValue: { open: confirm } },
         { provide: MatSnackBar, useValue: { open: snack } }
       ]
     });
   });
+
+  it.each([['Curator', true], ['SupervisedCurator', true], ['Submitter', false], ['Supervisor', false]])(
+    'the signed-out queue is shown to curate holders only (%s)', async (role, shown) => {
+      await create([role as string], []);
+      expect(q('app-signed-out-queue') !== null).toBe(shown);
+    });
 
   it('lists each waiting item with its URL, guess, source, created and expires in UK time, and Resume and Discard', async () => {
     await create(['Curator'], [stagedItem(), stagedItem({ id: 'x', state: 'Committed' })]);

@@ -1,6 +1,6 @@
 import { expect, Page, test } from "@playwright/test";
 import { stagedConflictMessage, submitUrlUrls } from "../src/app/submit-url-contract";
-import { blockUnfakedApi, fakeApi, firstId, openPending, rowFor, rows, secondId, signIn, stagedItem, thirdId, youTubeUrl } from "./pending-submissions-fake";
+import { blockUnfakedApi, fakeApi, firstId, json, openPending, rowFor, rows, secondId, signIn, stagedItem, thirdId, youTubeUrl } from "./pending-submissions-fake";
 
 /**
  * Pending submissions page (website #757, RPP #1211 S14): `/pending` lists every staged item still waiting, Resume opens
@@ -294,5 +294,34 @@ test.describe("Add all high-confidence", () => {
 		await openPending(page);
 		await expect(rows(page)).toHaveCount(1);
 		await expect(page.locator("#add-all-high")).toHaveCount(0);
+	});
+});
+
+test.describe("signed-out queue", () => {
+	test("a Curator promotes a signed-out link; the Add dialog opens and both lists are fetched again", async ({ page }) => {
+		await signIn(page, ["Curator"]);
+		const sink = await fakeApi(page, { lists: [[], [stagedItem()]], items: { [firstId]: stagedItem() } });
+		let queue = [{ id: 7, url: youTubeUrl, createdAt: "2026-12-20T10:11:12.000Z" }];
+		await page.route("**/signed-out-submissions**", async (route) => {
+			const method = route.request().method();
+			if (method === "OPTIONS") {
+				await route.fulfill({ status: 204 });
+				return;
+			}
+			if (method === "POST") {
+				queue = [];
+				await json(route, { outcome: "Staged", staged: { id: firstId, kind: "NewsReport", confidence: "Medium" } });
+				return;
+			}
+			await json(route, { submissions: queue, hasMore: false });
+		});
+		await openPending(page);
+		await page.getByRole("button", { name: `Promote to pending: ${youTubeUrl}` }).click();
+		const dialog = page.locator("mat-dialog-container").filter({ has: page.getByRole("heading", { name: "Add submission" }) });
+		await expect(dialog.getByRole("textbox", { name: "Title" })).toHaveValue("Synthetic report");
+		await dialog.getByRole("button", { name: "Close" }).click();
+		await expect(rows(page)).toHaveCount(1);
+		await expect(page.locator(".signed-out-row")).toHaveCount(0);
+		expect(sink.lists).toBeGreaterThan(1);
 	});
 });
