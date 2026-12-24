@@ -49,7 +49,8 @@ export function compactIdToGuid(token: string): string | null {
     return null;
   }
   const parsed = shortIds.parseCatalogueShortId(token);
-  return parsed && parsed.contentKind === null ? parsed.id : null;
+  // Canonical only: other 22-character ids (a Spotify episode id) also decode, ignoring the spare bits.
+  return parsed && parsed.contentKind === null && shortIds.toCatalogueShortId(parsed.id) === token ? parsed.id : null;
 }
 
 /**

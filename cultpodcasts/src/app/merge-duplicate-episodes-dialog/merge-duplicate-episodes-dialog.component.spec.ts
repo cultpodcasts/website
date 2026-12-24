@@ -13,6 +13,7 @@ import {
   parseEpisodeIdsFromPaste,
   parseGuidTokens,
   rejectedTokens,
+  compactIdToGuid,
   sourceEpisodeIdsFromText,
   textFromDataTransfer
 } from './merge-duplicate-episodes-dialog.component';
@@ -124,6 +125,13 @@ describe('compact (base64url) site episode ids (website#810)', () => {
     expect(sourceEpisodeIdsFromText('not-an-id', targetId).ids).toEqual([]);
   });
 
+  it('rejects a Spotify episode id, 22 characters but not a canonical compact id, and says why', () => {
+    const spotifyShaped = '4rOoJ6Egrf8K2IrywzwOMk';
+    expect(compactIdToGuid(spotifyShaped)).toBeNull();
+    expect(sourceEpisodeIdsFromText(spotifyShaped, targetId).ids).toEqual([]);
+    expect(rejectedTokens(spotifyShaped)).toEqual([spotifyShaped]);
+  });
+
   it('refuses the target itself given as a compact id', () => {
     const own = new GuidService().toBase64(targetId);
     expect(sourceEpisodeIdsFromText(own, targetId).error).toContain('not this one');
@@ -155,6 +163,8 @@ describe('compact (base64url) site episode ids (website#810)', () => {
       expect(c.canSend()).toBe(false);
       expect(c.blockReason()).toContain('"junk"');
       c.sources.setValue(siteCompact.slice(1));
+      expect(c.blockReason()).toContain('Not an episode id');
+      c.sources.setValue('4rOoJ6Egrf8K2IrywzwOMk');
       expect(c.blockReason()).toContain('Not an episode id');
       c.sources.setValue(targetId);
       expect(c.blockReason()).toContain('not this one');
