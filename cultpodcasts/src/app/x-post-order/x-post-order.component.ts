@@ -190,7 +190,7 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
       this.snackBar.open(done, 'Ok', { duration: 5000 });
     } catch (error) {
       console.error(error);
-      this.loadError.set(xPostOrderErrorMessage(this.statusOf(error), 'load'));
+      this.loadError.set(`${done.replace(/\.$/, '')}, but the queue could not be reloaded.`);
     } finally {
       this.isWorking.set(false);
     }

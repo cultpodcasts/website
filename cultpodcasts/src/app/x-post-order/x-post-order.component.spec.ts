@@ -207,7 +207,7 @@ describe('XPostOrderComponent', () => {
     await acceptThenFailTheRead();
     confirmed = false;
 
-    expect(q('#load-error')!.textContent).toContain('could not be loaded');
+    expect(q('#load-error')!.textContent).toContain('saved, but the queue could not be reloaded');
     expect(q('#save-error')).toBeNull();
     expect(await fixture.componentInstance.canLeave()).toBe(true);
   });
@@ -220,7 +220,7 @@ describe('XPostOrderComponent', () => {
     await acceptThenFailTheRead();
     confirmed = false;
 
-    expect(q('#load-error')!.textContent).toContain('could not be loaded');
+    expect(q('#load-error')!.textContent).toContain('cleared, but the queue could not be reloaded');
     expect(await fixture.componentInstance.canLeave()).toBe(true);
   });
 });
