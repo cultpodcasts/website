@@ -14,22 +14,13 @@
     margin: 16px 0 8px
     font-size: 1.5rem
 
-.order-count, .order-empty, .order-note, .order-dirty
+.order-count, .order-empty, .order-note, .order-dirty, .order-mode
   color: var(--mat-sys-on-surface-variant, inherit)
 
 .order-note
   margin: 0 0 16px
 
-.add-row
-  display: flex
-  gap: 12px
-  align-items: flex-start
-
-.grow
-  flex: 1
-  min-width: 0
-
-.is-blocked, .remove-term[aria-disabled="true"], #add-term[aria-disabled="true"]
+.is-blocked
   opacity: 0.6
   cursor: not-allowed
 
@@ -41,31 +32,8 @@
 .reason--idle
   opacity: 0.8
 
-.preview
-  margin: 4px 0 12px
-  font-size: 0.9em
-
 .order-error
   color: var(--mat-sys-error, #b3261e)
-
-.term-row
-  display: flex
-  flex-wrap: wrap
-  align-items: center
-  gap: 4px 12px
-  padding: 4px 12px
-  border-radius: 12px
-  background: var(--mat-sys-surface-container-low, rgba(127,127,127,.06))
-  border: 1px solid var(--mat-sys-outline-variant, rgba(127,127,127,.25))
-
-.term-text
-  flex: 1 1 200px
-  min-width: 0
-  overflow-wrap: anywhere
-
-.remove-reason
-  flex-basis: 100%
-  margin: 0 0 4px
 
 .order-dirty
   font-weight: 600
@@ -97,10 +65,27 @@
   min-width: 2ch
   font-weight: 600
 
-.item-id
-  flex: 1 1 280px
+.item
+  flex: 1 1 260px
   min-width: 0
+  display: flex
+  flex-direction: column
   overflow-wrap: anywhere
+
+.item-meta
+  font-size: 13px
+  color: var(--mat-sys-on-surface-variant, inherit)
+
+.chip
+  font-size: 12px
+  font-weight: 600
+  padding: 2px 10px
+  border-radius: 999px
+  background: var(--mat-sys-secondary-container, #e8def8)
+  color: var(--mat-sys-on-secondary-container, #1d192b)
+  &.over
+    background: var(--mat-sys-error-container, #f9dedc)
+    color: var(--mat-sys-on-error-container, #410e0b)
 
 .rejected-note
   flex-basis: 100%

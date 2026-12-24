@@ -7,21 +7,29 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { XPostOrderComponent } from './x-post-order.component';
+import type { XPostQueueItem } from './x-post-order.service';
 
 const A = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const B = '3f2504e0-4f89-41d3-9a0c-0305e82c3302';
 const C = '3f2504e0-4f89-41d3-9a0c-0305e82c3303';
+const H = '3f2504e0-4f89-41d3-9a0c-0305e82c3304';
+
+const item = (id: string, over: Partial<XPostQueueItem> = {}): XPostQueueItem => ({
+  id, kind: 'Episode', title: `Title ${id.slice(-1)}`, parentName: 'Synthetic show', release: '2026-12-20T10:00:00Z',
+  reason: 'Release', fitsTodaysBudget: true, ...over
+});
 
 describe('XPostOrderComponent', () => {
   let fixture: ComponentFixture<XPostOrderComponent>;
   let http: HttpTestingController;
-  let snackBar: { open: ReturnType<typeof vi.fn> };
   let confirmed: boolean;
-  const url = new URL('/x-post-order', environment.api).toString();
+  const orderUrl = new URL('/x-post-order', environment.api).toString();
+  const queueUrl = new URL('/x-post-queue', environment.api).toString();
 
   const el = () => fixture.nativeElement as HTMLElement;
   const q = <T extends Element>(sel: string) => el().querySelector<T>(sel);
-  const ids = () => Array.from(el().querySelectorAll('.item-id')).map(e => e.textContent?.trim());
+  const ids = () => Array.from(el().querySelectorAll('.order-row')).map(e => e.getAttribute('data-id'));
+  const disabled = (sel: string, index = 0) => el().querySelectorAll(sel)[index].getAttribute('aria-disabled') === 'true';
   const click = (sel: string, index = 0) => {
     el().querySelectorAll<HTMLButtonElement>(sel)[index].click();
     fixture.detectChanges();
@@ -35,18 +43,17 @@ describe('XPostOrderComponent', () => {
     fixture.detectChanges();
   }
 
-  async function flushGet(items: { id: string; kind: string; rank: number }[], updatedUtc?: string) {
+  /** `saved` is the stored order's ids. */
+  async function flushReads(queue: XPostQueueItem[], saved: string[] = [], updatedUtc?: string) {
     await settle();
-    const req = http.expectOne(url);
-    expect(req.request.method).toBe('GET');
-    req.flush({ items, updatedUtc });
+    http.expectOne(queueUrl).flush({ items: queue });
+    http.expectOne(orderUrl).flush({ items: saved.map((id, rank) => ({ id, kind: 'Episode', rank })), updatedUtc });
     await settle();
   }
 
-  const two = [{ id: A, kind: 'Episode', rank: 0 }, { id: B, kind: 'Film', rank: 1 }];
+  const queue = () => [item(H, { reason: 'Hero' }), item(A), item(B, { kind: 'Film', fitsTodaysBudget: false }), item(C)];
 
   beforeEach(async () => {
-    snackBar = { open: vi.fn() };
     confirmed = true;
     await TestBed.configureTestingModule({
       imports: [XPostOrderComponent],
@@ -54,7 +61,7 @@ describe('XPostOrderComponent', () => {
         provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: MatSnackBar, useValue: snackBar },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
         { provide: MatDialog, useValue: { open: vi.fn().mockImplementation(() => ({ afterClosed: () => of({ result: confirmed }) })) } }
       ]
     }).compileComponents();
@@ -65,107 +72,122 @@ describe('XPostOrderComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('lists the stored order by rank', async () => {
-    await flushGet([two[1], two[0]].map((x, i) => ({ ...x, rank: i === 0 ? 1 : 0 })));
-    expect(ids()).toEqual([A, B]);
-    expect(q('#dirty')).toBeNull();
-    expect(q('#save')!.getAttribute('aria-disabled')).toBe('true');
+  it('with nothing saved shows the default order with titles, parents, hero and budget marks', async () => {
+    await flushReads(queue());
+
+    expect(ids()).toEqual([H, A, B, C]);
+    expect(q('#order-mode')!.textContent).toContain('Default order');
+    const rows = el().querySelectorAll('.order-row');
+    expect(rows[0].textContent).toContain('Title 4');
+    expect(rows[0].textContent).toContain('Synthetic show');
+    expect(rows[0].textContent).toContain('20 Dec 2026');
+    expect(rows[0].querySelector('.hero')).not.toBeNull();
+    expect(rows[2].querySelector('.budget')!.textContent).toContain('Over today');
+    expect(disabled('#clear')).toBe(true);
+    expect(disabled('#save')).toBe(true);
   });
 
-  it('shows the empty state', async () => {
-    await flushGet([]);
-    expect(q('#empty')!.textContent).toContain('No order is set');
+  it('with a saved order shows heroes, then the saved items, then the rest, with no budget marks', async () => {
+    await flushReads(queue(), [C, H, B]);
+
+    expect(ids()).toEqual([H, C, B, A]);
+    expect(q('#order-mode')!.textContent).toContain('Saved order');
+    expect(el().querySelectorAll('.budget').length).toBe(0);
+    expect(disabled('#clear')).toBe(false);
   });
 
-  it('shows a load error with a retry that re-GETs', async () => {
-    await settle();
-    http.expectOne(url).flush({}, { status: 403, statusText: 'Forbidden' });
-    await settle();
-    expect(q('#load-error')!.textContent).toContain('admin permission');
-    click('#retry');
-    await flushGet(two);
-    expect(ids()).toEqual([A, B]);
+  it('says how many saved items are no longer eligible', async () => {
+    await flushReads([item(A)], [B, A]);
+
+    expect(q('#stale')!.textContent).toContain('1 saved item');
   });
 
-  it('moves with the keyboard-accessible buttons and becomes dirty', async () => {
-    await flushGet(two);
-    click('.move-down', 0);
-    expect(ids()).toEqual([B, A]);
-    expect(q('#dirty')).not.toBeNull();
-    expect(el().querySelectorAll<HTMLButtonElement>('.move-up')[0].getAttribute('aria-disabled')).toBe('true');
+  it('reordering drops the budget marks, and a hero stays above everything else', async () => {
+    await flushReads(queue());
+    expect(disabled('.move-up', 1)).toBe(true);
+    expect(disabled('.move-down', 0)).toBe(true);
+
+    click('.move-down', 1);
+
+    expect(ids()).toEqual([H, B, A, C]);
+    expect(q('#order-mode')!.textContent).toContain('New order');
+    expect(el().querySelectorAll('.budget').length).toBe(0);
   });
 
-  it('PUTs the whole order, then GETs and binds that body', async () => {
-    await flushGet(two);
-    click('.move-down', 0);
+  it('Save PUTs the listed order, then GETs both again and binds those bodies', async () => {
+    await flushReads(queue());
+    click('.move-down', 1);
     click('#save');
     await settle();
-    const put = http.expectOne(url);
+    const put = http.expectOne(orderUrl);
     expect(put.request.method).toBe('PUT');
-    expect(put.request.body).toEqual({ items: [{ id: B, kind: 'Film' }, { id: A, kind: 'Episode' }] });
+    expect(put.request.body).toEqual({ items: [
+      { id: H, kind: 'Episode' }, { id: B, kind: 'Film' }, { id: A, kind: 'Episode' }, { id: C, kind: 'Episode' }
+    ] });
     put.flush(null, { status: 202, statusText: 'Accepted' });
-    await flushGet([{ id: B, kind: 'Film', rank: 0 }, { id: A, kind: 'Episode', rank: 1 }], '2026-12-22T10:00:00Z');
-    expect(ids()).toEqual([B, A]);
+    await flushReads(queue(), [H, B, A, C], '2026-12-22T10:00:00Z');
+    expect(ids()).toEqual([H, B, A, C]);
     expect(q('#dirty')).toBeNull();
     expect(q('#updated')!.textContent).toContain('2026-12-22');
   });
 
+  it('Clear order asks, PUTs an empty list and returns to the default order', async () => {
+    await flushReads(queue(), [C]);
+    click('#clear');
+    await settle();
+    const put = http.expectOne(orderUrl);
+    expect(put.request.body).toEqual({ items: [] });
+    put.flush(null, { status: 202, statusText: 'Accepted' });
+    await flushReads(queue());
+    expect(q('#order-mode')!.textContent).toContain('Default order');
+    expect(ids()).toEqual([H, A, B, C]);
+  });
+
+  it('Clear order does nothing when not confirmed', async () => {
+    await flushReads(queue(), [C]);
+    confirmed = false;
+    click('#clear');
+    await settle();
+    http.expectNone(orderUrl);
+  });
+
   it('on a 400 keeps the draft, flags the named row and drops it only when asked', async () => {
-    await flushGet(two);
-    click('.move-down', 0);
+    await flushReads(queue());
+    click('.move-down', 1);
     click('#save');
     await settle();
-    http.expectOne(url).flush({ error: `Item '${A}' is not eligible for an X post.` }, { status: 400, statusText: 'Bad Request' });
+    http.expectOne(orderUrl).flush({ error: `Item '${A}' is not eligible for an X post.` }, { status: 400, statusText: 'Bad Request' });
     await settle();
-    expect(ids()).toEqual([B, A]);
+    expect(ids()).toEqual([H, B, A, C]);
     expect(q('#save-error')!.textContent).toContain('not eligible');
     expect(el().querySelectorAll('.order-row.is-rejected').length).toBe(1);
     click('#drop-rejected');
-    expect(ids()).toEqual([B]);
+    expect(ids()).toEqual([H, B, C]);
     expect(q('#save-error')).toBeNull();
   });
 
-  it('removes an entry, adds by id with a kind, and rejects a duplicate', async () => {
-    await flushGet(two);
-    click('.remove-item', 1);
-    expect(ids()).toEqual([A]);
-    const input = q<HTMLInputElement>('#item-id')!;
-    input.value = C;
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+  it('a queue that cannot be read shows an error with a retry, and no list', async () => {
     await settle();
-    click('#add-item');
-    expect(ids()).toEqual([A, C]);
-    input.value = A;
-    input.dispatchEvent(new Event('input'));
+    http.expectOne(queueUrl).flush({}, { status: 500, statusText: 'Error' });
+    http.expectOne(orderUrl).flush({ items: [] });
     await settle();
-    expect(q('#add-reason')!.textContent).toContain('already');
+    expect(q('#load-error')!.textContent).toContain('could not be loaded');
+    expect(q('.order-list')).toBeNull();
+    click('#retry');
+    await flushReads(queue());
+    expect(ids().length).toBe(4);
   });
 
-  it('clear empties the draft and saves as an empty list', async () => {
-    await flushGet(two);
-    click('#clear');
-    await settle();
-    expect(ids()).toEqual([]);
-    click('#save');
-    await settle();
-    const put = http.expectOne(url);
-    expect(put.request.body).toEqual({ items: [] });
-    put.flush(null, { status: 202, statusText: 'Accepted' });
-    await flushGet([]);
-    expect(q('#empty')).not.toBeNull();
-  });
-
-  it('discard restores the stored order; the leave guard asks only when dirty', async () => {
-    await flushGet(two);
+  it('discard restores the bound order; the leave guard asks only when dirty', async () => {
+    await flushReads(queue());
     expect(await fixture.componentInstance.canLeave()).toBe(true);
-    click('.remove-item', 0);
+    click('.move-down', 1);
     confirmed = false;
     expect(await fixture.componentInstance.canLeave()).toBe(false);
     confirmed = true;
     click('#discard');
     await settle();
-    expect(ids()).toEqual([A, B]);
+    expect(ids()).toEqual([H, A, B, C]);
     expect(await fixture.componentInstance.canLeave()).toBe(true);
   });
 });

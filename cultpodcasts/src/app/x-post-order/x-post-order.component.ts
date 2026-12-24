@@ -2,44 +2,36 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, HostListener, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import type { ContentKindDto } from '@cultpodcasts/contracts';
 import { firstValueFrom } from 'rxjs';
 import { bindTabBusy } from '../bind-tab-busy';
 import { ConfirmComponent } from '../confirm/confirm.component';
+import { ukDateTime } from '../pending-submissions.util';
 import type { HasUnsavedChanges } from './x-post-order.guard';
-import { XPostOrderEntry, XPostOrderService } from './x-post-order.service';
+import { XPostOrderService, XPostQueueItem } from './x-post-order.service';
 import {
-  X_POST_KINDS,
   X_POST_ORDER_LIMIT,
+  moveBounds,
   moveEntry,
+  postingOrder,
   rejectedIdFromMessage,
   sameOrder,
-  xPostOrderAddBlocked,
   xPostOrderErrorMessage
 } from './x-post-order.util';
 
 /**
- * Admin page (`/x-post-order`, website #815, RPP #1990 / #1947 S4): the curator's order for the daily X posting
- * budget. Admin only. Save PUTs the whole list (empty 202), then the page GETs and binds that body (CQRS).
- *
- * The server's GET can hold stale entries (tweeted or aged out) while its PUT rejects any ineligible id with a 400
- * that names the first offender. The page never drops entries silently: it shows the server message, flags the
- * named row and offers "Drop this entry". There is no read route for the eligible queue yet, so entries are the ids
- * from GET plus ids the curator adds by hand.
+ * Admin page (`/x-post-order`, website #815 / #827, RPP #2009): the eligible X posting queue, in the order posting
+ * will follow. With nothing saved that is the default order; reordering and saving stores the whole list; Clear order
+ * returns to the default. Admin only. Commands answer an empty 202, then the page GETs and binds both bodies (CQRS).
+ * The budget forecast from the queue describes the default order only, so it is shown for nothing else.
  */
 @Component({
   selector: 'app-x-post-order',
-  imports: [DragDropModule, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatProgressBarModule, MatSelectModule],
+  imports: [DragDropModule, MatButtonModule, MatIconModule, MatProgressBarModule],
   templateUrl: './x-post-order.component.html',
   styleUrl: './x-post-order.component.sass',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,24 +49,29 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
   protected readonly saveError = signal<string | null>(null);
   /** Id (lower-case) the server named in its last 400, flagged in the list. */
   protected readonly rejectedId = signal<string | null>(null);
-  protected readonly saved = signal<XPostOrderEntry[]>([]);
-  protected readonly items = signal<XPostOrderEntry[]>([]);
+  /** The queue as last read, arranged in the stored posting order. */
+  protected readonly saved = signal<XPostQueueItem[]>([]);
+  protected readonly items = signal<XPostQueueItem[]>([]);
+  /** Ids of the stored order; empty when nothing is saved. */
+  private readonly storedIds = signal<string[]>([]);
   protected readonly updatedUtc = signal<string | null>(null);
-  protected readonly newId = signal('');
-  protected readonly newKind = signal<ContentKindDto>('Episode');
-  protected readonly kinds = X_POST_KINDS;
   protected readonly limit = X_POST_ORDER_LIMIT;
+  protected readonly ukDateTime = ukDateTime;
 
   private readonly _tabBusy = (bindTabBusy(this.isWorking), true);
 
   protected readonly dirty = computed(() => !sameOrder(this.saved(), this.items()));
+  protected readonly hasStoredOrder = computed(() => this.storedIds().length > 0);
+  protected readonly isDefaultOrder = computed(() => !this.hasStoredOrder() && !this.dirty());
+  /** Stored ids no longer in the queue: posting skips them, and the next save leaves them out. */
+  protected readonly staleCount = computed(() => {
+    const listed = new Set(this.saved().map(i => i.id.toLowerCase()));
+    return this.storedIds().filter(id => !listed.has(id.toLowerCase())).length;
+  });
   protected readonly busyReason = computed(() =>
-    this.isLoading() ? 'Loading the order…' : this.isWorking() ? 'Saving…' : null);
-  protected readonly addBlocked = computed(() =>
-    this.busyReason() ?? (this.loadError() ? 'The order did not load: use Try again first.'
-      : xPostOrderAddBlocked(this.newId(), this.newKind(), this.items())));
+    this.isLoading() ? 'Loading the queue…' : this.isWorking() ? 'Saving…' : null);
   protected readonly saveBlocked = computed(() =>
-    this.busyReason() ?? (this.loadError() ? 'The order did not load: use Try again first.'
+    this.busyReason() ?? (this.loadError() ? 'The queue did not load: use Try again first.'
       : !this.dirty() ? 'No changes to save.' : null));
 
   ngOnInit(): void {
@@ -95,7 +92,7 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
     return !this.dirty() || this.confirm('Unsaved changes', 'Leave this page and lose the changes to the X posting order that are not saved?');
   }
 
-  /** GET the order and bind that body. */
+  /** GET the queue and the stored order and bind those bodies. */
   async load(): Promise<void> {
     this.isLoading.set(true);
     this.loadError.set(null);
@@ -113,18 +110,17 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
     if (this.busyReason()) {
       return;
     }
-    this.items.set(moveEntry(this.items(), index, to));
+    const { first, last } = moveBounds(this.items(), index);
+    this.items.set(moveEntry(this.items(), index, Math.max(first, Math.min(last, to))));
   }
 
-  protected drop(event: CdkDragDrop<XPostOrderEntry[]>): void {
+  protected canMove(index: number, step: -1 | 1): boolean {
+    const { first, last } = moveBounds(this.items(), index);
+    return !this.busyReason() && index + step >= first && index + step <= last;
+  }
+
+  protected drop(event: CdkDragDrop<XPostQueueItem[]>): void {
     this.move(event.previousIndex, event.currentIndex);
-  }
-
-  protected removeAt(index: number): void {
-    if (this.busyReason()) {
-      return;
-    }
-    this.items.set(this.items().filter((_, i) => i !== index));
   }
 
   /** Drops the entry the server rejected: an explicit curator action, never silent. */
@@ -138,13 +134,13 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
     this.saveError.set(null);
   }
 
+  /** PUT an empty list (after confirming), then GET: posting goes back to the default order. */
   protected async clear(): Promise<void> {
-    if (this.busyReason() || this.items().length === 0) {
+    if (this.busyReason() || !this.hasStoredOrder()) {
       return;
     }
-    if (await this.confirm('Clear the order', 'Remove every item from the order? It takes effect when you save; an empty order means the posting run uses its default ranking.')) {
-      this.items.set([]);
-      this.rejectedId.set(null);
+    if (await this.confirm('Clear the order', 'Remove the saved order? Posting goes back to the default order straight away.')) {
+      await this.write([], 'X posting order cleared.');
     }
   }
 
@@ -152,33 +148,27 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
     if (this.busyReason() || !this.dirty()) {
       return;
     }
-    if (await this.confirm('Discard changes', 'Throw away your unsaved changes and go back to the stored order?')) {
+    if (await this.confirm('Discard changes', 'Throw away your unsaved changes?')) {
       this.items.set([...this.saved()]);
       this.saveError.set(null);
       this.rejectedId.set(null);
     }
   }
 
-  protected add(): void {
-    if (this.addBlocked()) {
-      return;
-    }
-    this.items.set([...this.items(), { id: this.newId().trim().toLowerCase(), kind: this.newKind() }]);
-    this.newId.set('');
-  }
-
-  /** PUT the order, then GET and bind. A 400 keeps the draft and names the rejected entry. */
+  /** PUT the listed order, then GET and bind. A 400 keeps the draft and names the rejected entry. */
   async save(): Promise<void> {
     if (this.saveBlocked()) {
       return;
     }
+    await this.write(this.items().slice(0, X_POST_ORDER_LIMIT), 'X posting order saved.');
+  }
+
+  private async write(items: XPostQueueItem[], done: string): Promise<void> {
     this.isWorking.set(true);
     this.saveError.set(null);
     this.rejectedId.set(null);
     try {
-      await firstValueFrom(this.service.put(this.items()));
-      await this.bind();
-      this.snackBar.open('X posting order saved.', 'Ok', { duration: 5000 });
+      await firstValueFrom(this.service.put(items));
     } catch (error) {
       console.error(error);
       const status = this.statusOf(error);
@@ -189,23 +179,35 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
         this.rejectedId.set(rejectedIdFromMessage(server));
       }
       this.snackBar.open(message, 'Ok', { duration: 8000 });
+      this.isWorking.set(false);
+      return;
+    }
+    try {
+      await this.bind();
+      this.snackBar.open(done, 'Ok', { duration: 5000 });
+    } catch (error) {
+      console.error(error);
+      this.loadError.set(xPostOrderErrorMessage(this.statusOf(error), 'load'));
     } finally {
       this.isWorking.set(false);
     }
   }
 
-  protected isRejected(entry: XPostOrderEntry): boolean {
+  protected isRejected(entry: XPostQueueItem): boolean {
     return this.rejectedId() === entry.id.toLowerCase();
   }
 
   private async bind(): Promise<void> {
-    const response = await firstValueFrom(this.service.get());
-    const entries = [...(response.items ?? [])]
-      .sort((a, b) => a.rank - b.rank)
-      .map(i => ({ id: i.id, kind: i.kind }));
-    this.saved.set(entries);
-    this.items.set([...entries]);
-    this.updatedUtc.set(response.updatedUtc ?? null);
+    const [queue, order] = await Promise.all([
+      firstValueFrom(this.service.getQueue()),
+      firstValueFrom(this.service.get())
+    ]);
+    const storedIds = [...(order.items ?? [])].sort((a, b) => a.rank - b.rank).map(i => i.id);
+    const listed = postingOrder(queue.items ?? [], storedIds);
+    this.storedIds.set(storedIds);
+    this.saved.set(listed);
+    this.items.set([...listed]);
+    this.updatedUtc.set(order.updatedUtc ?? null);
   }
 
   private async confirm(title: string, question: string): Promise<boolean> {

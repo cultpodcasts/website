@@ -1,36 +1,25 @@
-import type { ContentKindDto } from '@cultpodcasts/contracts';
-import type { XPostOrderEntry } from './x-post-order.service';
+import type { XPostOrderEntry, XPostQueueItem } from './x-post-order.service';
 
 /** Server cap (RPP #1990): the largest daily X cap. */
 export const X_POST_ORDER_LIMIT = 100;
 
-export const X_POST_KINDS: readonly ContentKindDto[] = ['Episode', 'TvShowEpisode', 'Film', 'NewsReport'];
+const isHero = (item: XPostQueueItem) => item.reason === 'Hero';
 
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function isGuid(value: string): boolean {
-  return GUID.test(value.trim());
+/**
+ * The order posting follows (RPP #2032): heroes first whatever their saved position, then saved items in saved order,
+ * then the rest in the queue's own order (newest first). Saved ids that are not in the queue are skipped.
+ */
+export function postingOrder(queue: readonly XPostQueueItem[], savedIds: readonly string[]): XPostQueueItem[] {
+  const rank = new Map(savedIds.map((id, index) => [id.toLowerCase(), index]));
+  const rankOf = (item: XPostQueueItem) => rank.get(item.id.toLowerCase()) ?? savedIds.length;
+  // sort is stable, so equal keys keep the queue's order.
+  return [...queue].sort((a, b) => Number(isHero(b)) - Number(isHero(a)) || rankOf(a) - rankOf(b));
 }
 
-/** The reason an entry cannot be added, or null. The id is an episode / catalogue playable id. */
-export function xPostOrderAddBlocked(id: string, kind: ContentKindDto, existing: readonly XPostOrderEntry[]): string | null {
-  const trimmed = id.trim();
-  if (!trimmed) {
-    return 'Enter the id of an episode to add.';
-  }
-  if (!isGuid(trimmed)) {
-    return 'An id is a GUID, for example 3f2504e0-4f89-41d3-9a0c-0305e82c3301.';
-  }
-  if (existing.some(e => e.id.toLowerCase() === trimmed.toLowerCase())) {
-    return 'That id is already in the order.';
-  }
-  if (existing.length >= X_POST_ORDER_LIMIT) {
-    return `The order is full (${X_POST_ORDER_LIMIT} items): remove one before adding another.`;
-  }
-  if (!X_POST_KINDS.includes(kind)) {
-    return 'Choose a kind.';
-  }
-  return null;
+/** The positions an item may move between: heroes stay above everything else, so each group reorders within itself. */
+export function moveBounds(items: readonly XPostQueueItem[], index: number): { first: number; last: number } {
+  const heroes = items.filter(isHero).length;
+  return index < heroes ? { first: 0, last: heroes - 1 } : { first: heroes, last: items.length - 1 };
 }
 
 /** Moves the item at `from` to `to` (clamped); returns a new array, the input is untouched. */
