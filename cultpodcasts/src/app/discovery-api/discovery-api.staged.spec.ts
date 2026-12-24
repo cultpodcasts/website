@@ -15,6 +15,7 @@ import { DiscoverySubmissionsService } from '../discovery-supervision/discovery-
 import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
 import { SubmitDiscoveryState } from '../submit-discovery-state.interface';
 import { DiscoveryApiComponent } from './discovery-api.component';
+import { SuggestionDraftStore } from '../discovery-suggestion-drafts/suggestion-draft.store';
 
 /** Discovery outcomes that are Staged (RPP #1686 / S9) link to Resume (website #757). */
 describe('DiscoveryApiComponent staged outcomes', () => {
@@ -135,5 +136,74 @@ describe('DiscoveryApiComponent staged outcomes', () => {
     expect(snackOpen.mock.calls[0][1]).toBe('Review');
     await saveClosingWith({ episodeIds: [] });
     expect(snackOpen.mock.calls[1][1]).toBe('Ok');
+  });
+});
+
+/** Website #822: drafts go with Save for a supervised curator only, and survive a refused Save. */
+describe('DiscoveryApiComponent subject suggestions', () => {
+  const id = 'a1111111-0000-4000-8000-000000000001';
+  const draft = { resultId: id, subject: 'Flat Earth', reason: 'why', matchedTerms: [] as string[] };
+
+  async function setup(roles: string[]) {
+    TestBed.resetTestingModule();
+    const afterClosed = new Subject<SubmitDiscoveryState | undefined>();
+    const submit = vi.fn().mockResolvedValue(undefined);
+    const dialogOpen = vi.fn().mockReturnValue({ componentInstance: { submit }, afterClosed: () => afterClosed.asObservable() });
+    await TestBed.configureTestingModule({
+      imports: [DiscoveryApiComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PLATFORM_ID, useValue: 'server' },
+        { provide: AuthServiceWrapper, useValue: { roles: of(roles), authService: { getAccessTokenSilently: () => of('token') } } },
+        { provide: MatDialog, useValue: { open: dialogOpen } },
+        { provide: MatSnackBar, useValue: { open: vi.fn().mockReturnValue({ onAction: () => of() }) } },
+        { provide: SiteService, useValue: { setQuery: () => undefined, setPodcast: () => undefined, setSubject: () => undefined } },
+        { provide: DiscoverySubmissionsService, useValue: {} },
+        { provide: DiscoveryBanService, useValue: { ban: vi.fn() } },
+        { provide: StagedSubmissionLauncher, useValue: { open: vi.fn() } },
+        {
+          provide: DiscoveryCurationSessionService,
+          useValue: { snapshot: signal(null), disconnect: vi.fn(), clearVotes: vi.fn().mockResolvedValue(undefined), syncDocuments: vi.fn() }
+        }
+      ]
+    }).compileComponents();
+    const fixture = TestBed.createComponent(DiscoveryApiComponent);
+    const component = fixture.componentInstance;
+    const store = fixture.debugElement.injector.get(SuggestionDraftStore);
+    store.type(id, 'subject', draft.subject);
+    store.type(id, 'reason', draft.reason);
+    store.add(id);
+    component.results.set([{ id, acceptProbability: 0.9, autoHidden: false } as DiscoveryResult]);
+    component.documentIds.set(['doc-1']);
+    component.selectedIds.set([id]);
+    const close = async (state: Partial<SubmitDiscoveryState>) => {
+      const saving = component.save();
+      await Promise.resolve();
+      afterClosed.next({ hasErrors: false, erroredItems: [], allErrored: false, endpointError: false, ...state });
+      await saving;
+    };
+    return { store, submit, close };
+  }
+
+  it('a supervised curator\'s Save carries the drafts, and a held submit clears them', async () => {
+    const { store, submit, close } = await setup(['SupervisedCurator']);
+    await close({ heldSubmissionId: 's1' });
+    expect(submit).toHaveBeenCalledWith({ documentIds: ['doc-1'], resultIds: [id], subjectSuggestions: [draft] });
+    expect(store.payload([id])).toEqual([]);
+  });
+
+  it('a refused Save keeps the drafts', async () => {
+    const { store, close } = await setup(['SupervisedCurator']);
+    await close({ endpointError: true, errorMessage: 'too long' });
+    expect(store.payload([id])).toEqual([draft]);
+  });
+
+  it('a full curator never sends suggestions', async () => {
+    const { submit, close } = await setup(['Curator']);
+    await close({});
+    expect(submit).toHaveBeenCalledWith({ documentIds: ['doc-1'], resultIds: [id] });
   });
 });
