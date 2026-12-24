@@ -1,0 +1,89 @@
+<h2 mat-dialog-title>Merge preview</h2>
+
+<mat-dialog-content>
+    <p class="intro">Shows what merging another podcast into <strong>{{ data.podcastName }}</strong> would do. Nothing
+        is changed.</p>
+    <form (submit)="$event.preventDefault(); load()">
+        <mat-form-field class="full-width">
+            <mat-label>Podcast to merge in</mat-label>
+            <input type="text" matInput [formControl]="sourceQuery" [matAutocomplete]="auto"
+                (input)="onQuery(sourceQuery.value)" autocomplete="off" aria-label="Podcast to merge in">
+            <mat-autocomplete #auto="matAutocomplete" (optionSelected)="onQuery($event.option.value)">
+                @for (name of names(); track name) {
+                <mat-option [value]="name">{{ name }}</mat-option>
+                }
+            </mat-autocomplete>
+            <mat-hint>Type a podcast name, or paste a podcast id</mat-hint>
+        </mat-form-field>
+        <button matButton="filled" type="submit" class="load" [disabled]="isLoading() || !sourceText().trim()">Preview</button>
+    </form>
+
+    @if (isLoading()) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
+    @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+    }
+
+    @if (preview(); as result) {
+    <p class="pair">Keep <strong class="target">{{ result.targetPodcastName }}</strong> <code>{{ result.targetPodcastId }}</code><br>
+        Merge in <strong class="source">{{ result.sourcePodcastName }}</strong> <code>{{ result.sourcePodcastId }}</code></p>
+    <p class="summary" role="status">
+        @for (group of groups(); track group.action) {
+        <span>{{ group.label }}: {{ group.episodes.length }}</span>
+        }
+        <span>With post state: {{ postStateCount() }}</span>
+    </p>
+
+    @for (group of groups(); track group.action) {
+    @if (group.episodes.length > 0) {
+    <section class="group" [attr.data-action]="group.action">
+        <h3>{{ group.label }}</h3>
+        <ul>
+            @for (episode of group.episodes; track episode.episodeId) {
+            <li>
+                <span class="title">{{ episode.title }}</span>
+                <span class="meta">{{ ukDateTime(episode.release) }}@if (episode.hasPostState) { · has post state}</span>
+                @if (episode.reason) {
+                <span class="why">{{ reasonText(episode.reason) }}</span>
+                }
+                @if (episode.targetTitle) {
+                <span class="meta">Matches: {{ episode.targetTitle }}</span>
+                }
+            </li>
+            }
+        </ul>
+    </section>
+    }
+    }
+    @if (result.episodes.length === 0) {
+    <p>The other podcast has no episodes.</p>
+    }
+
+    <section class="differences">
+        <h3>Settings that differ</h3>
+        @if (result.differences.length === 0) {
+        <p>None.</p>
+        } @else {
+        <table>
+            <thead>
+                <tr><th scope="col">Setting</th><th scope="col">Kept</th><th scope="col">Merged in</th></tr>
+            </thead>
+            <tbody>
+                @for (difference of result.differences; track difference.field) {
+                <tr>
+                    <th scope="row">{{ difference.field }}</th>
+                    <td>{{ difference.target ?? '—' }}</td>
+                    <td>{{ difference.source ?? '—' }}</td>
+                </tr>
+                }
+            </tbody>
+        </table>
+        }
+    </section>
+    }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+    <button type="button" matButton="text" mat-dialog-close>Close</button>
+</mat-dialog-actions>

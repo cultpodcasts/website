@@ -37,6 +37,10 @@
           <mat-icon>arrow_right_alt</mat-icon>
           <span>Rename Podcast</span>
         </button>
+        <button mat-menu-item id="merge-preview" (click)="previewMerge()">
+          <mat-icon>merge</mat-icon>
+          <span>Merge preview</span>
+        </button>
         }
         <button mat-menu-item id="datedesc" (click)="setSort(sortParamDateDesc)"
           [class.selected]="sortOrder()==sortParamDateDesc">

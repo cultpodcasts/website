@@ -28,6 +28,7 @@ import { SendPodcastComponent } from '../send-podcast/send-podcast.component';
 import { SubmitDialogResponse } from '../submit-dialog-response.interface';
 import { Share } from '../share.interface';
 import { RenamePodcastDialogComponent } from '../rename-podcast-dialog/rename-podcast-dialog.component';
+import { PodcastMergePreviewDialogComponent } from '../podcast-merge-preview-dialog/podcast-merge-preview-dialog.component';
 import { SearchResultsFacets } from '../search-results-facets.interface';
 import { FacetState } from '../facet-state.interface';
 import { SubmitUrlOriginResponseSnackbarComponent } from '../submit-url-origin-response-snackbar/submit-url-origin-response-snackbar.component';
@@ -442,6 +443,16 @@ export class PodcastApiComponent {
         }
       });
     await dialog.componentInstance.submit(share);
+  }
+
+  /** Admin, read only: what merging another podcast into this one would do (website #829). */
+  previewMerge() {
+    this.dialog.open(PodcastMergePreviewDialogComponent, {
+      data: { podcastName: this.podcastName() },
+      autoFocus: true,
+      width: '90%',
+      maxWidth: '760px'
+    });
   }
 
   renamePodcast() {

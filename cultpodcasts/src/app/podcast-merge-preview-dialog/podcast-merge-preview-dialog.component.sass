@@ -1,0 +1,50 @@
+.intro
+    margin-top: 0
+
+.full-width
+    width: 100%
+    margin-top: 8px
+
+.load
+    margin: 8px 0
+
+.error
+    color: var(--mat-sys-error)
+
+.pair code
+    font-size: 12px
+    overflow-wrap: anywhere
+
+.summary
+    display: flex
+    flex-wrap: wrap
+    gap: 4px 16px
+    font-weight: 600
+
+.group
+    ul
+        list-style: none
+        padding: 0
+        margin: 0
+    li
+        display: flex
+        flex-direction: column
+        padding: 6px 0
+        border-bottom: 1px solid var(--mat-sys-outline-variant, rgba(127,127,127,.25))
+
+.meta
+    font-size: 13px
+    color: var(--mat-sys-on-surface-variant, inherit)
+
+.group[data-action="Conflict"] .why
+    color: var(--mat-sys-error)
+
+table
+    width: 100%
+    border-collapse: collapse
+    table-layout: fixed
+    th, td
+        text-align: left
+        padding: 4px 8px 4px 0
+        vertical-align: top
+        overflow-wrap: anywhere
