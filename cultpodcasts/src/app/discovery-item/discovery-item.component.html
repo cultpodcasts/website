@@ -107,6 +107,7 @@
                     }
                 </div>
                 }
+                <ng-content></ng-content>
                 @if (item.guests?.length) {
                 <div class="curator-card__guests">
                     @for (guest of item.guests; track guest) {
