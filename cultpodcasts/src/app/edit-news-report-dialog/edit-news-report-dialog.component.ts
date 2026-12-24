@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -17,7 +17,7 @@ import { MoveEpisodeToTvShowDialogComponent } from '../move-episode-to-tv-show-d
 import { PlayableEditFormComponent } from '../playable-edit-form/playable-edit-form.component';
 import { PlayableEditDialogBase } from '../playable-edit-dialog.base';
 import { PlayableEditFormValue, playableFieldsChanges } from '../playable-edit-form.util';
-import { NewsReportChangeRequest, NewsReportDto } from '../playable-edit.interface';
+import { EditPlayableDialogResponse, NewsReportChangeRequest, NewsReportDto } from '../playable-edit.interface';
 import { patchWithYouTubeKeepList } from '../youtube-keep-list';
 
 export interface EditNewsReportDialogData {
@@ -79,6 +79,12 @@ export class EditNewsReportDialogComponent extends PlayableEditDialogBase<NewsRe
   private readonly router = inject(Router);
   /** True while the report is re-fetched after a news show move or return (the 202 is an outcome, not the report). */
   protected readonly isRefreshing = signal(false);
+  /** True while the news show move or return is being sent. */
+  protected readonly isMoving = signal(false);
+  /** Save, Close and the catalogue moves wait for a save, a news show command and its re-read. */
+  protected readonly isBusy = computed(() => this.isSaving() || this.isMoving() || this.isRefreshing());
+  /** A news show command was accepted, so whoever opened this dialog must re-read the report. */
+  private showChanged = false;
   /** The loaded report, for the news show control (null until the load has finished). */
   protected readonly loadedReport = signal<NewsReportDto | null>(null);
 
@@ -93,6 +99,7 @@ export class EditNewsReportDialogComponent extends PlayableEditDialogBase<NewsRe
    */
   protected onNewsShowChanged(): void {
     const id = this.playableId();
+    this.showChanged = true;
     this.isRefreshing.set(true);
     this.curation.getNewsReport(id).subscribe({
       next: (fresh) => {
@@ -106,6 +113,24 @@ export class EditNewsReportDialogComponent extends PlayableEditDialogBase<NewsRe
         this.snackBar.open('The news show changed, but the report could not be reloaded. Close and reopen it to see it.', 'Ok', { duration: 10000 });
       }
     });
+  }
+
+  override onSubmit(): Promise<void> {
+    return this.isBusy() ? Promise.resolve() : super.onSubmit();
+  }
+
+  override close(): void {
+    if (!this.isBusy()) {
+      super.close();
+    }
+  }
+
+  protected override closedResult(): EditPlayableDialogResponse {
+    return this.showChanged ? { updated: true, parentName: this.parentName() } : super.closedResult();
+  }
+
+  protected override unchangedResult(): EditPlayableDialogResponse {
+    return this.showChanged ? { updated: true, parentName: this.parentName() } : super.unchangedResult();
   }
 
   protected playableId(): string {
@@ -136,7 +161,7 @@ export class EditNewsReportDialogComponent extends PlayableEditDialogBase<NewsRe
 
   moveToTvShow(): void {
     const report = this.original;
-    if (!report || this.isSaving()) {
+    if (!report || this.isBusy()) {
       return;
     }
     const data: MoveEpisodeToTvShowDialogData = {
@@ -167,7 +192,7 @@ export class EditNewsReportDialogComponent extends PlayableEditDialogBase<NewsRe
 
   moveToFilm(): void {
     const report = this.original;
-    if (!report || this.isSaving()) {
+    if (!report || this.isBusy()) {
       return;
     }
     const data: MoveEpisodeToFilmDialogData = {

@@ -107,6 +107,8 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
   protected readonly selectedCount = computed(() => this.selectedReports().length);
   /** True while the moved reports are being re-read after a command. */
   protected readonly isRefreshingSelection = signal(false);
+  /** True while the bulk move is being sent: the selection must not change and the panel must stay. */
+  protected readonly isMovingReports = signal(false);
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
@@ -256,6 +258,7 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
   protected clearReportSelection(): void {
     this.selectedReportIds.set(new Set());
     this.moveOpen.set(false);
+    this.isMovingReports.set(false);
   }
 
   /**
@@ -278,7 +281,12 @@ export class EpisodesApiComponent implements AfterViewInit, OnChanges {
 
   /** An unfinished move may have written some reports: re-read them all. */
   protected async onReportsRefetch(ids: string[]): Promise<void> {
-    await Promise.all(ids.map(id => this.refreshEpisode(id)));
+    this.isRefreshingSelection.set(true);
+    try {
+      await Promise.all(ids.map(id => this.refreshEpisode(id)));
+    } finally {
+      this.isRefreshingSelection.set(false);
+    }
   }
 
   handleRequest(that: EpisodesApiComponent) {

@@ -18,7 +18,7 @@
                 <mat-icon>sort</mat-icon>
                 Sort
             </button>
-            <button mat-flat-button color="primary" type="button" (click)="refresh()">Refresh</button>
+            <button mat-flat-button color="primary" type="button" [disabled]="isMovingReports()" (click)="refresh()">Refresh</button>
         </div>
         }
         <mat-menu #sort="matMenu">
@@ -39,14 +39,14 @@
     <div class="news-reports-selection" role="region" aria-label="News report selection">
         <span class="news-reports-selection__count" role="status">{{ selectedCount() }} news report{{ selectedCount() === 1 ? '' : 's' }} selected</span>
         <button mat-stroked-button type="button" class="open-news-reports-move" [attr.aria-expanded]="moveOpen()"
-            [disabled]="isRefreshingSelection()" (click)="moveOpen.set(!moveOpen())">Move to show...</button>
-        <button mat-button type="button" class="clear-news-reports-selection" [disabled]="isRefreshingSelection()"
+            [disabled]="isMovingReports() || isRefreshingSelection()" (click)="moveOpen.set(!moveOpen())">Move to show...</button>
+        <button mat-button type="button" class="clear-news-reports-selection" [disabled]="isMovingReports() || isRefreshingSelection()"
             (click)="clearReportSelection()">Clear selection</button>
     </div>
     }
     @if (moveOpen()) {
     <app-news-reports-move [reports]="selectedReports()" [disabled]="isRefreshingSelection()"
-        (changed)="onReportsMoved($event)" (refetch)="onReportsRefetch($event)" (closed)="moveOpen.set(false)" />
+        (sending)="isMovingReports.set($event)" (changed)="onReportsMoved($event)" (refetch)="onReportsRefetch($event)" (closed)="moveOpen.set(false)" />
     }
 
     @if (!isLoading() && error()) {
@@ -69,6 +69,7 @@
         [showDeleteEpisode]="true"
         [showSelect]="canSelectReport(result)"
         [selected]="selectedReportIds().has(result.id)"
+        [selectDisabled]="isMovingReports() || isRefreshingSelection()"
         (selectToggle)="toggleReportSelected($event)"
         [authRoles]="authRoles()"
         [updating]="isUpdating(result.id)"

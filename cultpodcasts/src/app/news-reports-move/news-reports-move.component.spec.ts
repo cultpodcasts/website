@@ -220,8 +220,8 @@ describe('NewsReportsMoveComponent', () => {
       .flush(outcome({ targetNewsShowName: 'Evening Show', movedReportIds: [], conflictReportIds: [r2] }), { status: 409, statusText: 'Conflict' });
     await settle();
     expect(text('.news-reports-error')).toContain('Nothing was moved');
-    expect(text('.news-reports-error')).toContain('1 would duplicate a video');
-    expect(lines()).toEqual(['Report One was not changed.', 'Report Two cannot move to Evening Show: it already has a report with the same video.']);
+    expect(text('.news-reports-error')).toContain('1 cannot be moved');
+    expect(lines()).toEqual(['Report One was not changed.', 'Report Two cannot move to Evening Show.']);
     expect(retryButton()).toBeNull();
     expect(changed).not.toHaveBeenCalled();
     expect(moveButton().disabled).toBe(false);
@@ -329,5 +329,55 @@ describe('NewsReportsMoveComponent', () => {
     expect(moveButton().getAttribute('aria-describedby')).toContain(error.id);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.activeElement).toBe(root().querySelector('.news-reports-outcome'));
+  });
+
+  it('Retry after the selection changed re-sends the reports the command was sent for (website #838)', async () => {
+    await open();
+    choose(showA);
+    await settle();
+    (root().querySelector('.move-reports-to-news-show') as HTMLButtonElement).click();
+    const first = await expectSoon(api(`/newsshow/${showA}/reports/move`), 'POST');
+    first.flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+    fixture.componentRef.setInput('reports', [{ id: r3, title: 'Report Three' }]);
+    await settle();
+    (await expectSoon(api(`/newsreport/${r3}`), 'GET')).flush({ id: r3, newsOrganisationId: orgB, newsOrganisationName: 'Other' });
+    await settle();
+    (await expectSoon(api(`/newsorganisation/${orgB}/shows`), 'GET')).flush([]);
+    await settle();
+
+    (root().querySelector('.retry-reports-move') as HTMLButtonElement).click();
+
+    const again = await expectSoon(api(`/newsshow/${showA}/reports/move`), 'POST');
+    expect(again.request.body).toEqual({ reportIds: [r1, r2] });
+    again.flush(outcome(), accepted);
+    await settle();
+    expect(text('.news-reports-lines')).toContain('Report One');
+    expect(text('.news-reports-lines')).not.toContain('Report Three');
+  });
+
+  it('lists what a 500 had already written, and re-reads after a lost response (website #838)', async () => {
+    await open();
+    choose(showA);
+    await settle();
+    (root().querySelector('.move-reports-to-news-show') as HTMLButtonElement).click();
+    (await expectSoon(api(`/newsshow/${showA}/reports/move`), 'POST'))
+      .flush({ movedReportIds: [r1] }, { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(text('.news-reports-lines')).toContain('Report One moved to Morning Show.');
+    expect(text('.news-reports-lines')).toContain('Report Two was not confirmed');
+
+    refetch.mockClear();
+    (root().querySelector('.retry-reports-move') as HTMLButtonElement).click();
+    (await expectSoon(api(`/newsshow/${showA}/reports/move`), 'POST')).error(new ProgressEvent('error'), { status: 0 });
+    await settle();
+    expect(refetch).toHaveBeenCalledWith([r1, r2]);
+  });
+
+  it('does not offer a removed show as a target', async () => {
+    await open(undefined, [...shows, { id: orgB, name: 'Gone Show', removed: true } as NewsShowDto]);
+
+    expect(text('.news-reports-select')).not.toContain('Gone Show');
+    expect(text('.news-reports-select')).toContain('Evening Show');
   });
 });

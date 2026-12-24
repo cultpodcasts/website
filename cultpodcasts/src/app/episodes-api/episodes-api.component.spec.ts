@@ -663,6 +663,19 @@ describe('EpisodesApiComponent multi-select news report move (RPP #1945)', () =>
     expect(el(fixture).querySelector('.news-reports-selection')).toBeNull();
   });
 
+  it('holds the selection, its buttons and Refresh while the move is being sent (website #838)', async () => {
+    const fixture = await load();
+    boxes(fixture)[0].click();
+    fixture.detectChanges();
+    const component = fixture.componentInstance as unknown as { isMovingReports: { set: (v: boolean) => void } };
+    component.isMovingReports.set(true);
+    fixture.detectChanges();
+
+    const bar = el(fixture).querySelector('.news-reports-selection')!;
+    expect(Array.from(bar.querySelectorAll('button')).slice(0, 2).map(b => b.disabled)).toEqual([true, true]);
+    expect(boxes(fixture).map(b => b.disabled)).toEqual([true, true]);
+  });
+
   it('keeps a conflicting report selected and re-GETs only the reports the command moved', async () => {
     const fixture = await load();
     const component = fixture.componentInstance as unknown as {
