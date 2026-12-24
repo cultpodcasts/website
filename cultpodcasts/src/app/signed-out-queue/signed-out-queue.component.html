@@ -1,13 +1,13 @@
 @if (!hidden()) {
 <section class="signed-out" aria-labelledby="signed-out-heading">
   <h2 id="signed-out-heading">Signed-out submissions</h2>
-  @if (isWorking()) {
+  @if (isWorking() || isLoading()) {
   <mat-progress-bar mode="indeterminate"></mat-progress-bar>
   }
   @if (loadError(); as message) {
   <p role="alert" class="signed-out__error">{{ message }}</p>
-  <button matButton="outlined" type="button" class="retry" (click)="load()">Try again</button>
-  } @else if (rows().length === 0) {
+  <button matButton="outlined" type="button" class="retry" [disabled]="isWorking()" (click)="load()">Try again</button>
+  } @else if (rows().length === 0 && !isLoading()) {
   <p class="signed-out__empty">No signed-out links waiting.</p>
   }
   @if (rows().length > 0) {
@@ -35,7 +35,8 @@
     }
   </ul>
   @if (hasMore()) {
-  <button matButton="outlined" type="button" class="load-more" [disabled]="isWorking()" (click)="loadMore()">Load more</button>
+  <button matButton="outlined" type="button" class="load-more" [disabled]="isWorking() || isLoading()"
+    (click)="loadMore()">Load more</button>
   }
   }
 </section>
