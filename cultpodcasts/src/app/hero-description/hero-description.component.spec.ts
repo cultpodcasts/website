@@ -97,6 +97,8 @@ describe('HeroDescriptionComponent', () => {
       expect(desc().id).toBe('item-hero-desc');
       expect(button.querySelector('mat-icon')?.textContent?.trim()).toBe(HeroDescToggleIcon.Expand);
       expect(desc().hasAttribute('tabindex')).toBe(false);
+      expect(desc().hasAttribute('role')).toBe(false);
+      expect(desc().hasAttribute('aria-label')).toBe(false);
     });
 
     it('expands and collapses: aria, icon, classes, focusable scroller, fade only collapsed', async () => {
@@ -110,6 +112,8 @@ describe('HeroDescriptionComponent', () => {
       expect(root().classList.contains('is-expanded')).toBe(true);
       expect(root().querySelector('.hero-desc__wrap')!.classList.contains('is-expanded')).toBe(true);
       expect(desc().getAttribute('tabindex')).toBe('0');
+      expect(desc().getAttribute('role')).toBe('region');
+      expect(desc().getAttribute('aria-label')).toBe('Description');
       expect(root().querySelector('.hero-desc__fade')).toBeNull();
 
       desc().scrollTop = 120;
@@ -117,6 +121,8 @@ describe('HeroDescriptionComponent', () => {
       await fixture.whenStable();
       expect(toggle()!.getAttribute('aria-expanded')).toBe('false');
       expect(desc().classList.contains('is-expanded')).toBe(false);
+      expect(desc().hasAttribute('role')).toBe(false);
+      expect(desc().hasAttribute('aria-label')).toBe(false);
       expect(desc().scrollTop).toBe(0);
       expect(root().querySelector('.hero-desc__fade')).not.toBeNull();
     });
