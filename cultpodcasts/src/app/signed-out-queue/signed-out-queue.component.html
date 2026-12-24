@@ -1,0 +1,42 @@
+@if (!hidden()) {
+<section class="signed-out" aria-labelledby="signed-out-heading">
+  <h2 id="signed-out-heading">Signed-out submissions</h2>
+  @if (isWorking()) {
+  <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+  @if (loadError(); as message) {
+  <p role="alert" class="signed-out__error">{{ message }}</p>
+  <button matButton="outlined" type="button" class="retry" (click)="load()">Try again</button>
+  } @else if (rows().length === 0) {
+  <p class="signed-out__empty">No signed-out links waiting.</p>
+  }
+  @if (rows().length > 0) {
+  <ul class="signed-out__list">
+    @for (row of rows(); track row.id) {
+    <li class="signed-out-row" [attr.data-submission-id]="row.id">
+      <div class="signed-out-row__body">
+        <p class="signed-out-row__url">
+          @if (isWebLink(row.url)) {
+          <a [href]="row.url" target="_blank" rel="noopener noreferrer">{{ row.url }}</a>
+          } @else {
+          {{ row.url }}
+          }
+        </p>
+        <p class="signed-out-row__meta">Submitted {{ ukDateTime(row.createdAt) }}</p>
+        @if (rowError(); as failure) {
+        @if (failure.id === row.id) {
+        <p role="alert" class="signed-out__error">{{ failure.message }}</p>
+        }
+        }
+      </div>
+      <button matButton="filled" type="button" class="promote" [disabled]="isWorking()"
+        [attr.aria-label]="'Promote to pending: ' + row.url" (click)="promote(row)">Promote to pending</button>
+    </li>
+    }
+  </ul>
+  @if (hasMore()) {
+  <button matButton="outlined" type="button" class="load-more" [disabled]="isWorking()" (click)="loadMore()">Load more</button>
+  }
+  }
+</section>
+}

@@ -1,0 +1,42 @@
+.signed-out
+  max-width: 880px
+  margin-top: 24px
+  h2
+    font-size: 1.25rem
+    margin: 0 0 8px
+
+.signed-out__empty, .signed-out-row__meta
+  color: var(--mat-sys-on-surface-variant, inherit)
+
+.signed-out__error
+  color: var(--mat-sys-error, #b3261e)
+
+.signed-out__list
+  list-style: none
+  padding: 0
+  margin: 0 0 8px
+  display: flex
+  flex-direction: column
+  gap: 8px
+
+.signed-out-row
+  display: flex
+  flex-wrap: wrap
+  gap: 8px 16px
+  align-items: center
+  padding: 12px 16px
+  border-radius: 12px
+  background: var(--mat-sys-surface-container-low, rgba(127,127,127,.06))
+  border: 1px solid var(--mat-sys-outline-variant, rgba(127,127,127,.25))
+  p
+    margin: 2px 0
+
+.signed-out-row__body
+  flex: 1 1 320px
+  min-width: 0
+
+.signed-out-row__url
+  overflow-wrap: anywhere
+
+.signed-out-row__meta
+  font-size: 13px
