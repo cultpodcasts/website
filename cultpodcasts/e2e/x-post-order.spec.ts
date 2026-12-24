@@ -2,8 +2,8 @@ import { expect, Page, Route, test } from "@playwright/test";
 import { catalogueE2eOrigin as appOrigin } from "./catalogue-origin";
 
 /**
- * X posting order admin page (website #815, RPP #1990): real route, faked API (the Worker proxy is a separate Api
- * ticket), synthetic ids only. PUT answers an empty 202 or a 400 `{ error }`; the page then GETs and binds that body.
+ * X posting order admin page (website #815 / #827, RPP #2009): real route, faked API, synthetic data only. The page
+ * reads the eligible queue and the stored order; PUT answers an empty 202 or a 400 `{ error }`, then it GETs again.
  */
 const A = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 const B = "3f2504e0-4f89-41d3-9a0c-0305e82c3302";
@@ -21,8 +21,13 @@ async function signIn(page: Page, roles: string[]) {
 	}, roles);
 }
 
+const queueItem = (e: Entry, i: number) => ({
+	...e, title: `Title ${e.id.slice(-1)}`, parentName: "Synthetic show", release: "2026-12-20T10:00:00Z",
+	reason: "Release", fitsTodaysBudget: i === 0
+});
+
 /** `eligible` is the set the fake server accepts on PUT; anything else answers 400 naming the first offender. */
-async function fakeApi(page: Page, stored: Entry[], eligible: string[]): Promise<Sink> {
+async function fakeApi(page: Page, stored: Entry[], eligible: string[], queue: Entry[] = stored): Promise<Sink> {
 	let order = [...stored];
 	const sink: Sink = { gets: 0, puts: [] };
 	await page.route("**/*", async (route) => {
@@ -35,6 +40,10 @@ async function fakeApi(page: Page, stored: Entry[], eligible: string[]): Promise
 		const method = request.method();
 		if (method === "OPTIONS") {
 			await route.fulfill({ status: 204 });
+			return;
+		}
+		if (path === "/x-post-queue" && method === "GET") {
+			await json(route, { items: queue.map(queueItem) });
 			return;
 		}
 		if (path === "/x-post-order" && method === "GET") {
@@ -63,53 +72,45 @@ async function fakeApi(page: Page, stored: Entry[], eligible: string[]): Promise
 	return sink;
 }
 
-const ids = (page: Page) => page.locator(".item-id");
+const rowIds = (page: Page) => page.locator(".order-row").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-id")));
+const queue: Entry[] = [{ id: A, kind: "Episode" }, { id: B, kind: "Film" }];
 
 test.describe("x post order", () => {
-	test("an admin reorders with the buttons and saves; the page GETs and binds the stored order", async ({ page }) => {
+	test("the default order is listed; reordering and saving stores it, then Clear order returns to the default", async ({ page }) => {
 		await signIn(page, ["Admin"]);
-		const sink = await fakeApi(page, [{ id: A, kind: "Episode" }, { id: B, kind: "Film" }], [A, B, C]);
+		const sink = await fakeApi(page, [], [A, B], queue);
 		await page.goto("/x-post-order");
-		await expect(ids(page)).toHaveText([A, B]);
-		await page.getByRole("button", { name: `Move ${A} down` }).click();
-		await expect(page.locator("#dirty")).toBeVisible();
+		await expect(page.locator("#order-mode")).toHaveText("Default order");
+		await expect(page.locator(".order-row").first()).toContainText("Title 1");
+		await expect(page.locator(".budget")).toHaveCount(2);
+		await page.getByRole("button", { name: "Move Title 1 down" }).click();
 		const before = sink.gets;
 		await page.locator("#save").click();
-		await expect(page.locator("#dirty")).toHaveCount(0);
+		await expect(page.locator("#order-mode")).toHaveText("Saved order");
 		expect(sink.puts).toEqual([{ items: [{ id: B, kind: "Film" }, { id: A, kind: "Episode" }] }]);
 		expect(sink.gets).toBeGreaterThan(before);
-		await expect(ids(page)).toHaveText([B, A]);
+		expect(await rowIds(page)).toEqual([B, A]);
+		await expect(page.locator(".budget")).toHaveCount(0);
+
+		await page.locator("#clear").click();
+		await page.locator("mat-dialog-container").getByRole("button", { name: /ok|yes|confirm/i }).click();
+		await expect(page.locator("#order-mode")).toHaveText("Default order");
+		expect(sink.puts.at(-1)).toEqual({ items: [] });
+		expect(await rowIds(page)).toEqual([A, B]);
 	});
 
-	test("a stale entry gives a 400 with its message; Drop this entry then saves", async ({ page }) => {
+	test("an item that stopped being eligible gives a 400 with its message; Drop this entry then saves", async ({ page }) => {
 		await signIn(page, ["Admin"]);
-		const sink = await fakeApi(page, [{ id: A, kind: "Episode" }, { id: B, kind: "Film" }], [A]);
+		const sink = await fakeApi(page, [], [A], queue);
 		await page.goto("/x-post-order");
-		await page.getByRole("button", { name: `Move ${A} down` }).click();
+		await page.getByRole("button", { name: "Move Title 1 down" }).click();
 		await page.locator("#save").click();
 		await expect(page.locator("#save-error")).toContainText("not eligible");
-		await expect(ids(page)).toHaveText([B, A]);
 		await expect(page.locator(".order-row.is-rejected")).toHaveCount(1);
 		await page.locator("#drop-rejected").click();
-		await expect(ids(page)).toHaveText([A]);
 		await page.locator("#save").click();
 		await expect(page.locator("#dirty")).toHaveCount(0);
 		expect(sink.puts.at(-1)).toEqual({ items: [{ id: A, kind: "Episode" }] });
-	});
-
-	test("an empty store shows the empty state; add by id then save", async ({ page }) => {
-		await signIn(page, ["Admin"]);
-		const sink = await fakeApi(page, [], [C]);
-		await page.goto("/x-post-order");
-		await expect(page.locator("#empty")).toBeVisible();
-		await page.locator("#item-id").fill("not-a-guid");
-		await expect(page.locator("#add-reason")).toContainText("GUID");
-		await page.locator("#item-id").fill(C);
-		await page.locator("#add-item").click();
-		await expect(ids(page)).toHaveText([C]);
-		await page.locator("#save").click();
-		await expect(page.locator("#dirty")).toHaveCount(0);
-		expect(sink.puts).toEqual([{ items: [{ id: C, kind: "Episode" }] }]);
 	});
 
 	test("a curator is sent to unauthorised and the order is never fetched", async ({ page }) => {

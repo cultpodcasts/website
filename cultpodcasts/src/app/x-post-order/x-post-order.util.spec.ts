@@ -1,19 +1,22 @@
-import { moveEntry, rejectedIdFromMessage, sameOrder, xPostOrderAddBlocked, xPostOrderErrorMessage, X_POST_ORDER_LIMIT } from './x-post-order.util';
+import { moveBounds, moveEntry, postingOrder, rejectedIdFromMessage, sameOrder, xPostOrderErrorMessage } from './x-post-order.util';
 
 const A = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const B = '3f2504e0-4f89-41d3-9a0c-0305e82c3302';
 
 describe('x-post-order util', () => {
-  it('blocks an empty, malformed or duplicate id', () => {
-    expect(xPostOrderAddBlocked('', 'Episode', [])).toContain('Enter');
-    expect(xPostOrderAddBlocked('nope', 'Episode', [])).toContain('GUID');
-    expect(xPostOrderAddBlocked(A.toUpperCase(), 'Episode', [{ id: A, kind: 'Episode' }])).toContain('already');
-    expect(xPostOrderAddBlocked(A, 'Episode', [])).toBeNull();
+  const item = (id: string, reason: 'Hero' | 'Release' = 'Release') => ({
+    id, kind: 'Episode' as const, title: id, parentName: 'p', release: '2026-12-20T10:00:00Z', reason, fitsTodaysBudget: true
+  });
+  const queue = [item('h1', 'Hero'), item('h2', 'Hero'), item('a'), item('b'), item('c')];
+
+  it('posting order puts heroes first, then saved items, then the rest in queue order', () => {
+    expect(postingOrder(queue, []).map(x => x.id)).toEqual(['h1', 'h2', 'a', 'b', 'c']);
+    expect(postingOrder(queue, ['C', 'h2', 'gone']).map(x => x.id)).toEqual(['h2', 'h1', 'c', 'a', 'b']);
   });
 
-  it('blocks adding past the server limit', () => {
-    const full = Array.from({ length: X_POST_ORDER_LIMIT }, (_, i) => ({ id: `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`, kind: 'Episode' as const }));
-    expect(xPostOrderAddBlocked(A, 'Film', full)).toContain('full');
+  it('heroes and the rest each move only within their own group', () => {
+    expect(moveBounds(queue, 1)).toEqual({ first: 0, last: 1 });
+    expect(moveBounds(queue, 2)).toEqual({ first: 2, last: 4 });
   });
 
   it('moves an entry without mutating and clamps the target', () => {
