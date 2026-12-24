@@ -394,6 +394,36 @@ describe('EditNewsReportDialogComponent', () => {
     expect(root.querySelector<HTMLButtonElement>('button.return-to-desk')!.disabled).toBe(false);
   });
 
+  it('still re-reads the report when the curator leaves the tab before the 202, and holds Submit, Close and the moves (website #838)', async () => {
+    const dialog = await load();
+    await openCatalogueTab();
+    const select = (fixture.nativeElement as HTMLElement).querySelector('.news-show-select') as HTMLSelectElement;
+    select.value = outletShows[0].id;
+    select.dispatchEvent(new Event('change'));
+    await settle();
+    fixture.detectChanges();
+    button('.move-to-news-show').click();
+    const post = await expectSoon(api(`/newsshow/${outletShows[0].id}/reports/move`), 'POST');
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="tab"]')!.click();
+    await settle();
+    fixture.detectChanges();
+
+    const actions = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-dialog-actions button'));
+    expect(actions.map((b) => b.disabled)).toEqual([true, true]);
+    expect(button('.move-to-tv-show').disabled).toBe(true);
+    expect(button('.move-to-film').disabled).toBe(true);
+    await dialog.onSubmit();
+    dialog.close();
+    expect(close).not.toHaveBeenCalled();
+
+    post.flush({ movedReportIds: [reportId] }, { status: 202, statusText: 'Accepted' });
+    await settle();
+    (await expectSoon(api(`/newsreport/${reportId}`))).flush(synthetic);
+    await settle();
+    dialog.close();
+    expect(close).toHaveBeenCalledWith({ updated: true, parentName: 'Desk' });
+  });
+
   it('shows the desk state and disables Return to desk for a report with no news show', async () => {
     await load();
     await openCatalogueTab();

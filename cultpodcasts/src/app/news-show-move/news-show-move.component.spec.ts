@@ -224,7 +224,7 @@ describe('NewsShowMoveComponent', () => {
     await settle();
     const error = text('.news-show-error');
     expect(error).toContain('Evening Show');
-    expect(error).toContain('same video');
+    expect(error).toContain('cannot move to Evening Show');
     expect(retryButton()).toBeNull();
     expect(changed).not.toHaveBeenCalled();
     expect(moveButton().disabled).toBe(false);
@@ -325,5 +325,12 @@ describe('NewsShowMoveComponent', () => {
     expect(moveButton().getAttribute('aria-describedby')).toContain(error.id);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.activeElement).toBe(root().querySelector('.news-show-outcome'));
+  });
+
+  it('does not offer a removed show as a target (website #838)', async () => {
+    await open([...shows, { id: organisationId, name: 'Gone Show', removed: true } as NewsShowDto]);
+
+    expect(text('.news-show-select')).not.toContain('Gone Show');
+    expect(text('.news-show-select')).toContain('Evening Show');
   });
 });

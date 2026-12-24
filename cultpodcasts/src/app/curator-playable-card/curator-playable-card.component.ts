@@ -29,6 +29,7 @@ export class CuratorPlayableCardComponent {
   /** News report cards only: tick for the bulk Move to show (RPP #1945). */
   readonly showSelect = input(false);
   readonly selected = input(false);
+  readonly selectDisabled = input(false);
   readonly authRoles = input<readonly string[]>([]);
   readonly updating = input(false);
   readonly loadingSubjectName = input<string | null>(null);

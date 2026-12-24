@@ -50,6 +50,7 @@ export class CuratorNewsReportCardComponent {
   /** Review list only: shows a checkbox that ticks this report for the bulk Move to show (RPP #1945). */
   readonly showSelect = input(false);
   readonly selected = input(false);
+  readonly selectDisabled = input(false);
   readonly authRoles = input<readonly string[]>([]);
   readonly updating = input(false);
   readonly loadingSubjectName = input<string | null>(null);

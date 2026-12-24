@@ -186,8 +186,8 @@ export const ADMIN_SETTABLE_STATUSES: readonly DiscoverySubmissionStatus[] = ['P
 const historyActionLabels: Record<string, string> = {
   ApplyInterrupted: 'Apply interrupted (unfinished items can be retried)',
   ApplyQueueFailed: 'Apply could not be queued',
-  // Legacy: written while the outputs reviewed flag existed (21 Nov, RPP #1415); the flag is gone but old entries stay readable.
   SubjectSuggestionRemoved: 'Subject suggestion removed',
+  // Legacy: written while the outputs reviewed flag existed (21 Nov, RPP #1415); the flag is gone but old entries stay readable.
   OutputsReviewed: 'Episodes marked reviewed'
 };
 
@@ -260,7 +260,6 @@ export function inProgressLabel(op: string | null | undefined): string {
   return 'In progress';
 }
 
-/** Human message for a failed discovery / submission HTTP call. */
 /** Message for a failed subject-suggestion removal; a 409 means the submission is no longer reviewable. */
 export function describeSuggestionRemovalError(error: unknown): string {
   if (error instanceof HttpErrorResponse && error.status === 409) {
@@ -287,6 +286,7 @@ function outcomeItemErrors(body: unknown): string[] {
   return [...new Set(errors)];
 }
 
+/** Human message for a failed discovery / submission HTTP call. */
 export function describeSubmissionError(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
     const body = error.error as { message?: string; resultIds?: string[] | null; documentIds?: string[] | null } | null;

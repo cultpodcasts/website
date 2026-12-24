@@ -76,6 +76,15 @@ export interface ReviewRow {
   chip: ReturnType<typeof itemChip>;
 }
 
+/** The fields a saved review changes, in a comparable form. */
+function reviewKey(d: DiscoverySubmissionDetail): string {
+  return JSON.stringify([
+    initialFinalIds(d).sort(),
+    d.reportComment ?? '',
+    Object.entries(commentsToMap(d.itemComments)).sort(([a], [b]) => a.localeCompare(b))
+  ]);
+}
+
 /**
  * One supervised discovery submission. Supervisors (canReview) rework the accepted
  * set, comment per item / per report, save, apply, retry failures or release.
@@ -366,8 +375,9 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   }
 
   /**
-   * Remove one advisory subject suggestion (command, empty 202), then re-GET and rebind the reports and history.
-   * The supervisor's unsaved picks and comments are kept: only `detail` is replaced, not the working set.
+   * Remove one advisory subject suggestion (command, empty 202), then re-GET and rebind. With no unsaved edits the
+   * whole read model is bound; with unsaved picks or comments they are kept, and if someone else has saved a review
+   * the old etag is kept too, so saving over it answers a conflict.
    */
   async removeSuggestion(_resultId: string, suggestionId: string): Promise<void> {
     const d = this.detail();
@@ -382,7 +392,22 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     }
     try {
       const fresh = await firstValueFrom(this.service.get(d.id));
-      this.detail.set(fresh);
+      const shown = this.detail() ?? d;
+      if (!this.dirty()) {
+        this.show(fresh);
+        this.watchApplying();
+      } else if (reviewKey(shown) === reviewKey(fresh)) {
+        this.detail.set(fresh);
+      } else {
+        this.detail.set({
+          ...fresh,
+          etag: shown.etag,
+          supervisorAcceptedResultIds: shown.supervisorAcceptedResultIds,
+          reportComment: shown.reportComment,
+          itemComments: shown.itemComments
+        });
+        message ??= 'Someone else saved this review. Your changes are still on screen but not saved: reload the page to see theirs.';
+      }
     } catch (e) {
       message ??= describeSubmissionError(e);
     } finally {
