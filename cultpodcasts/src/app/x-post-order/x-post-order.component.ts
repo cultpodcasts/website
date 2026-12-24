@@ -182,6 +182,9 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
       this.isWorking.set(false);
       return;
     }
+    // The write was accepted: record it now, so a failing GET below does not leave the page dirty.
+    this.storedIds.set(items.map(i => i.id));
+    this.saved.set([...this.items()]);
     try {
       await this.bind();
       this.snackBar.open(done, 'Ok', { duration: 5000 });
