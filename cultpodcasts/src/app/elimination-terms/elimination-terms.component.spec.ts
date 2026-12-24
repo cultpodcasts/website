@@ -70,7 +70,8 @@ describe('EliminationTermsComponent', () => {
     const note = q('#elimination-note')!.textContent!;
     expect(note).toContain('title or description contains the term');
     expect(note).toContain('case-insensitive');
-    expect(note).toContain('does not remove episodes that are already indexed');
+    expect(note).toContain('marks recent stored episodes that match a term as removed');
+    expect(note).toContain('deleting the term does not restore them');
   });
 
   it('says so when there are no terms', async () => {
@@ -194,5 +195,39 @@ describe('EliminationTermsComponent', () => {
     expect(snackBar.open).toHaveBeenCalledWith(expect.stringContaining('could not be removed'), 'Ok', expect.anything());
     http.expectOne(r => r.method === 'GET').flush({ terms: ['alpha'] });
     await settle();
+  });
+
+  it('asks before adding, naming the stored term and longer words, and does nothing when declined', async () => {
+    await flushList(['alpha']);
+    confirmed = false;
+    type('  Gamma ');
+    q<HTMLButtonElement>('#add-term')!.click();
+    await settle();
+
+    const question = dialogOpen.mock.calls[0][1].data.question;
+    expect(question).toContain('“gamma”');
+    expect(question).toContain('title or description contains it, including inside longer words');
+    http.expectNone(() => true);
+    expect(q<HTMLInputElement>('#term-input')!.value).toBe('  Gamma ');
+  });
+
+  it.each(['add', 'remove'])('a %s that was accepted is not reported as failed when the re-GET fails', async action => {
+    await flushList(['alpha']);
+    if (action === 'add') {
+      type('gamma');
+      q<HTMLButtonElement>('#add-term')!.click();
+    } else {
+      q<HTMLButtonElement>('.remove-term')!.click();
+    }
+    await settle();
+    http.expectOne(r => r.method !== 'GET').flush(null, { status: 202, statusText: 'Accepted' });
+    await settle();
+    http.expectOne(r => r.method === 'GET').flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+
+    expect(snackBar.open).toHaveBeenCalledTimes(1);
+    expect(snackBar.open.mock.calls[0][0]).toContain(action === 'add' ? 'Added' : 'Removed');
+    expect(q('#load-error')!.textContent).toContain('could not be loaded');
+    expect(q<HTMLInputElement>('#term-input')!.value).toBe('');
   });
 });

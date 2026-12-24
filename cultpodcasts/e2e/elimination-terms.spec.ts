@@ -92,6 +92,8 @@ test.describe("elimination terms", () => {
 		await expect(page.locator("#add-reason")).toHaveCount(0);
 		const before = sink.lists;
 		await page.locator("#add-term").click();
+		await expect(page.locator("mat-dialog-container")).toContainText("including inside longer words");
+		await page.getByRole("button", { name: "Yes" }).click();
 		await expect(rows(page)).toHaveText(["alpha", "gamma ray"]);
 		expect(sink.adds).toEqual([{ term: "Gamma Ray" }]);
 		expect(sink.lists).toBeGreaterThan(before);
@@ -113,6 +115,7 @@ test.describe("elimination terms", () => {
 		await page.goto("/elimination-terms");
 		await page.locator("#term-input").fill("gamma");
 		await page.locator("#add-term").click();
+		await page.getByRole("button", { name: "Yes" }).click();
 		await expect(page.locator("simple-snack-bar, .mat-mdc-snack-bar-label").first()).toContainText("changed by someone else");
 		await expect(rows(page)).toHaveText(["added-by-someone-else", "alpha"]);
 	});
