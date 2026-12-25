@@ -223,4 +223,74 @@ describe('XPostOrderComponent', () => {
     expect(q('#load-error')!.textContent).toContain('cleared, but the queue could not be reloaded');
     expect(await fixture.componentInstance.canLeave()).toBe(true);
   });
+
+  describe('beyond the 100 a saved order holds (website #847)', () => {
+    const uuid = (n: number) => `3f2504e0-4f89-41d3-9a0c-${String(n).padStart(12, '0')}`;
+    const many = () => Array.from({ length: 103 }, (_, i) => item(uuid(i + 1), { title: `Item ${i + 1}` }));
+    const move = (sel: '.move-up' | '.move-down', index: number) => click(sel, index);
+    const component = () => fixture.componentInstance as unknown as { move(from: number, to: number): void };
+
+    it('does not let the 100th item or anything below it move further down', async () => {
+      await flushReads(many());
+
+      expect(disabled('.move-down', 98)).toBe(false);
+      expect(disabled('.move-down', 99)).toBe(true);
+      expect(disabled('.move-down', 101)).toBe(true);
+      move('.move-down', 99);
+      expect(q('#dirty')).toBeNull();
+    });
+
+    it('moves an item below the limit straight into the saved order, and what is shown is what a reload shows', async () => {
+      await flushReads(many());
+
+      move('.move-up', 102);
+
+      const shown = ids();
+      expect(shown[99]).toBe(uuid(103));
+      expect(shown.slice(100)).toEqual([uuid(100), uuid(101), uuid(102)]);
+
+      click('#save');
+      await settle();
+      const put = http.expectOne(r => r.method === 'PUT');
+      const sent = (put.request.body as { items: { id: string }[] }).items.map(i => i.id);
+      put.flush(null, { status: 202, statusText: 'Accepted' });
+      await flushReads(many(), sent);
+      expect(ids()).toEqual(shown);
+      expect(q('#dirty')).toBeNull();
+    });
+
+    it('puts an item pushed past the limit where the default order will post it', async () => {
+      await flushReads(many());
+
+      component().move(99, 0);
+      fixture.detectChanges();
+      component().move(0, 99);
+      fixture.detectChanges();
+      component().move(101, 0);
+      fixture.detectChanges();
+
+      expect(ids()[0]).toBe(uuid(102));
+      expect(ids().slice(100)).toEqual([uuid(100), uuid(101), uuid(103)]);
+    });
+
+    it('refuses a drag to a place below the limit and says why', async () => {
+      await flushReads(many());
+      const snack = TestBed.inject(MatSnackBar).open as ReturnType<typeof vi.fn>;
+
+      component().move(0, 101);
+      component().move(102, 100);
+      fixture.detectChanges();
+
+      expect(q('#dirty')).toBeNull();
+      expect(snack).toHaveBeenCalledTimes(2);
+      expect(snack.mock.calls[0][0]).toContain('first 100');
+    });
+
+    it('says which items can be arranged', async () => {
+      await flushReads(many());
+
+      expect(q('#limit-note')!.textContent).toContain('first 100');
+      expect(el().querySelectorAll('.order-row.below-limit')).toHaveLength(3);
+    });
+  });
 });
