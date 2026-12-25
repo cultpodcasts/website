@@ -141,7 +141,7 @@ export class EditTvShowDialogComponent {
       this.model.set(catalogueParentEditModel(dto));
       this.trailers.clear();
       for (const trailer of dto.trailers ?? []) {
-        this.trailers.push(newTrailerGroup(trailer.id, trailer.title ?? ""));
+        this.trailers.push(newTrailerGroup(trailer.id, trailer.title ?? "", trailer));
       }
       this.trailers.markAsPristine();
       this.editor.defaultSubjects.set(subjectOptions([dto.defaultSubject ?? ""], subjectNames));

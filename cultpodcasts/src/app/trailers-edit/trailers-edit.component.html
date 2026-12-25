@@ -7,6 +7,12 @@
         <mat-error>A title is required</mat-error>
         }
     </mat-form-field>
+    @if (group.posted?.tweeted) {
+    <mat-icon class="posted-mark" svgIcon="twitter" role="img" aria-hidden="false" aria-label="Posted to X" title="Posted to X"></mat-icon>
+    }
+    @if (group.posted?.blueskyPosted) {
+    <mat-icon class="posted-mark" svgIcon="bluesky" role="img" aria-hidden="false" aria-label="Posted to Bluesky" title="Posted to Bluesky"></mat-icon>
+    }
     <button type="button" matIconButton aria-label="Move trailer up" [disabled]="first" (click)="move(i, -1)">
         <mat-icon>arrow_upward</mat-icon>
     </button>

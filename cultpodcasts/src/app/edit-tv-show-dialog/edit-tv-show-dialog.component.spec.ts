@@ -208,6 +208,16 @@ describe('EditTvShowDialogComponent', () => {
       expect(inputs.map(i => i.value)).toEqual(['Synthetic Teaser', 'Synthetic Clip', 'Synthetic Extra']);
     });
 
+    it('shows the posted marks of the show it loaded on the Trailers tab (RPP #1903)', async () => {
+      const [first, ...rest] = stored;
+      const { fixture, dialog } = await loadShow([{ ...first, blueskyPosted: true }, ...rest]);
+
+      await showTab(fixture, 'Trailers');
+      const marks = (fixture.nativeElement as HTMLElement).querySelectorAll('app-trailers-edit .posted-mark');
+      expect(Array.from(marks).map(mark => mark.getAttribute('aria-label'))).toEqual(['Posted to Bluesky']);
+      expect(dialog.trailers.getRawValue()[0]).toEqual({ id: 't1', title: 'Synthetic Teaser' });
+    });
+
     it('tells a show with no trailers how to attach one', async () => {
       const { fixture, dialog } = await loadShow(null);
 
