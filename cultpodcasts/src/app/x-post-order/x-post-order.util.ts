@@ -1,23 +1,23 @@
-import type { XPostOrderEntry, XPostQueueItem } from './x-post-order.service';
+import type { XPostOrderItemRequest, XPostQueueItemDto } from '@cultpodcasts/contracts';
 
 /** Server cap (RPP #1990): the largest daily X cap. */
 export const X_POST_ORDER_LIMIT = 100;
 
-const isHero = (item: XPostQueueItem) => item.reason === 'Hero';
+const isHero = (item: XPostQueueItemDto) => item.reason === 'Hero';
 
 /**
  * The order posting follows (RPP #2032): heroes first whatever their saved position, then saved items in saved order,
  * then the rest in the queue's own order (newest first). Saved ids that are not in the queue are skipped.
  */
-export function postingOrder(queue: readonly XPostQueueItem[], savedIds: readonly string[]): XPostQueueItem[] {
+export function postingOrder(queue: readonly XPostQueueItemDto[], savedIds: readonly string[]): XPostQueueItemDto[] {
   const rank = new Map(savedIds.map((id, index) => [id.toLowerCase(), index]));
-  const rankOf = (item: XPostQueueItem) => rank.get(item.id.toLowerCase()) ?? savedIds.length;
+  const rankOf = (item: XPostQueueItemDto) => rank.get(item.id.toLowerCase()) ?? savedIds.length;
   // sort is stable, so equal keys keep the queue's order.
   return [...queue].sort((a, b) => Number(isHero(b)) - Number(isHero(a)) || rankOf(a) - rankOf(b));
 }
 
 /** The positions an item may move between: heroes stay above everything else, so each group reorders within itself. */
-export function moveBounds(items: readonly XPostQueueItem[], index: number): { first: number; last: number } {
+export function moveBounds(items: readonly XPostQueueItemDto[], index: number): { first: number; last: number } {
   const heroes = items.filter(isHero).length;
   return index < heroes ? { first: 0, last: heroes - 1 } : { first: heroes, last: items.length - 1 };
 }
@@ -38,12 +38,12 @@ export function moveEntry<T>(items: readonly T[], from: number, to: number): T[]
  * The draft as a saved order will read it back (website #847): its first `limit` items in draft order, the rest where the
  * default order (`queue`) puts them. So the page never shows an arrangement that a reload would lose.
  */
-export function rearranged(queue: readonly XPostQueueItem[], draft: readonly XPostQueueItem[], limit: number): XPostQueueItem[] {
+export function rearranged(queue: readonly XPostQueueItemDto[], draft: readonly XPostQueueItemDto[], limit: number): XPostQueueItemDto[] {
   const listed = new Set(draft.map(i => i.id.toLowerCase()));
   return postingOrder(queue.filter(i => listed.has(i.id.toLowerCase())), draft.slice(0, limit).map(i => i.id));
 }
 
-export function sameOrder(a: readonly XPostOrderEntry[], b: readonly XPostOrderEntry[]): boolean {
+export function sameOrder(a: readonly XPostOrderItemRequest[], b: readonly XPostOrderItemRequest[]): boolean {
   return a.length === b.length && a.every((e, i) => e.id.toLowerCase() === b[i].id.toLowerCase() && e.kind === b[i].kind);
 }
 
