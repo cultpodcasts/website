@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import { releaseYearLabel } from '../release-label';
 import { MatIconModule } from '@angular/material/icon';
 import { environment } from './../../environments/environment';
 import { formatDate } from '@angular/common';
@@ -77,7 +78,7 @@ export class EpisodeLinksComponent {
       return;
     }
     let description = `"${item.episodeTitle}" - ${item.podcastName}`;
-    description = description + ", " + formatDate(item.release, 'mediumDate', 'en-US');
+    description = description + ", " + (releaseYearLabel(item.release, item.releaseYearOnly) ?? formatDate(item.release, 'mediumDate', 'en-US'));
 
     let duration: string = item.duration.split(".")[0];
     if (duration.startsWith("0")) {

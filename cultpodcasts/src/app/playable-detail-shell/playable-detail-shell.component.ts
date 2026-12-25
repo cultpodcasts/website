@@ -156,7 +156,7 @@ export class PlayableDetailShellComponent {
   });
 
   protected readonly releaseLabel = computed(() =>
-    releaseDateLabel(this.playable().release)
+    releaseDateLabel(this.playable().release, this.playable().releaseYearOnly)
   );
 
   /** RedditPodcastPoster#1431: a film's other titles under the hero title, or null when it has none. */

@@ -121,6 +121,8 @@ export class PlayableEditFieldsComponent implements OnInit {
   protected readonly identity = computed(() => playableEditHasIdentity(this.variant()));
   /** Film: read-only Name (renames are admin-only), Publisher, no parent row, year-or-date release. */
   protected readonly film = computed(() => this.variant() === 'film');
+  /** Film and news report releases may be a year alone, so they take text; a TV episode takes a date. */
+  protected readonly yearOrDate = computed(() => this.variant() !== 'tv');
 
   private readonly dialog = inject(MatDialog);
   private readonly curation = inject(CurationSubmitService);
