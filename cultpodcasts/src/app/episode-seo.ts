@@ -1,3 +1,4 @@
+import { releaseYearLabel } from './release-label';
 import { IPageDetails } from './page-details.interface';
 import { SearchResult } from './search-result.interface';
 import {
@@ -54,7 +55,7 @@ export function pageDetailsFromSearchEpisode(
   return {
     description: podcastName,
     title: `${episode.episodeTitle} | ${podcastName}`,
-    releaseDate: episode.release.toString(),
+    releaseDate: releaseYearLabel(episode.release, episode.releaseYearOnly) ?? episode.release.toString(),
     duration: episode.duration,
     ...shareImageFieldsFromEpisode(episode)
   };

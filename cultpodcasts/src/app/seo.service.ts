@@ -1,4 +1,5 @@
 import { isPlatformServer, formatDate } from '@angular/common';
+import { releaseYearLabel } from './release-label';
 import { Inject, Injectable, Optional, PLATFORM_ID } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { IPageDetails } from './page-details.interface';
@@ -39,7 +40,7 @@ export class SeoService {
         let description = pageDetails.description;
         if (pageDetails.releaseDate) {
           try {
-            description = description + ", " + formatDate(pageDetails.releaseDate, 'mediumDate', 'en-US');
+            description = description + ", " + (releaseYearLabel(pageDetails.releaseDate) ?? formatDate(pageDetails.releaseDate, 'mediumDate', 'en-US'));
           } catch (e) {
             console.error(e, "Failure to parse date", pageDetails.releaseDate);
           }
