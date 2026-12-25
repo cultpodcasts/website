@@ -11,6 +11,8 @@ export interface SearchResult {
    */
   searchEngine?: SearchEngine;
   release: Date;
+  /** News reports only (RPP #2024): the release is a year; show the year, not the 1 January it is stored as. */
+  releaseYearOnly?: boolean;
   duration: string;
   ids?: import("./episode-ids.interface").EpisodeIds;
   spotifyId?: string;
