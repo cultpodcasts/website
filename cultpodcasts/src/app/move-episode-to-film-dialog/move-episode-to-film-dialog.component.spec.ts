@@ -542,6 +542,18 @@ describe('MoveEpisodeToFilmDialogComponent film match (RPP #1525)', () => {
     expect(postEpisodeToFilm).toHaveBeenCalledWith('podcast-1', 'episode-1', { filmId: manicId });
   });
 
+  it('takes a pasted TMDB movie URL as the film with that id (website #855)', async () => {
+    suggest.mockResolvedValue([{ type: 'film', value: 'Manic', label: 'Manic', itemId: manicId, matchedAlias: '550' }]);
+    const url = 'https://www.themoviedb.org/movie/550-manic';
+    component.title.setValue(url);
+
+    await component.onName(url);
+
+    expect(suggest).toHaveBeenCalledWith('550', 10, 'film', { allExactNames: true });
+    expect(component.hasInvalidTitle()).toBe(false);
+    expect(component.canSend()).toBe(true);
+  });
+
   it('takes a pasted TMDB id as that film and POSTs { filmId } (RPP #1534)', async () => {
     const tmdbId = '550';
     suggest.mockResolvedValue([{

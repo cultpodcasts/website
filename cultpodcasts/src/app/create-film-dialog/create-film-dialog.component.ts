@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,12 +10,16 @@ import { firstValueFrom } from 'rxjs';
 import { AmbiguousIdentityPrompt } from '../ambiguous-identity-dialog/ambiguous-identity-dialog.component';
 import { CurationSubmitService } from '../curation-submit.service';
 import { CreateFilmDialogClose, FilmCreateRequest, FilmCreateResponse } from '../film-create.interface';
-import { isFilmExternalIdPaste } from '../film-external-id.util';
-import { imdbIdPattern } from '../playable-edit-form.util';
+import { FilmExternalId, parseFilmExternalId } from '../film-external-id.util';
 import { promptAmbiguousIdentity } from '../submit-language-identity-prompts';
 import { bindTabBusy } from '../bind-tab-busy';
 
 const MAX_IDENTITY_ROUNDS = 4;
+/** Quiet time after the id changes before its title is looked up, so typed digits do not each send a query. */
+export const TITLE_LOOKUP_DELAY_MS = 400;
+
+/** Where the title lookup for the id in the field has got to. */
+export type TitleLookup = 'idle' | 'looking' | 'notFound' | 'failed';
 
 /** The film that already has the identity or name (409), offered so the curator can open it. */
 export interface ExistingFilm {
@@ -24,22 +28,20 @@ export interface ExistingFilm {
 }
 
 /**
- * The POST /film body for what the curator typed, or null when there is nothing to send. A `tt…` id is an IMDb
- * title id and digits are a TMDB movie id. A title with no id is looked up (identity prompt). With an id the title
- * only overrides the film's name.
+ * The POST /film body for what the curator typed, or null when there is nothing to send. The id field takes an IMDb
+ * title id or URL, or a TMDB movie id or URL. A title with no id is looked up (identity prompt). With an id the title
+ * is the film's name.
  */
 export function buildFilmCreateRequest(idText: string, titleText: string): FilmCreateRequest | null {
-  const id = idText.trim().toLowerCase();
+  const id = idText.trim();
   const title = titleText.trim();
   const request: FilmCreateRequest = {};
   if (id.length > 0) {
-    if (imdbIdPattern.test(id)) {
-      request.imdbId = id;
-    } else if (isFilmExternalIdPaste(id)) {
-      request.tmdbId = Number(id);
-    } else {
+    const external = parseFilmExternalId(id);
+    if (!external) {
       return null;
     }
+    Object.assign(request, external);
   }
   if (title.length > 0) {
     request.title = title;
@@ -79,14 +81,77 @@ export class CreateFilmDialogComponent {
   readonly isSending = signal(false);
 
   private readonly _tabBusy = (bindTabBusy(this.isSending), true);
+  readonly titleLookup = signal<TitleLookup>('idle');
+  /** The title the last lookup filled in; any other non-blank text is the curator's and is never replaced. */
+  private filledTitle: string | null = null;
+  private lookupKey = '';
+  private lookupVersion = 0;
+  private lookupTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly _stopLookup = inject(DestroyRef).onDestroy(() => this.cancelLookup());
   readonly error = signal<string | null>(null);
   /** Set on a 409 that names the film that already has the identity or name. */
   readonly existingFilm = signal<ExistingFilm | null>(null);
 
-  /** The id field is blank, or an IMDb title id (`tt…`) or a TMDB movie id (digits). */
+  /** Something is in the id field that is neither an IMDb title nor a TMDB movie, as an id or a URL. */
   hasInvalidId(): boolean {
     const id = this.externalId.value.trim();
-    return id.length > 0 && !isFilmExternalIdPaste(id.toLowerCase());
+    return id.length > 0 && !parseFilmExternalId(id);
+  }
+
+  /** A changed identity drops the title it filled in (it names the other film) and looks the new one up. */
+  onIdInput(): void {
+    this.onInput();
+    const external = parseFilmExternalId(this.externalId.value);
+    const key = external ? JSON.stringify(external) : '';
+    if (key === this.lookupKey) {
+      return;
+    }
+    this.lookupKey = key;
+    this.cancelLookup();
+    if (this.filledTitle !== null && this.title.value === this.filledTitle) {
+      this.title.setValue('');
+    }
+    this.filledTitle = null;
+    if (external && this.title.value.trim().length === 0) {
+      this.lookupTimer = setTimeout(() => void this.lookUpTitle(external), TITLE_LOOKUP_DELAY_MS);
+    }
+  }
+
+  private cancelLookup(): void {
+    this.lookupVersion++;
+    if (this.lookupTimer !== null) {
+      clearTimeout(this.lookupTimer);
+      this.lookupTimer = null;
+    }
+    this.titleLookup.set('idle');
+  }
+
+  private async lookUpTitle(external: FilmExternalId): Promise<void> {
+    const version = this.lookupVersion;
+    this.titleLookup.set('looking');
+    let state: TitleLookup = 'notFound';
+    let found = '';
+    try {
+      const response = await firstValueFrom(
+        this.curationSubmit.lookupCatalogueIdentity({ kind: 'Film', ...external }));
+      found = response.status === 'Matched' ? response.title?.trim() ?? '' : '';
+    } catch (e) {
+      console.error(e);
+      state = 'failed';
+    }
+    if (version !== this.lookupVersion) {
+      return;
+    }
+    if (this.title.value.trim().length > 0) {
+      this.titleLookup.set('idle');
+      return;
+    }
+    if (found) {
+      this.title.setValue(found);
+      this.filledTitle = found;
+      state = 'idle';
+    }
+    this.titleLookup.set(state);
   }
 
   hasInvalidTitle(): boolean {
@@ -112,6 +177,8 @@ export class CreateFilmDialogComponent {
     }
     // Guard before body build / POST so a double-click cannot fire two creates.
     this.isSending.set(true);
+    // A title arriving now would not be in the request.
+    this.cancelLookup();
     this.error.set(null);
     this.existingFilm.set(null);
     const built = buildFilmCreateRequest(this.externalId.value, this.title.value);

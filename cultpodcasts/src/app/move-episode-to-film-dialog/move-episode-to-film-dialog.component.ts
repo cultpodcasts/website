@@ -17,7 +17,7 @@ import {
   MoveEpisodeToFilmDialogClose,
   MoveEpisodeToFilmDialogData
 } from '../episode-film-move.interface';
-import { isFilmExternalIdPaste } from '../film-external-id.util';
+import { isFilmExternalIdPaste, parseFilmExternalId } from '../film-external-id.util';
 import { Suggestion } from '../search-suggestions.interface';
 import { SearchSuggestionsService } from '../search-suggestions.service';
 import { promptAmbiguousIdentity } from '../submit-language-identity-prompts';
@@ -188,8 +188,10 @@ export class MoveEpisodeToFilmDialogComponent {
     this.suggestionsUnavailable.set(false);
     this.lookupSettled.set(false);
     const version = ++this.queryVersion;
-    const externalIdPaste = isFilmExternalIdPaste(text);
-    const lookup = externalIdPaste ? text : this.createdName(text);
+    const external = parseFilmExternalId(text);
+    const externalIdPaste = external !== null;
+    // A pasted URL is matched on the id inside it.
+    const lookup = external ? String(Object.values(external)[0]) : this.createdName(text);
     if (lookup.length === 0) {
       this.films.set([]);
       this.lookupSettled.set(true);
@@ -300,7 +302,9 @@ export class MoveEpisodeToFilmDialogComponent {
   }
 
   hasInvalidTitle(): boolean {
-    return this.nameText().includes('/');
+    // A pasted IMDb / TMDB URL picks an existing film; it is never a new film's name.
+    const picks = this.canMergeIntoExisting && isFilmExternalIdPaste(this.nameText());
+    return !picks && this.nameText().includes('/');
   }
 
   async move() {
