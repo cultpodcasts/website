@@ -58,6 +58,31 @@ describe('TrailersEditComponent', () => {
     expect(trailers.dirty).toBe(true);
   });
 
+  it('marks each trailer whose video was posted to X or Bluesky, and no other (RPP #1903)', async () => {
+    fixture.componentRef.setInput('trailers', new FormArray([
+      newTrailerGroup('t1', 'Synthetic Teaser', { tweeted: true }),
+      newTrailerGroup('t2', 'Synthetic Clip', { blueskyPosted: true }),
+      newTrailerGroup('t3', 'Synthetic Extra', { tweeted: false, blueskyPosted: false }),
+      newTrailerGroup('t4', 'Synthetic Older'),
+    ]));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const marks = () => Array.from(fixture.nativeElement.querySelectorAll('.trailer-row') as NodeListOf<HTMLElement>)
+      .map(row => Array.from(row.querySelectorAll('.posted-mark')).map(mark => mark.getAttribute('aria-label')));
+    expect(marks()).toEqual([['Posted to X'], ['Posted to Bluesky'], [], []]);
+
+    (fixture.nativeElement.querySelector('button[aria-label="Move trailer down"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(marks()).toEqual([['Posted to Bluesky'], ['Posted to X'], [], []]);
+  });
+
+  it('keeps the posted marks out of the form value', () => {
+    expect(newTrailerGroup('t1', 'Synthetic Teaser', { tweeted: true, blueskyPosted: true }).getRawValue())
+      .toEqual({ id: 't1', title: 'Synthetic Teaser' });
+  });
+
   it('explains how to add a trailer to a TV show when it has none', async () => {
     fixture.componentRef.setInput('parent', 'tv');
     trailers.clear();

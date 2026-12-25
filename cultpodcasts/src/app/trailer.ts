@@ -16,6 +16,10 @@ export interface Trailer {
   release?: Date | null;
   /** `h:mm:ss`. */
   duration: string;
+  /** Read only (RPP #1903): the trailer's video was posted to X before it became a trailer. */
+  tweeted?: boolean;
+  /** Read only (RPP #1903): as `tweeted`, for Bluesky. */
+  blueskyPosted?: boolean;
 }
 
 /** What holds the trailers: a film, or a TV show. */
