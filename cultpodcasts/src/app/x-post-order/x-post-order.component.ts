@@ -12,7 +12,8 @@ import { bindTabBusy } from '../bind-tab-busy';
 import { ConfirmComponent } from '../confirm/confirm.component';
 import { ukDateTime } from '../pending-submissions.util';
 import type { HasUnsavedChanges } from './x-post-order.guard';
-import { XPostOrderService, XPostQueueItem } from './x-post-order.service';
+import { XPostOrderService } from './x-post-order.service';
+import type { XPostQueueItemDto } from '@cultpodcasts/contracts';
 import {
   X_POST_ORDER_LIMIT,
   moveBounds,
@@ -51,10 +52,10 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
   /** Id (lower-case) the server named in its last 400, flagged in the list. */
   protected readonly rejectedId = signal<string | null>(null);
   /** The queue as last read, arranged in the stored posting order. */
-  protected readonly saved = signal<XPostQueueItem[]>([]);
-  protected readonly items = signal<XPostQueueItem[]>([]);
+  protected readonly saved = signal<XPostQueueItemDto[]>([]);
+  protected readonly items = signal<XPostQueueItemDto[]>([]);
   /** The eligible queue in its own (default) order, as last read. */
-  private queue: readonly XPostQueueItem[] = [];
+  private queue: readonly XPostQueueItemDto[] = [];
   /** Ids of the stored order; empty when nothing is saved. */
   private readonly storedIds = signal<string[]>([]);
   protected readonly updatedUtc = signal<string | null>(null);
@@ -137,7 +138,7 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
     return !this.busyReason() && target >= first && target <= Math.min(last, X_POST_ORDER_LIMIT - 1);
   }
 
-  protected drop(event: CdkDragDrop<XPostQueueItem[]>): void {
+  protected drop(event: CdkDragDrop<XPostQueueItemDto[]>): void {
     this.move(event.previousIndex, event.currentIndex);
   }
 
@@ -181,7 +182,7 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
     await this.write(this.items().slice(0, X_POST_ORDER_LIMIT), 'X posting order saved.');
   }
 
-  private async write(items: XPostQueueItem[], done: string): Promise<void> {
+  private async write(items: XPostQueueItemDto[], done: string): Promise<void> {
     this.isWorking.set(true);
     this.saveError.set(null);
     this.rejectedId.set(null);
@@ -214,7 +215,7 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
     }
   }
 
-  protected isRejected(entry: XPostQueueItem): boolean {
+  protected isRejected(entry: XPostQueueItemDto): boolean {
     return this.rejectedId() === entry.id.toLowerCase();
   }
 
