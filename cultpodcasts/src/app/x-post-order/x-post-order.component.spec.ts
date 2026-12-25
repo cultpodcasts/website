@@ -7,14 +7,14 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { XPostOrderComponent } from './x-post-order.component';
-import type { XPostQueueItem } from './x-post-order.service';
+import type { XPostQueueItemDto } from '@cultpodcasts/contracts';
 
 const A = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const B = '3f2504e0-4f89-41d3-9a0c-0305e82c3302';
 const C = '3f2504e0-4f89-41d3-9a0c-0305e82c3303';
 const H = '3f2504e0-4f89-41d3-9a0c-0305e82c3304';
 
-const item = (id: string, over: Partial<XPostQueueItem> = {}): XPostQueueItem => ({
+const item = (id: string, over: Partial<XPostQueueItemDto> = {}): XPostQueueItemDto => ({
   id, kind: 'Episode', title: `Title ${id.slice(-1)}`, parentName: 'Synthetic show', release: '2026-12-20T10:00:00Z',
   reason: 'Release', fitsTodaysBudget: true, ...over
 });
@@ -44,7 +44,7 @@ describe('XPostOrderComponent', () => {
   }
 
   /** `saved` is the stored order's ids. */
-  async function flushReads(queue: XPostQueueItem[], saved: string[] = [], updatedUtc?: string) {
+  async function flushReads(queue: XPostQueueItemDto[], saved: string[] = [], updatedUtc?: string) {
     await settle();
     http.expectOne(queueUrl).flush({ items: queue });
     http.expectOne(orderUrl).flush({ items: saved.map((id, rank) => ({ id, kind: 'Episode', rank })), updatedUtc });
