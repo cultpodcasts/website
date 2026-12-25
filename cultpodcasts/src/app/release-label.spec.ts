@@ -1,4 +1,4 @@
-import { knownRelease, releaseDateLabel } from './release-label';
+import { knownRelease, releaseDateLabel, releaseYearLabel } from './release-label';
 
 describe('knownRelease', () => {
   it('keeps a real release and drops a missing, unparseable or 0001-01-01 one', () => {
@@ -31,5 +31,25 @@ describe('releaseDateLabel', () => {
 
   it('returns undefined for the search default release of a playable with none (0001-01-01)', () => {
     expect(releaseDateLabel('0001-01-01T00:00:00Z')).toBeUndefined();
+  });
+});
+
+describe('year-only releases (RPP #2024)', () => {
+  it('shows only the year when releaseYearOnly is set', () => {
+    expect(releaseDateLabel('1979-01-01T00:00:00Z', true)).toBe('1979');
+    expect(releaseDateLabel(new Date('1979-01-01T00:00:00Z'), true)).toBe('1979');
+    expect(releaseYearLabel(new Date('1979-01-01T00:00:00Z'), true)).toBe('1979');
+  });
+
+  it('shows only the year for the API year text', () => {
+    expect(releaseDateLabel('1979')).toBe('1979');
+    expect(releaseYearLabel('1979')).toBe('1979');
+  });
+
+  it('leaves a dated release alone, and has no year for no release', () => {
+    expect(releaseDateLabel('1979-01-01T00:00:00Z')).toBe('1 Jan 1979');
+    expect(releaseYearLabel('1979-01-01T00:00:00Z', false)).toBeNull();
+    expect(releaseYearLabel(undefined, true)).toBeNull();
+    expect(releaseYearLabel('0001-01-01T00:00:00Z', true)).toBeNull();
   });
 });

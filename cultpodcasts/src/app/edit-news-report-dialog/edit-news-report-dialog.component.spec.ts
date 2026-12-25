@@ -130,6 +130,32 @@ describe('EditNewsReportDialogComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('#parent-name')?.textContent).toBe('Desk');
   });
 
+  it('takes a year on its own as the release and PATCHes it (RPP #2024)', async () => {
+    const dialog = await load();
+    dialog.form()!.patchValue({ release: '1979' });
+    expect(dialog.form()!.valid).toBe(true);
+    const saving = dialog.onSubmit();
+    const patch = await expectSoon(api(`/newsreport/${reportId}`), 'PATCH');
+    expect(patch.request.body).toEqual({ release: '1979' });
+    patch.flush({}, { status: 202, statusText: 'Accepted' });
+    await saving;
+  });
+
+  it('loads a year-only report as the year and sends nothing when untouched (RPP #2024)', async () => {
+    const dialog = await load({ ...synthetic, release: '1979' });
+    expect(dialog.form()!.controls.release.value).toBe('1979');
+    await dialog.onSubmit();
+    expect(close).toHaveBeenCalledWith(expect.objectContaining({ noChange: true }));
+  });
+
+  it('rejects a release that is neither a year nor a date (RPP #2024)', async () => {
+    const dialog = await load();
+    dialog.form()!.patchValue({ release: '05/1979' });
+    expect(dialog.form()!.valid).toBe(false);
+    await dialog.onSubmit();
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it('PATCHes only the changed fields and closes with the response and outlet name', async () => {
     const dialog = await load();
     dialog.form()!.patchValue({ title: 'Bulletin two', subjects: ['Politics', 'Sport'], guests: ['Ann Example'], lang: 'fr', removed: true });

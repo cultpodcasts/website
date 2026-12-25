@@ -109,7 +109,7 @@ export class EpisodePosterComponent {
   );
 
   protected readonly releaseLabel = computed(() =>
-    releaseDateLabel(this.episode().release)
+    releaseDateLabel(this.episode().release, this.episode().releaseYearOnly)
   );
 
   /** One subject per card so a title alone doesn't have to explain what the episode is about. */

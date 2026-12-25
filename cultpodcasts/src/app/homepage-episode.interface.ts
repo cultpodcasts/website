@@ -7,6 +7,8 @@ export interface HomepageEpisode {
   episodeTitle: string;
   episodeDescription: string;
   release: Date;
+  /** News reports only (RPP #2024): the release is a year; show the year, not the 1 January it is stored as. */
+  releaseYearOnly?: boolean;
   duration: string;
   ids?: EpisodeIds;
   svc?: string;

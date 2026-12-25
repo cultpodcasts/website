@@ -330,6 +330,10 @@ export function buildPlayableEditForm(dto: PlayableFieldsDto, variant: PlayableE
     ),
     { validators: [playableLinksDistinctValidator(existingLinks)] }
   );
+  // A news report's release may be a year alone (RPP #2024); a TV episode's may not.
+  if (variant === 'news') {
+    controls.release.addValidators(Validators.pattern(filmReleasePattern));
+  }
   if (variant === 'film') {
     const film = dto as FilmDto;
     // Read-only name: no required marker, and never part of validity or the PATCH.

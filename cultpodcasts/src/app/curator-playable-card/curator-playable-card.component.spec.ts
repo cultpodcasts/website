@@ -274,4 +274,25 @@ describe('CuratorPlayableCardComponent', () => {
       contentKind: 'Episode',
     }]);
   });
+
+  describe('year-only news report (RPP #2024)', () => {
+    async function meta(overrides: Partial<ApiEpisode>): Promise<string> {
+      // GET episode/{id}: release is 1 January UTC, and releaseYearOnly is present only when true.
+      fixture.componentRef.setInput('episode', row('NewsReport', { release: new Date('1979-01-01T00:00:00Z'), ...overrides }));
+      fixture.componentRef.setInput('authRoles', ['Curator']);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return host().querySelector('.curator-card__meta')!.textContent!;
+    }
+
+    it('shows the year alone when the episode says releaseYearOnly', async () => {
+      const text = await meta({ releaseYearOnly: true });
+      expect(text).toContain('1979 [');
+      expect(text).not.toContain('Jan');
+    });
+
+    it('shows the date and time without the flag', async () => {
+      expect(await meta({})).toContain('1 Jan 1979');
+    });
+  });
 });
