@@ -18,6 +18,7 @@ import {
   moveBounds,
   moveEntry,
   postingOrder,
+  rearranged,
   rejectedIdFromMessage,
   sameOrder,
   xPostOrderErrorMessage
@@ -52,6 +53,8 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
   /** The queue as last read, arranged in the stored posting order. */
   protected readonly saved = signal<XPostQueueItem[]>([]);
   protected readonly items = signal<XPostQueueItem[]>([]);
+  /** The eligible queue in its own (default) order, as last read. */
+  private queue: readonly XPostQueueItem[] = [];
   /** Ids of the stored order; empty when nothing is saved. */
   private readonly storedIds = signal<string[]>([]);
   protected readonly updatedUtc = signal<string | null>(null);
@@ -111,12 +114,27 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
       return;
     }
     const { first, last } = moveBounds(this.items(), index);
-    this.items.set(moveEntry(this.items(), index, Math.max(first, Math.min(last, to))));
+    const target = Math.max(first, Math.min(last, to));
+    if (target === index) {
+      return;
+    }
+    // A saved order cannot hold a place below the limit, so the move would be lost on reload.
+    if (target >= X_POST_ORDER_LIMIT) {
+      this.snackBar.open(`Only the first ${X_POST_ORDER_LIMIT} items can be arranged.`, 'Ok', { duration: 8000 });
+      return;
+    }
+    this.items.set(rearranged(this.queue, moveEntry(this.items(), index, target), X_POST_ORDER_LIMIT));
+  }
+
+  /** Where the up or down button puts an item. Up from below the limit goes straight into the saved order. */
+  protected stepTarget(index: number, step: -1 | 1): number {
+    return step < 0 && index >= X_POST_ORDER_LIMIT ? X_POST_ORDER_LIMIT - 1 : index + step;
   }
 
   protected canMove(index: number, step: -1 | 1): boolean {
     const { first, last } = moveBounds(this.items(), index);
-    return !this.busyReason() && index + step >= first && index + step <= last;
+    const target = this.stepTarget(index, step);
+    return !this.busyReason() && target >= first && target <= Math.min(last, X_POST_ORDER_LIMIT - 1);
   }
 
   protected drop(event: CdkDragDrop<XPostQueueItem[]>): void {
@@ -207,6 +225,7 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
     ]);
     const storedIds = [...(order.items ?? [])].sort((a, b) => a.rank - b.rank).map(i => i.id);
     const listed = postingOrder(queue.items ?? [], storedIds);
+    this.queue = queue.items ?? [];
     this.storedIds.set(storedIds);
     this.saved.set(listed);
     this.items.set([...listed]);
