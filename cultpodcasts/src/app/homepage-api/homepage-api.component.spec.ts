@@ -302,6 +302,16 @@ describe.each(FROZEN_NOWS)('HomepageApiComponent at %s', (_label, frozenNow) => 
     expect(component['weekEpisodeCount']()).toBe(3);
   });
 
+  it('keeps a year-only news report out of the day rails, which would date it to a day (RPP #2024)', () => {
+    const dated = ep('dated', { daysAgo: 1 });
+    const yearOnly = { ...ep('year-only', { daysAgo: 1 }), releaseYearOnly: true };
+    apply([dated, yearOnly]);
+
+    const dayRails = component['rails']().filter((r) => r.id.startsWith('day:'));
+    expect(dayRails.flatMap((r) => r.episodes.map((e) => e.id))).toEqual(['dated']);
+    expect(component['weekEpisodeCount']()).toBe(2);
+  });
+
   it('background refresh replaces the week without progressive scroll state', async () => {
     const episodes = Array.from({ length: 100 }, (_, i) => ep(`e${i}`, { daysAgo: i % 5 }));
     apply(episodes);

@@ -425,7 +425,7 @@ export class HomepageHeroComponent {
   }
 
   protected releaseLabel(episode: HomepageEpisode): string | undefined {
-    return releaseDateLabel(episode.release);
+    return releaseDateLabel(episode.release, episode.releaseYearOnly);
   }
 
   protected canPlay(episode: HomepageEpisode | SearchDisplayEpisode): boolean {
