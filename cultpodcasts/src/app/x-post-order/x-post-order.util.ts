@@ -34,6 +34,15 @@ export function moveEntry<T>(items: readonly T[], from: number, to: number): T[]
   return next;
 }
 
+/**
+ * The draft as a saved order will read it back (website #847): its first `limit` items in draft order, the rest where the
+ * default order (`queue`) puts them. So the page never shows an arrangement that a reload would lose.
+ */
+export function rearranged(queue: readonly XPostQueueItem[], draft: readonly XPostQueueItem[], limit: number): XPostQueueItem[] {
+  const listed = new Set(draft.map(i => i.id.toLowerCase()));
+  return postingOrder(queue.filter(i => listed.has(i.id.toLowerCase())), draft.slice(0, limit).map(i => i.id));
+}
+
 export function sameOrder(a: readonly XPostOrderEntry[], b: readonly XPostOrderEntry[]): boolean {
   return a.length === b.length && a.every((e, i) => e.id.toLowerCase() === b[i].id.toLowerCase() && e.kind === b[i].kind);
 }
