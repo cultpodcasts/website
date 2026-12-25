@@ -554,6 +554,23 @@ describe('MoveEpisodeToFilmDialogComponent film match (RPP #1525)', () => {
     expect(component.canSend()).toBe(true);
   });
 
+  it('matches a pasted URL by its id only, never a film named with those digits (website #855)', async () => {
+    const named = { type: 'film', value: '1917', label: '1917', itemId: 'film-named-1917' };
+    suggest.mockResolvedValue([named]);
+
+    component.title.setValue('https://www.themoviedb.org/movie/1917');
+    await component.onName('https://www.themoviedb.org/movie/1917');
+
+    expect(component.existingFilm()).toBeNull();
+    expect(component.error()).not.toBeNull();
+    expect(component.canSend()).toBe(false);
+
+    suggest.mockResolvedValue([named, { type: 'film', value: 'Manic', label: 'Manic', itemId: manicId, matchedAlias: '1917' }]);
+    await component.onName('https://www.themoviedb.org/movie/1917');
+
+    expect(component.existingFilm()).toEqual({ id: manicId, name: 'Manic' });
+  });
+
   it('takes a pasted TMDB id as that film and POSTs { filmId } (RPP #1534)', async () => {
     const tmdbId = '550';
     suggest.mockResolvedValue([{

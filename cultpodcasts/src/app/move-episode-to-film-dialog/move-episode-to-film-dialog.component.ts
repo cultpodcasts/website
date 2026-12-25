@@ -218,8 +218,8 @@ export class MoveEpisodeToFilmDialogComponent {
     }
     const withId = found.filter(film => !!film.itemId);
     this.films.set(withId);
-    // Title match wins over an IMDb/TMDB alias when both apply (e.g. a film titled with digits).
-    const exactName = filmsNamed(lookup, withId);
+    // A bare number may be a film's title, which then wins over the IMDb/TMDB alias. A URL says it is an id.
+    const exactName = externalIdPaste && text.includes('/') ? [] : filmsNamed(lookup, withId);
     const exact = exactName.length > 0 ? exactName : filmsMatchingExternalId(lookup, withId);
     if (exact.length === 1) {
       const film = exact[0];
