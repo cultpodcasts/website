@@ -19,6 +19,6 @@ export type ApiEpisode = WithDates<EpisodeDto, 'release'> & {
    * and the editor reads it here until the contract package includes the field.
    */
   additionalYouTube?: YouTubeAlternateDto[] | null;
-  /** News reports from search (RPP #2024): the release is a year alone. */
+  /** News reports (RPP #2024): true when the release (1 January UTC) stands for the year alone; omitted otherwise. */
   releaseYearOnly?: boolean;
 };

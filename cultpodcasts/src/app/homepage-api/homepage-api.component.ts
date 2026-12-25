@@ -108,6 +108,10 @@ export class HomepageApiComponent {
   protected readonly grouped = computed(() => {
     const group: { [key: string]: HomepageEpisode[] } = {};
     for (const item of this.allEpisodes()) {
+      // Only the year is known (RPP #2024): a day heading would give it a day it does not have.
+      if (item.releaseYearOnly) {
+        continue;
+      }
       const releaseDateKey = dateKey(item.release as Date);
       if (!group[releaseDateKey]) {
         group[releaseDateKey] = [];
@@ -426,7 +430,7 @@ export class HomepageApiComponent {
       candidates.map((c) => [c.subject, c.episodes.length])
     );
     const byDay = new Map<string, number>();
-    for (const episode of this.allEpisodes()) {
+    for (const episode of this.allEpisodes().filter((e) => !e.releaseYearOnly)) {
       const key = dateKey(episode.release as Date);
       byDay.set(key, (byDay.get(key) ?? 0) + 1);
     }
