@@ -1,7 +1,7 @@
 import { AbstractControl, FormArray, FormControl, FormGroup, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { episodeLanguageFormValue } from './language-options.util';
 import { ensureHashPrefix, hashPrefixedTagValidator } from './podcast-form.util';
-import { trailerChanges } from './trailer';
+import { Trailer, trailerChanges } from './trailer';
 import {
   FilmChangeRequest,
   FilmDto,
@@ -84,7 +84,12 @@ export type PlayableServiceLinkGroup = FormGroup<{
   image: FormControl<string>;
 }>;
 
-export type TrailerEditGroup = FormGroup<{ id: FormControl<string>; title: FormControl<string> }>;
+export type TrailerEditGroup = FormGroup<{ id: FormControl<string>; title: FormControl<string> }> & {
+  /** Read only (RPP #1903): carried beside the controls so it moves with the row and is never in the PATCH. */
+  posted?: TrailerPostedMarks;
+};
+
+export type TrailerPostedMarks = Pick<Trailer, 'tweeted' | 'blueskyPosted'>;
 
 export type YouTubeAlternateEditGroup = FormGroup<{
   youTubeId: FormControl<string>;
@@ -242,12 +247,14 @@ export function requiredTrimmed(control: AbstractControl): ValidationErrors | nu
   return String(control.value ?? '').trim() ? null : { required: true };
 }
 
-export function newTrailerGroup(id: string, title: string): TrailerEditGroup {
-  return new FormGroup({
+export function newTrailerGroup(id: string, title: string, posted?: TrailerPostedMarks): TrailerEditGroup {
+  const group: TrailerEditGroup = new FormGroup({
     id: new FormControl(id, { nonNullable: true }),
     // Required (trim-aware): a blank/whitespace title is omitted from the patch (server keeps the old one).
     title: new FormControl(title, { nonNullable: true, validators: [requiredTrimmed] })
   });
+  group.posted = { tweeted: posted?.tweeted, blueskyPosted: posted?.blueskyPosted };
+  return group;
 }
 
 /** A new additional-YouTube row must be a YouTube watch / share / embed / shorts URL. Existing rows have a youTubeId. */
@@ -350,7 +357,7 @@ export function buildPlayableEditForm(dto: PlayableFieldsDto, variant: PlayableE
       validators: [tmdbIdTextValidator]
     });
     controls.trailers = new FormArray(
-      (film.trailers ?? []).map(trailer => newTrailerGroup(trailer.id, trailer.title ?? ''))
+      (film.trailers ?? []).map(trailer => newTrailerGroup(trailer.id, trailer.title ?? '', trailer))
     );
     controls.alternativeTitles = new FormControl((film.alternativeTitles ?? []).join('\n'), { nonNullable: true });
     controls.image = new FormControl(uriText(film.image), { nonNullable: true });

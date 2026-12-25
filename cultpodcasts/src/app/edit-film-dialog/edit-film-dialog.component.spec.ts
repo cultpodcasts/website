@@ -248,6 +248,24 @@ describe('EditFilmDialogComponent', () => {
     await saving;
   });
 
+  it('shows the posted marks of the film it loaded and leaves them out of the PATCH (RPP #1903)', async () => {
+    const [teaser, clip] = trailered.trailers;
+    const posted = { ...trailered, trailers: [{ ...teaser, tweeted: true, blueskyPosted: true }, clip] };
+    const dialog = await load(posted);
+    const rows = dialog.form()!.controls.trailers!;
+    expect(rows.at(0).posted).toEqual({ tweeted: true, blueskyPosted: true });
+    rows.at(0).controls.title.setValue('Synthetic Trailer');
+    const saving = dialog.onSubmit();
+    (await expectSoon(api(`/film/${filmId}`))).flush(posted);
+    const patch = await expectSoon(api(`/film/${filmId}`), 'PATCH');
+    expect((patch.request.body as { trailers: unknown[] }).trailers).toEqual([
+      { id: teaser.id, title: 'Synthetic Trailer' },
+      { id: clip.id, title: clip.title }
+    ]);
+    patch.flush({}, { status: 202, statusText: 'Accepted' });
+    await saving;
+  });
+
   it('closes with noChange and sends nothing when the form is untouched', async () => {
     const dialog = await load();
     await dialog.onSubmit();
