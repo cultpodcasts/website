@@ -23,7 +23,8 @@
   <p id="stale" class="reason" role="status">{{ staleCount() }} saved item(s) are no longer eligible. Posting skips them, and the next save leaves them out.</p>
   }
   @if (items().length > limit) {
-  <p class="reason">A saved order holds the first {{ limit }} items.</p>
+  <p id="limit-note" class="reason">A saved order holds the first {{ limit }} items, so only those can be arranged. The rest post in
+    the default order; move one up to bring it into the first {{ limit }}.</p>
   }
 
   @if (loadError(); as message) {
@@ -35,7 +36,7 @@
   } @else {
   <ol class="order-list" aria-label="X posting order" cdkDropList (cdkDropListDropped)="drop($event)">
     @for (entry of items(); track entry.id; let i = $index) {
-    <li class="order-row" [attr.data-id]="entry.id" [class.is-rejected]="isRejected(entry)" cdkDrag cdkDragLockAxis="y">
+    <li class="order-row" [attr.data-id]="entry.id" [class.is-rejected]="isRejected(entry)" [class.below-limit]="i >= limit" cdkDrag cdkDragLockAxis="y">
       <mat-icon class="material-symbols-outlined drag-handle" cdkDragHandle aria-hidden="true">drag_indicator</mat-icon>
       <span class="rank">{{ i + 1 }}</span>
       <span class="item">
@@ -49,12 +50,12 @@
       <span class="chip budget" [class.over]="!entry.fitsTodaysBudget">{{ entry.fitsTodaysBudget ? 'Fits today’s budget' : 'Over today’s budget' }}</span>
       }
       <span class="row-actions">
-        <button matIconButton type="button" class="move-up" [attr.aria-label]="'Move ' + entry.title + ' up'"
-          [disabled]="!canMove(i, -1)" disabledInteractive (click)="move(i, i - 1)">
+        <button matIconButton type="button" class="move-up" [attr.aria-label]="'Move ' + entry.title + (i < limit ? ' up' : ' up into the saved order')"
+          [disabled]="!canMove(i, -1)" disabledInteractive (click)="canMove(i, -1) && move(i, stepTarget(i, -1))">
           <mat-icon class="material-symbols-outlined">arrow_upward</mat-icon>
         </button>
         <button matIconButton type="button" class="move-down" [attr.aria-label]="'Move ' + entry.title + ' down'"
-          [disabled]="!canMove(i, 1)" disabledInteractive (click)="move(i, i + 1)">
+          [disabled]="!canMove(i, 1)" disabledInteractive (click)="canMove(i, 1) && move(i, stepTarget(i, 1))">
           <mat-icon class="material-symbols-outlined">arrow_downward</mat-icon>
         </button>
       </span>
