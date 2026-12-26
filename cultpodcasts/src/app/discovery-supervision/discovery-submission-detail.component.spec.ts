@@ -216,7 +216,7 @@ describe('DiscoverySubmissionDetailComponent', () => {
       canReview: false, status: 'PartiallyApplied', supervisorAcceptedResultIds: [B, C], reportComment: 'Missed one',
       itemComments: [{ resultId: C, comment: 'look for guest names' }],
       itemOutcomes: [
-        { resultId: B, state: 'Succeeded', attempts: 1, message: 'Created' },
+        { resultId: B, state: 'Succeeded', attempts: 1, message: 'CreatedEpisode' },
         { resultId: C, state: 'Failed', attempts: 1, message: 'Error', error: 'TimeoutException: Spotify' }
       ]
     }));
@@ -278,7 +278,7 @@ describe('DiscoverySubmissionDetailComponent', () => {
     const applying = () => detail({ status: 'Applying', inProgressOperation: 'Apply', inProgressSince: new Date(), etag: 'e2' });
     const applied = () => detail({
       status: 'Applied', etag: 'e3',
-      itemOutcomes: [{ resultId: A, state: 'Succeeded', attempts: 1, episodeId: E1, message: 'Created' }]
+      itemOutcomes: [{ resultId: A, state: 'Succeeded', attempts: 1, episodeId: E1, message: 'CreatedEpisode' }]
     });
     /** Lets the background poll take `reads` steps. */
     async function flush() {
@@ -571,7 +571,7 @@ describe('DiscoverySubmissionDetailComponent', () => {
       await create(detail({
         status: 'PartiallyApplied', supervisorAcceptedResultIds: [A, C],
         itemOutcomes: [
-          { resultId: A, state: 'Succeeded', attempts: 1, episodeId: 'e1' },
+          { resultId: A, state: 'Succeeded', attempts: 1, episodeId: 'e1', message: 'CreatedEpisode' },
           { resultId: C, state: 'Failed', attempts: 1, error: 'Timeout' }
         ]
       }));
