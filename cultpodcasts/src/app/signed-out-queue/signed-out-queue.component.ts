@@ -2,10 +2,12 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, PLATFORM_ID, inject, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
 import { bindTabBusy } from '../bind-tab-busy';
+import { ConfirmComponent } from '../confirm/confirm.component';
 import { ukDateTime } from '../pending-submissions.util';
 import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
 import { SignedOutPromoteOutcome, SignedOutQueueService, SignedOutSubmission } from './signed-out-queue.service';
@@ -30,6 +32,7 @@ export class SignedOutQueueComponent implements OnInit {
   private readonly queue = inject(SignedOutQueueService);
   private readonly launcher = inject(StagedSubmissionLauncher);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
   private readonly platformId = inject(PLATFORM_ID);
 
   protected readonly rows = signal<SignedOutSubmission[]>([]);
@@ -151,6 +154,39 @@ export class SignedOutQueueComponent implements OnInit {
     if (staged) {
       await this.launcher.open(staged);
       this.changed.emit();
+    }
+  }
+
+  /** Any row can be dismissed (#848): confirm, command, then GET the queue again. */
+  async dismiss(row: SignedOutSubmission): Promise<void> {
+    if (this.isWorking()) {
+      return;
+    }
+    const ref = this.dialog.open(ConfirmComponent, {
+      data: { title: 'Dismiss link', question: `Dismiss “${row.url}”? It leaves the queue and is not added.` },
+      disableClose: true,
+      autoFocus: true
+    });
+    const confirmed = (await firstValueFrom(ref.afterClosed()))?.result === true;
+    if (!confirmed || this.isWorking()) {
+      return;
+    }
+    this.isWorking.set(true);
+    this.rowError.set(null);
+    try {
+      await firstValueFrom(this.queue.dismiss(row.id));
+      await this.load();
+    } catch (error) {
+      console.error(error);
+      const status = error instanceof HttpErrorResponse ? error.status : 0;
+      if (status === 404) {
+        this.say('The link had already gone from the queue.');
+        await this.load();
+      } else {
+        this.rowError.set({ id: row.id, message: status === 503 ? UNAVAILABLE : 'Could not dismiss this link. Try again.' });
+      }
+    } finally {
+      this.isWorking.set(false);
     }
   }
 
