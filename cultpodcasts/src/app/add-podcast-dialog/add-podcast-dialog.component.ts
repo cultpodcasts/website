@@ -159,7 +159,7 @@ export class AddPodcastDialogComponent {
         this.originalPodcast = resp.podcast.body;
         this.hasBbcSoundsEpisode.set(resp.podcast.body.hasBbcSoundsEpisode === true);
         const form = new FormGroup<AddPodcastForm>({
-          podcastName: new FormControl(this.podcastName, { nonNullable: true }),
+          podcastName: new FormControl(this.podcastName || (resp.podcast.body.name ?? ''), { nonNullable: true }),
           ...buildPodcastFormControls(resp.podcast.body)
         });
         this.form.set(form);

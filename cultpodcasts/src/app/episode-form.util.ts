@@ -19,7 +19,7 @@ import { ensureHashPrefix, hashPrefixedTagValidator } from './podcast-form.util'
 import { newYouTubeAlternateGroup, youTubeAlternateChangeFields } from './playable-edit-form.util';
 
 /**
- * Pure helpers shared by add-episode-dialog and edit-episode-dialog.
+ * Pure helpers for the episode dialog and its form.
  * Kept free of HttpClient/Auth0/dialog concerns so they stay easily testable;
  * dialog-specific wiring (loading, submit payload assembly, close semantics) stays in the dialogs.
  */

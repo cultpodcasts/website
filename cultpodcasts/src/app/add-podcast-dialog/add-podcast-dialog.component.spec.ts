@@ -222,6 +222,15 @@ describe('AddPodcastDialogComponent', () => {
       return { fixture, host, submitButton, type };
     }
 
+    it('add-podcast dialog: opened with no name, the form takes the loaded podcast name, so a save sends no rename', async () => {
+      TestBed.inject<{ podcastName?: string }>(MAT_DIALOG_DATA).podcastName = undefined;
+      const { fixture } = await open();
+
+      expect(fixture.componentInstance.form()!.controls.podcastName.value).toBe('Clothesline Desk');
+      await fixture.componentInstance.onSubmit();
+      expect(close).toHaveBeenCalledWith({ noChange: true });
+    });
+
     it('add-podcast dialog: a bare no-dot Bluesky name disables Submit and shows the error on the field; a dotted handle enables it and submits @name.bsky.social', async () => {
       const submit = vi.fn();
       dialogOpen.mockReturnValue({ componentInstance: { submit }, afterClosed: () => of({ updated: false }) });
