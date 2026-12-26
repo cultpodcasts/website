@@ -306,6 +306,7 @@ export function getPodcastChanges(prev: Podcast, now: Podcast): EditPodcastPost 
   if (prev.bypassShortEpisodeChecking != now.bypassShortEpisodeChecking) changes.bypassShortEpisodeChecking = now.bypassShortEpisodeChecking;
   if (!!prev.alwaysPromoteAsHero != !!now.alwaysPromoteAsHero) changes.alwaysPromoteAsHero = !!now.alwaysPromoteAsHero;
   if (!!prev.carriesFilms != !!now.carriesFilms) changes.carriesFilms = !!now.carriesFilms;
+  if (now.declinedFilmIds && !isSameStringArray(prev.declinedFilmIds, now.declinedFilmIds)) changes.declinedFilmIds = now.declinedFilmIds;
   if (prev.releaseAuthority != now.releaseAuthority && now.releaseAuthority) changes.releaseAuthority = now.releaseAuthority;
   if (prev.releaseAuthority != now.releaseAuthority && now.releaseAuthority == undefined) changes.unsetReleaseAuthority = true;
   if (prev.primaryPostService != now.primaryPostService && now.primaryPostService) changes.primaryPostService = now.primaryPostService;

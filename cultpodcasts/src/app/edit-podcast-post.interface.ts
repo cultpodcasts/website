@@ -13,6 +13,8 @@ export interface EditPodcastPost {
     alwaysPromoteAsHero?: boolean;
     /** True sets, false clears (RPP #1872). */
     carriesFilms?: boolean;
+    /** Replaces the list; empty clears it; omitted leaves it unchanged (RPP #1938). */
+    declinedFilmIds?: string[];
     releaseAuthority?: string;
     unsetReleaseAuthority?: boolean;
     primaryPostService?: string;
