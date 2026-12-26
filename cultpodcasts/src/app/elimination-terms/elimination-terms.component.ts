@@ -50,9 +50,12 @@ export class EliminationTermsComponent implements OnInit {
   protected readonly input = signal('');
   protected readonly retroactive = signal(false);
   private readonly isCounting = signal(false);
-  /** A term saved by a retroactive add whose removal job was not queued (503): sending it again queues it. */
-  protected readonly unswept = signal<string | null>(null);
-  protected readonly unsweptTerm = computed(() => normaliseEliminationTerm(this.unswept() ?? ''));
+  /**
+   * Terms saved by a retroactive add whose removal job was not queued (503), as sent: sending one again queues it.
+   * Each stays offered until its own retry succeeds or the term is removed.
+   */
+  protected readonly unswept = signal<string[]>([]);
+  protected readonly normalise = normaliseEliminationTerm;
   protected readonly maxLength = ELIMINATION_TERM_MAX_LENGTH;
   protected readonly limit = ELIMINATION_TERMS_LIMIT;
 
@@ -117,9 +120,8 @@ export class EliminationTermsComponent implements OnInit {
   }
 
   /** Sends a saved term again so that its removal job is queued. */
-  async retrySweep(): Promise<void> {
-    const raw = this.unswept();
-    if (raw && !this.isWorking()) {
+  async retrySweep(raw: string): Promise<void> {
+    if (!this.isWorking()) {
       await this.save(raw, true);
     }
   }
@@ -149,16 +151,17 @@ export class EliminationTermsComponent implements OnInit {
       } catch (error) {
         console.error(error);
         if (retroactive && this.statusOf(error) === 503) {
-          this.unswept.set(raw);
-          this.clearForm();
+          this.forgetUnswept(stored);
+          this.unswept.update(terms => [...terms, raw]);
+          this.clearForm(raw);
         } else {
           this.snackBar.open(eliminationTermErrorMessage(this.statusOf(error), 'add'), 'Ok', { duration: 8000 });
         }
         await this.reloadQuietly();
         return;
       }
-      this.unswept.set(null);
-      this.clearForm();
+      this.forgetUnswept(stored);
+      this.clearForm(raw);
       this.snackBar.open(
         retroactive ? `Added “${stored}”. Stored matches are being removed in the background.` : `Added “${stored}”.`,
         'Ok', { duration: 5000 });
@@ -168,9 +171,16 @@ export class EliminationTermsComponent implements OnInit {
     }
   }
 
-  private clearForm(): void {
-    this.input.set('');
-    this.retroactive.set(false);
+  /** Clears the add form, unless it now holds something else (a retry leaves what is being typed). */
+  private clearForm(sent: string): void {
+    if (this.input().trim() === sent) {
+      this.input.set('');
+      this.retroactive.set(false);
+    }
+  }
+
+  private forgetUnswept(term: string): void {
+    this.unswept.update(terms => terms.filter(t => normaliseEliminationTerm(t) !== term));
   }
 
   async remove(term: string): Promise<void> {
@@ -192,9 +202,7 @@ export class EliminationTermsComponent implements OnInit {
         await this.reloadQuietly();
         return;
       }
-      if (normaliseEliminationTerm(this.unswept() ?? '') === term) {
-        this.unswept.set(null);
-      }
+      this.forgetUnswept(term);
       this.snackBar.open(`Removed “${term}”.`, 'Ok', { duration: 5000 });
       await this.reloadQuietly();
     } finally {

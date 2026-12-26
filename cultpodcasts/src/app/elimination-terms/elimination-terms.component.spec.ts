@@ -340,8 +340,8 @@ describe('business rule: a term is applied retroactively only after its match co
     await settle();
     http.expectOne(listUrl).flush({ terms: ['alpha', 'gamma ray'] });
     await settle();
-    expect(q('#retry-sweep-reason')!.textContent).toContain('gamma ray');
-    q<HTMLButtonElement>('#retry-sweep')!.click();
+    expect(q('.retry-sweep-reason')!.textContent).toContain('gamma ray');
+    q<HTMLButtonElement>('.retry-sweep')!.click();
     await settle();
     const post = http.expectOne(r => r.method === 'POST');
     expect(post.request.body).toEqual({ term: 'Gamma Ray', applyRetroactively: true });
@@ -349,6 +349,53 @@ describe('business rule: a term is applied retroactively only after its match co
     await settle();
     http.expectOne(listUrl).flush({ terms: ['alpha', 'gamma ray'] });
     await settle();
-    expect(q('#retry-sweep')).toBeNull();
+    expect(q('.retry-sweep')).toBeNull();
+  });
+
+  async function add(term: string, status: number) {
+    const input = q<HTMLInputElement>('#term-input')!;
+    input.value = term;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    q<HTMLButtonElement>('#add-term')!.click();
+    await settle();
+    if (box().checked) {
+      http.expectOne(r => r.url.endsWith('/matches')).flush({ term, episodes: 0, tvShowEpisodes: 0, newsReports: 0 });
+      await settle();
+    }
+    http.expectOne(r => r.method === 'POST').flush(status === 202 ? null : {}, { status, statusText: 'x' });
+    await settle();
+    http.expectOne(listUrl).flush({ terms: ['alpha'] });
+    await settle();
+  }
+
+  const offered = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.retry-sweep-reason'))
+    .map(e => e.textContent ?? '');
+
+  it('adding another term keeps the retry for the one that did not start', async () => {
+    box().click();
+    await add('gamma', 503);
+    await add('delta', 202);
+    expect(offered()).toHaveLength(1);
+    expect(offered()[0]).toContain('gamma');
+  });
+
+  it('keeps a retry for each term that did not start, and a retry clears only its own', async () => {
+    box().click();
+    await add('gamma', 503);
+    box().click();
+    await add('delta', 503);
+    expect(offered()).toHaveLength(2);
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.retry-sweep')!.click();
+    await settle();
+    const post = http.expectOne(r => r.method === 'POST');
+    expect(post.request.body).toEqual({ term: 'gamma', applyRetroactively: true });
+    post.flush(null, accepted);
+    await settle();
+    http.expectOne(listUrl).flush({ terms: ['alpha'] });
+    await settle();
+    expect(offered()).toHaveLength(1);
+    expect(offered()[0]).toContain('delta');
   });
 });

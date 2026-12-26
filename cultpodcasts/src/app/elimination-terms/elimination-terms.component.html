@@ -31,11 +31,11 @@
     (change)="retroactive.set($event.checked)">
     Apply retroactively: also remove stored episodes of any age that match
   </mat-checkbox>
-  @if (unsweptTerm(); as term) {
-  <p id="retry-sweep-reason" class="terms-error" role="alert">“{{ term }}” was saved, but removing stored matches did
-    not start.</p>
-  <button matButton="filled" type="button" id="retry-sweep" [disabled]="isWorking()" (click)="retrySweep()">Try
-    again</button>
+  @for (raw of unswept(); track raw) {
+  <p class="terms-error retry-sweep-reason" role="alert">“{{ normalise(raw) }}” was saved, but removing stored matches
+    did not start.</p>
+  <button matButton="filled" type="button" class="retry-sweep" [attr.aria-label]="'Try again: ' + normalise(raw)"
+    [disabled]="isWorking()" (click)="retrySweep(raw)">Try again</button>
   }
   @if (addBlocked(); as reason) {
   @if (input().trim() || isWorking() || isLoading() || loadError()) {
