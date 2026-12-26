@@ -11,6 +11,7 @@ import { pickCardSubject } from '../card-subject';
 import { SubjectChipComponent } from '../subject-chip/subject-chip.component';
 import { PlayerService } from '../player.service';
 import { ViewerLocaleService } from '../viewer-locale';
+import { runtimeLabel } from '../runtime-label.util';
 
 @Component({
   selector: 'app-episode-poster',
@@ -98,11 +99,7 @@ export class EpisodePosterComponent {
 
   protected readonly playLabel = computed(() => playActionLabel(this.episode()));
 
-  protected readonly duration = computed(() => {
-    const raw = this.episode().duration ?? '';
-    const cleaned = raw.split('.')[0];
-    return cleaned.startsWith('0') ? cleaned.substring(1) : cleaned;
-  });
+  protected readonly duration = computed(() => runtimeLabel(this.episode().duration));
 
   protected readonly languageBadge = computed((): LanguageFlagBadge | undefined =>
     languageFlagBadgeForEpisode(this.episode(), this.viewerLocale())

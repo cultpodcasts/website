@@ -6,6 +6,7 @@ import { IPageDetails } from './page-details.interface';
 import { FeatureSwitch } from './feature-switch.enum';
 import { FeatureSwitchService } from './feature-switch-service';
 import { decodeHtmlEntitiesInUrl } from './search-result-links';
+import { runtimeLabel } from './runtime-label.util';
 
 const siteName: string = "Cult Podcasts";
 const defaultShareImagePath: string = "/assets/sq-image.png";
@@ -45,11 +46,8 @@ export class SeoService {
             console.error(e, "Failure to parse date", pageDetails.releaseDate);
           }
         }
-        if (pageDetails.duration) {
-          let duration: string = pageDetails.duration.split(".")[0];
-          if (duration.startsWith("0")) {
-            duration = duration.substring(1);
-          }
+        const duration = runtimeLabel(pageDetails.duration);
+        if (duration) {
           description = description + " [" + duration + "]";
         }
         this.meta.updateTag({ name: "description", content: description });

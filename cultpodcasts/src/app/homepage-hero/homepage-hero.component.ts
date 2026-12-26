@@ -33,6 +33,7 @@ import { contentKindIcon } from '../content-kind-label';
 import { releaseDateLabel } from '../release-label';
 import { ViewerLocaleService } from '../viewer-locale';
 import { expandedDescLayout, HERO_DESC_GROW, measureCollapsedDesc, type HeroDescExpandMetrics, type HeroDescLayout } from './hero-desc-layout';
+import { runtimeLabel } from '../runtime-label.util';
 
 /** Paths are chosen by the homepage list. This hero only renders them. */
 export interface HomepageHeroSlide extends HomepageEpisode {
@@ -421,7 +422,7 @@ export class HomepageHeroComponent {
   }
 
   protected durationLabel(duration: string): string {
-    return duration.startsWith('0') ? duration.substring(1) : duration;
+    return runtimeLabel(duration);
   }
 
   protected releaseLabel(episode: HomepageEpisode): string | undefined {
