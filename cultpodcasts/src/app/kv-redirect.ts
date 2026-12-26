@@ -55,7 +55,9 @@ export async function renamedSeriesRedirect(url: URL, redirects: RedirectLookup)
       return null;
     }
     const targetPath = podcastPrefix + encodeURIComponent(newPodcastName) + url.pathname.substring(podcast.length + podcastPrefix.length);
-    return new URL(targetPath, new URL("/", url));
+    const target = new URL(targetPath, new URL("/", url));
+    target.search = url.search;
+    return target;
   }
 
   const tvItem = tvItemPath.exec(url.pathname);

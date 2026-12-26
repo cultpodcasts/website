@@ -29,6 +29,12 @@ describe('renamedSeriesRedirect', () => {
     expect(target?.href).toBe(`${origin}/podcast/AC%2FDC%3F%20%231%20100%25/episode-1`);
   });
 
+  it('keeps the query string on the podcast redirect (website#882)', async () => {
+    const kv = store({ 'Old Show': 'New Show' });
+    const target = await renamedSeriesRedirect(new URL(`${origin}/podcast/Old%20Show/episode-1?ref=x&page=2`), kv);
+    expect(target?.href).toBe(`${origin}/podcast/New%20Show/episode-1?ref=x&page=2`);
+  });
+
   it('returns null for a malformed podcast escape instead of throwing', async () => {
     const kv = store({});
     await expect(renamedSeriesRedirect(new URL(`${origin}/podcast/%E0/episode`), kv)).resolves.toBeNull();
