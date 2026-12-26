@@ -1,4 +1,4 @@
-import type { AddEliminationTermRequest, EliminationTermsResponse } from '@cultpodcasts/contracts';
+import type { AddEliminationTermRequest, EliminationTermMatchesResponse, EliminationTermsResponse } from '@cultpodcasts/contracts';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
@@ -26,9 +26,18 @@ export class EliminationTermsService {
     return this.http.get<EliminationTermsResponse>(this.url(), { context: this.context() });
   }
 
-  /** Command: empty 202. The server trims and lower-cases the term. */
-  add(term: string) {
-    const body: AddEliminationTermRequest = { term };
+  /** Query: how many stored items a retroactive add of the term would mark removed (RPP #2120). */
+  matches(term: string) {
+    return this.http.get<EliminationTermMatchesResponse>(`${this.url(term)}/matches`, { context: this.context() });
+  }
+
+  /**
+   * Command: empty 202. The server trims and lower-cases the term. With `applyRetroactively` it also queues the removal
+   * of stored matches of any age, and answers 503 when the term was saved but that job was not queued.
+   */
+  add(term: string, applyRetroactively = false) {
+    const body: Pick<AddEliminationTermRequest, 'term'> & Partial<AddEliminationTermRequest> =
+      applyRetroactively ? { term, applyRetroactively } : { term };
     return this.http.post<null>(this.url(), body, { context: this.context(), observe: 'response' });
   }
 
