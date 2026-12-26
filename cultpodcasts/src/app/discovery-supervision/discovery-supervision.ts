@@ -130,17 +130,44 @@ export function subjectLabel(subject: string | null | undefined, currentSubject?
 
 export type ItemChipTone = 'success' | 'added' | 'removed' | 'error' | 'neutral';
 
+/** Ingest messages of a submit that added an episode (#859). */
+const createdMessages: ReadonlySet<string> = new Set(['CreatedEpisode', 'CreatedPodcastAndEpisode', 'EnrichedPodcastAndCreatedEpisode']);
+
+/** What a submit that added no episode did instead. */
+const notCreatedLabels: Readonly<Record<string, string>> = {
+  EpisodeAlreadyExists: 'Already existed',
+  EnrichedEpisode: 'Episode updated',
+  EnrichedPodcast: 'Podcast updated',
+  EnrichedPodcastAndEpisode: 'Podcast and episode updated',
+  Staged: 'Staged for review',
+  Recovered: 'In catalogue'
+};
+
+/** Records written before RPP#2128 hold these as Succeeded although nothing was added. */
+const notAddedReasons: Readonly<Record<string, string>> = {
+  NoUrls: 'no Spotify, Apple or YouTube link',
+  DifferentPodcasts: 'the links belong to different owners'
+};
+
 /** One compact status chip per result card, combining pick and ingest outcome. Null = no chip (not picked, nothing happened). */
 export function itemChip(pick: PickState, outcome: DiscoverySubmissionItemOutcome | null | undefined): { text: string; tone: ItemChipTone } | null {
   if (outcome?.state === 'Failed') {
     return { text: `Failed: ${outcome.error ?? outcome.message ?? 'unknown error'}`, tone: 'error' };
   }
-  const suffix = outcome?.state === 'Succeeded' ? ' · Created' : outcome?.state === 'Abandoned' ? ' · Abandoned' : '';
+  const succeeded = outcome?.state === 'Succeeded' ? outcome.message ?? '' : undefined;
+  if (pick !== 'removed' && succeeded !== undefined && notAddedReasons[succeeded]) {
+    return { text: `Not added: ${notAddedReasons[succeeded]}`, tone: 'error' };
+  }
+  const created = succeeded !== undefined && createdMessages.has(succeeded);
+  const result = succeeded !== undefined
+    ? created ? 'Created' : notCreatedLabels[succeeded] ?? 'Submitted'
+    : outcome?.state === 'Abandoned' ? 'Abandoned' : undefined;
+  const suffix = result ? ` · ${result}` : '';
   switch (pick) {
-    case 'kept': return { text: `Kept${suffix}`, tone: suffix === ' · Created' ? 'success' : 'neutral' };
+    case 'kept': return { text: `Kept${suffix}`, tone: created ? 'success' : 'neutral' };
     case 'added': return { text: `Added by supervisor${suffix}`, tone: 'added' };
     case 'removed': return { text: 'Removed', tone: 'removed' };
-    default: return outcome ? { text: outcome.state, tone: 'neutral' } : null;
+    default: return result ? { text: result, tone: 'neutral' } : null;
   }
 }
 

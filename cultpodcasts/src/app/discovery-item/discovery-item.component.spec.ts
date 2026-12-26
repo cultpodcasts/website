@@ -92,3 +92,36 @@ describe('DiscoveryItemComponent subject reasons', () => {
     expect(emitted).toEqual([item]);
   });
 });
+
+describe('business rule: a result with no link is marked as one that cannot be added (#859)', () => {
+  const link = new URL('https://example.com/episode');
+
+  async function warning(urls: Partial<Record<'spotify' | 'apple' | 'youtube', URL>>): Promise<HTMLElement | null> {
+    await TestBed.configureTestingModule({
+      imports: [DiscoveryItemComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        provideHttpClient(),
+        { provide: MatDialog, useValue: { open: vi.fn() } },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(DiscoveryItemComponent);
+    fixture.componentRef.setInput('result', {
+      id: 'b6f1c2d4-0000-4000-8000-000000000002', urls, episodeName: 'Episode', showName: 'Show',
+      episodeDescription: '', released: new Date('2026-10-01T10:00:00Z'), matchingPodcasts: null,
+    } as unknown as DiscoveryResult);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return (fixture.nativeElement as HTMLElement).querySelector('.curator-card__no-link');
+  }
+
+  it('warns when there is no Spotify, Apple or YouTube link', async () => {
+    expect((await warning({}))?.textContent).toContain('No Spotify, Apple or YouTube link: this cannot be added');
+  });
+
+  it.each(['spotify', 'apple', 'youtube'] as const)('does not warn when there is a %s link', async service => {
+    expect(await warning({ [service]: link })).toBeNull();
+  });
+});

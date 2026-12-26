@@ -116,6 +116,12 @@
                 </div>
                 }
             </mat-card-content>
+            @if (!item.urls.spotify && !item.urls.apple && !item.urls.youtube) {
+            <p class="curator-card__no-link">
+                <mat-icon aria-hidden="true">warning</mat-icon>
+                No Spotify, Apple or YouTube link: this cannot be added
+            </p>
+            }
             <div class="curator-card__platforms discovery-service-links" aria-label="Podcast services">
                 @if (item.urls.youtube!=null) {
                 <a href="{{item.urls.youtube}}" mat-icon-button target="_blank" (click)="allowLink($event)">

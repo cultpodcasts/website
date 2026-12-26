@@ -217,9 +217,9 @@ describe('subjectLabel / itemChip', () => {
 
   it('combines pick and outcome into one chip', async () => {
     const { itemChip } = await import('./discovery-supervision');
-    expect(itemChip('kept', { resultId: 'a', state: 'Succeeded', attempts: 1 })).toEqual({ text: 'Kept · Created', tone: 'success' });
+    expect(itemChip('kept', { resultId: 'a', state: 'Succeeded', attempts: 1, message: 'CreatedEpisode' })).toEqual({ text: 'Kept · Created', tone: 'success' });
     expect(itemChip('kept', undefined)).toEqual({ text: 'Kept', tone: 'neutral' });
-    expect(itemChip('added', { resultId: 'a', state: 'Succeeded', attempts: 1 })).toEqual({ text: 'Added by supervisor · Created', tone: 'added' });
+    expect(itemChip('added', { resultId: 'a', state: 'Succeeded', attempts: 1, message: 'CreatedPodcastAndEpisode' })).toEqual({ text: 'Added by supervisor · Created', tone: 'added' });
     expect(itemChip('removed', undefined)).toEqual({ text: 'Removed', tone: 'removed' });
     expect(itemChip('kept', { resultId: 'a', state: 'Failed', attempts: 1, error: 'Timeout' })).toEqual({ text: 'Failed: Timeout', tone: 'error' });
     expect(itemChip('none', undefined)).toBeNull();
@@ -238,5 +238,41 @@ describe('subject suggestion helpers (RPP #1984)', () => {
 
   it('falls back to the generic submission error otherwise', () => {
     expect(describeSuggestionRemovalError(new HttpErrorResponse({ status: 403 }))).toContain('You do not have permission');
+  });
+});
+
+describe('business rule: a result shows Created only when something was created (#859)', () => {
+  const chipFor = async (message: string | null, pick: 'kept' | 'added' | 'none' = 'kept') => {
+    const { itemChip } = await import('./discovery-supervision');
+    return itemChip(pick, { resultId: 'a', state: 'Succeeded', attempts: 1, message });
+  };
+
+  it.each(['CreatedEpisode', 'CreatedPodcastAndEpisode', 'EnrichedPodcastAndCreatedEpisode'])('shows Created for %s', async message => {
+    expect(await chipFor(message)).toEqual({ text: 'Kept · Created', tone: 'success' });
+  });
+
+  it.each([
+    ['EpisodeAlreadyExists', 'Kept · Already existed'],
+    ['EnrichedEpisode', 'Kept · Episode updated'],
+    ['EnrichedPodcast', 'Kept · Podcast updated'],
+    ['EnrichedPodcastAndEpisode', 'Kept · Podcast and episode updated'],
+    ['Staged', 'Kept · Staged for review'],
+    ['Recovered', 'Kept · In catalogue'],
+    [null, 'Kept · Submitted'],
+  ])('does not show Created for %s', async (message, text) => {
+    expect(await chipFor(message)).toEqual({ text, tone: 'neutral' });
+  });
+
+  it.each([
+    ['NoUrls', 'Not added: no Spotify, Apple or YouTube link'],
+    ['DifferentPodcasts', 'Not added: the links belong to different owners'],
+  ])('shows an older %s record as not added', async (message, text) => {
+    for (const pick of ['kept', 'added', 'none'] as const) {
+      expect(await chipFor(message, pick)).toEqual({ text, tone: 'error' });
+    }
+  });
+
+  it('labels an unpicked outcome by what happened', async () => {
+    expect(await chipFor('EnrichedEpisode', 'none')).toEqual({ text: 'Episode updated', tone: 'neutral' });
   });
 });
