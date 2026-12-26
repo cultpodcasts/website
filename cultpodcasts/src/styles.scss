@@ -2119,3 +2119,13 @@ a.browse-pill {
     transform: translateZ(0);
   }
 }
+
+/* Curator / admin page headings use the display serif, like the public headings (#872). Two classes, so it beats the
+   Material typography rule for h1 / h2 under body.mat-typography. */
+.curator-page .curator-heading {
+  font-family: var(--cp-font-display, 'Instrument Serif', Georgia, serif);
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}

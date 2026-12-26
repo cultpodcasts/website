@@ -146,6 +146,9 @@ test.describe("Submitter column (RPP #1867, website #784)", () => {
 		await signIn(page, ["Curator"]);
 		await fakeApi(page, { lists: [[stagedItem({ submittedBy })]] });
 		await openPending(page);
+		const heading = page.locator("h1.page-title");
+		await expect(heading).toHaveCSS("font-family", /Instrument Serif/);
+		await expect(heading).toHaveCSS("font-weight", "400");
 		const line = rowFor(page, firstId).locator(".pending-row__submitter");
 		await expect(line).toContainText("Submitter:");
 		await expect(line.locator(".submitter-subject")).toHaveText("auth0|synthetic-subject");
