@@ -389,8 +389,9 @@ export class EditEpisodeDialogComponent {
     this.dialogRef.close({
       ...result,
       isNewPodcast: true,
-      podcastName: this.podcastName(),
-      podcastId: this.podcastId,
+      // Closed before the loads finished (or they failed): name the podcast it was opened for, and no empty name.
+      podcastName: this.podcastName() || undefined,
+      podcastId: this.podcastId || this.data.podcastIdentifier,
       episodeLangUnset: lang == null || lang === '' || lang === 'unset',
       defaultSubjectFromEpisode: controls?.subjects.value?.[0],
       forceBypassShortEpisodeChecking: this.originalEpisode?.ignored === true && controls?.ignored.value === false

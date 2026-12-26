@@ -195,6 +195,50 @@ describe('SubmitUrlOriginResponseSnackbarComponent', () => {
     expect(snackOpen).toHaveBeenCalledWith('Podcast updated', 'Ok', { duration: 15000 });
   });
 
+  it.each([
+    ['closed without saving', { closed: true }],
+    ['closed with no result', undefined]
+  ])('after a move, a podcast setup %s says nothing', async (_, setupResult) => {
+    const podcastId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const episodeId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const { component } = await create({
+      existingPodcast: false,
+      response: { episode: 'Created', podcast: 'Created', podcastId, episodeId },
+      roles: ['Curator']
+    });
+    dialogOpen
+      .mockReturnValueOnce({
+        afterClosed: () => of({ isNewPodcast: true, podcastName: 'Desk', podcastId, movedToFilm: true })
+      })
+      .mockReturnValueOnce({ afterClosed: () => of(setupResult) });
+
+    component.action();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(dialogOpen).toHaveBeenCalledTimes(2);
+    expect(snackOpen).not.toHaveBeenCalled();
+  });
+
+  it('a podcast setup closed without saving does not claim the podcast was updated', async () => {
+    const podcastId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const episodeId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const { component } = await create({
+      existingPodcast: false,
+      response: { episode: 'Created', podcast: 'Created', podcastId, episodeId },
+      roles: ['Curator']
+    });
+    dialogOpen
+      .mockReturnValueOnce({ afterClosed: () => of({ isNewPodcast: true, podcastName: 'Desk', podcastId, closed: true }) })
+      .mockReturnValueOnce({ afterClosed: () => of({ closed: true }) });
+
+    component.action();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(snackOpen).toHaveBeenCalledWith('Episode unchanged. Podcast unchanged', 'Review', expect.anything());
+  });
+
   it('after an overwrite says the old links moved to a hidden episode, and Review opens both episodes (RPP #1484)', async () => {
     const podcastId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
     const episodeId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';

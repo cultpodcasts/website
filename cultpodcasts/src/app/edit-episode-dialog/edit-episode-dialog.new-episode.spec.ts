@@ -74,6 +74,20 @@ describe('EditEpisodeDialogComponent for a newly submitted episode', () => {
     expect(close).toHaveBeenCalledWith({ movedToFilm: true, ...followUp });
   });
 
+  it('Close before the podcast has loaded still names the podcast it was opened for, and no empty name', () => {
+    const component = create(true);
+    component.podcastId = '';
+    component.podcastName.set('');
+    component.originalEpisode = undefined;
+    component.form.set(undefined);
+
+    component.close();
+
+    const result = close.mock.calls[0][0];
+    expect(result.podcastId).toBe(podcastId);
+    expect(result.podcastName).toBeUndefined();
+  });
+
   it('adds nothing when the podcast already existed', () => {
     create(false).close();
 

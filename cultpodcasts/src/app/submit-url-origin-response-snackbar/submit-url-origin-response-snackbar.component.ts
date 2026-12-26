@@ -128,11 +128,14 @@ export class SubmitUrlOriginResponseSnackbarComponent {
             return;
           }
           if (moved) {
-            this.snackBar.open(podcastResult?.noChange ? 'Podcast unchanged' : 'Podcast updated', 'Ok', { duration: medium });
+            // Closed without saving: nothing happened, so say nothing.
+            if (podcastResult?.updated || podcastResult?.noChange) {
+              this.snackBar.open(podcastResult.updated ? 'Podcast updated' : 'Podcast unchanged', 'Ok', { duration: medium });
+            }
             return;
           }
           let message: string;
-          if (podcastResult?.noChange) {
+          if (!podcastResult?.updated) {
             if (result.updated) {
               message = socialRetractFailureMessage(result.response)
                 ?? "Episode updated. Podcast unchanged";
