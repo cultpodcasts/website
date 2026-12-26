@@ -296,3 +296,18 @@ describe('CuratorPlayableCardComponent', () => {
     });
   });
 });
+
+describe('business rule: a curator card hides a zero runtime (#862)', () => {
+  it.each([undefined, 'Film', 'NewsReport', 'TvShowEpisode'])('shows no runtime brackets for %s', async (kind) => {
+    await TestBed.configureTestingModule({
+      imports: [CuratorPlayableCardComponent],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CuratorPlayableCardComponent);
+    fixture.componentRef.setInput('episode', row(kind, { duration: '00:00:00' }));
+    fixture.detectChanges();
+    const meta = (fixture.nativeElement as HTMLElement).querySelector('.curator-card__meta') as HTMLElement;
+    expect(meta.textContent).not.toContain('[');
+    expect(meta.textContent).not.toContain('0:00:00');
+  });
+});
