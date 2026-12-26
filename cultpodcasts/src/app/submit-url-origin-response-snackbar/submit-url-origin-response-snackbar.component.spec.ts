@@ -4,10 +4,10 @@ import { MatDialog } from '@angular/material/dialog';
 import { MAT_SNACK_BAR_DATA, MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
-import { AddEpisodeDialogComponent } from '../add-episode-dialog/add-episode-dialog.component';
 import { AddPodcastDialogComponent } from '../add-podcast-dialog/add-podcast-dialog.component';
 import { CatalogueParentKind } from '../catalogue-parent-kind.enum';
 import { cataloguePlayableReviewListCommands } from '../catalogue-playable-edit';
+import { EditEpisodeDialogComponent } from '../edit-episode-dialog/edit-episode-dialog.component';
 import { EditFilmDialogComponent } from '../edit-film-dialog/edit-film-dialog.component';
 import { EditNewsReportDialogComponent } from '../edit-news-report-dialog/edit-news-report-dialog.component';
 import { EditTvShowEpisodeDialogComponent } from '../edit-tv-show-episode-dialog/edit-tv-show-episode-dialog.component';
@@ -164,11 +164,37 @@ describe('SubmitUrlOriginResponseSnackbarComponent', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(dialogOpen.mock.calls[0][0]).toBe(AddEpisodeDialogComponent);
+    expect(dialogOpen.mock.calls[0][0]).toBe(EditEpisodeDialogComponent);
+    expect(dialogOpen.mock.calls[0][1].data).toEqual({
+      podcastIdentifier: podcastId, episodeId, isNewEpisode: true, isNewPodcast: true
+    });
     expect(dialogOpen.mock.calls[1][0]).toBe(AddPodcastDialogComponent);
     expect(snackOpen).toHaveBeenCalledWith('Podcast transferred', 'Ok', { duration: 10000 });
     expect(navigate).toHaveBeenCalledWith(['/news', 'AP Archive Desk']);
   });
+  it('a new episode moved to a film still sets up its new podcast, over the film page and with no Review (#856)', async () => {
+    const podcastId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const episodeId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const { component } = await create({
+      existingPodcast: false,
+      response: { episode: 'Created', podcast: 'Created', podcastId, episodeId },
+      roles: ['Curator']
+    });
+    dialogOpen
+      .mockReturnValueOnce({
+        afterClosed: () => of({ isNewPodcast: true, podcastName: 'Desk', podcastId, movedToFilm: true })
+      })
+      .mockReturnValueOnce({ afterClosed: () => of({ updated: true }) });
+
+    component.action();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(dialogOpen.mock.calls[1][0]).toBe(AddPodcastDialogComponent);
+    expect(dialogOpen.mock.calls[1][1].closeOnNavigation).toBe(false);
+    expect(snackOpen).toHaveBeenCalledWith('Podcast updated', 'Ok', { duration: 15000 });
+  });
+
   it('after an overwrite says the old links moved to a hidden episode, and Review opens both episodes (RPP #1484)', async () => {
     const podcastId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
     const episodeId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';

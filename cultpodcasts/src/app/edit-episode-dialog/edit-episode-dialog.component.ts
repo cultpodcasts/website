@@ -56,6 +56,17 @@ import { hubPathCommands } from '../catalogue-hub';
 import { EpisodeEditFormComponent } from '../edit-episode-form/episode-edit-form.component';
 import { staleYouTubeAlternatesMessage } from '../youtube-keep-list';
 
+/**
+ * Also the Add Episode dialog after a submit (website #856): `isNewEpisode` only changes the heading, and
+ * `isNewPodcast` adds what the follow-up podcast dialog needs to every close result.
+ */
+export interface EditEpisodeDialogData {
+  podcastIdentifier: string;
+  episodeId: string;
+  isNewEpisode?: boolean;
+  isNewPodcast?: boolean;
+}
+
 @Component({
   selector: 'app-edit-episode-dialog',
   imports: [
@@ -105,7 +116,7 @@ export class EditEpisodeDialogComponent {
     private auth: AuthServiceWrapper,
     private http: HttpClient,
     private dialogRef: MatDialogRef<EditEpisodeDialogComponent, any>,
-    @Inject(MAT_DIALOG_DATA) public data: { podcastIdentifier: string, episodeId: string },
+    @Inject(MAT_DIALOG_DATA) public data: EditEpisodeDialogData,
     private dialog: MatDialog,
     private cdr: ChangeDetectorRef,
     private router: Router,
@@ -187,7 +198,7 @@ export class EditEpisodeDialogComponent {
       episodeId: this.episodeId,
       episodeTitle: this.originalEpisode.title,
       release: this.originalEpisode.release,
-      hasUnsavedChanges: this.form()?.dirty ?? false
+      hasUnsavedChanges: this.hasUnsavedChanges()
     };
     this.dialog.open<MoveEpisodeToFilmDialogComponent, MoveEpisodeToFilmDialogData, MoveEpisodeToFilmDialogClose>(
       MoveEpisodeToFilmDialogComponent, { data: data, disableClose: true, autoFocus: true, width: '90%', maxWidth: '600px' })
@@ -196,7 +207,7 @@ export class EditEpisodeDialogComponent {
         if (!result?.moved || !result.filmId || !result.name) {
           return;
         }
-        this.dialogRef.close({ movedToFilm: true, podcastId: this.podcastId });
+        this.finish({ movedToFilm: true, podcastId: this.podcastId });
         this.snackBar.open(result.merged ? "Merged into film" : "Moved to film", "Ok", { duration: 10000 });
         this.router.navigate(filmPageCommands(result.name, result.filmId));
       });
@@ -212,7 +223,7 @@ export class EditEpisodeDialogComponent {
       podcastName: this.podcastName() || this.podcastIdentifier,
       episodeId: this.episodeId,
       episodeTitle: this.originalEpisode.title,
-      hasUnsavedChanges: this.form()?.dirty ?? false
+      hasUnsavedChanges: this.hasUnsavedChanges()
     };
     this.dialog.open<
       MoveEpisodeToPodcastDialogComponent,
@@ -230,7 +241,7 @@ export class EditEpisodeDialogComponent {
         if (!result?.moved || !result.targetPodcastName || !result.episodeId) {
           return;
         }
-        this.dialogRef.close({ movedToPodcast: true, podcastId: this.podcastId });
+        this.finish({ movedToPodcast: true, podcastId: this.podcastId });
         this.snackBar.open('Moved to podcast', 'Ok', { duration: 10000 });
         this.router.navigate(podcastEpisodePageCommands(result.targetPodcastName, result.episodeId));
       });
@@ -247,7 +258,7 @@ export class EditEpisodeDialogComponent {
       podcastId: this.podcastId,
       episodeId: this.episodeId,
       episodeTitle: this.originalEpisode.title,
-      hasUnsavedChanges: this.form()?.dirty ?? false
+      hasUnsavedChanges: this.hasUnsavedChanges()
     };
     this.dialog.open<
       MergeDuplicateEpisodesDialogComponent,
@@ -287,7 +298,7 @@ export class EditEpisodeDialogComponent {
       podcastId: this.podcastId,
       episodeId: this.episodeId,
       episodeTitle: this.originalEpisode.title,
-      hasUnsavedChanges: this.form()?.dirty ?? false
+      hasUnsavedChanges: this.hasUnsavedChanges()
     };
     this.dialog.open<AttachTrailerDialogComponent, AttachTrailerDialogData, AttachTrailerDialogClose>(
       AttachTrailerDialogComponent, { data: data, disableClose: true, autoFocus: true, width: '90%', maxWidth: '600px' })
@@ -297,7 +308,7 @@ export class EditEpisodeDialogComponent {
         if (!result?.attached) {
           return;
         }
-        this.dialogRef.close({ attachedAsTrailer: true, podcastId: this.podcastId });
+        this.finish({ attachedAsTrailer: true, podcastId: this.podcastId });
         this.snackBar.open(attachedAsTrailerMessage(result), "Ok", { duration: 10000 });
         if (result.name && result.filmId) {
           this.router.navigate(filmPageCommands(result.name, result.filmId));
@@ -318,7 +329,7 @@ export class EditEpisodeDialogComponent {
       podcastName: this.podcastName(),
       episodeId: this.episodeId,
       episodeTitle: this.originalEpisode.title,
-      hasUnsavedChanges: this.form()?.dirty ?? false
+      hasUnsavedChanges: this.hasUnsavedChanges()
     };
     this.dialog.open<AttachTvShowTrailerDialogComponent, AttachTvShowTrailerDialogData, AttachTvShowTrailerDialogClose>(
       AttachTvShowTrailerDialogComponent, { data: data, disableClose: true, autoFocus: true, width: '90%', maxWidth: '600px' })
@@ -327,7 +338,7 @@ export class EditEpisodeDialogComponent {
         if (!result?.attached) {
           return;
         }
-        this.dialogRef.close({ attachedAsTvShowTrailer: true, podcastId: this.podcastId });
+        this.finish({ attachedAsTvShowTrailer: true, podcastId: this.podcastId });
         this.snackBar.open(attachedAsTvShowTrailerMessage(result), "Ok", { duration: 10000 });
         if (result.tvShowName) {
           this.router.navigate(hubPathCommands('tv', result.tvShowName));
@@ -346,7 +357,7 @@ export class EditEpisodeDialogComponent {
       episodeId: this.episodeId,
       episodeTitle: this.originalEpisode.title,
       release: this.originalEpisode.release,
-      hasUnsavedChanges: this.form()?.dirty ?? false
+      hasUnsavedChanges: this.hasUnsavedChanges()
     };
     this.dialog.open<MoveEpisodeToTvShowDialogComponent, MoveEpisodeToTvShowDialogData, MoveEpisodeToTvShowDialogClose>(
       MoveEpisodeToTvShowDialogComponent, { data: data, disableClose: true, autoFocus: true, width: '90%', maxWidth: '600px' })
@@ -355,7 +366,7 @@ export class EditEpisodeDialogComponent {
         if (!result?.moved) {
           return;
         }
-        this.dialogRef.close({ movedToTvShow: true, podcastId: this.podcastId });
+        this.finish({ movedToTvShow: true, podcastId: this.podcastId });
         this.snackBar.open(result.createdShow ? "Moved to new TV show" : "Moved to TV show", "Ok", { duration: 10000 });
         if (result.tvShowName && result.episodeId) {
           this.router.navigate(tvShowEpisodePageCommands(result.tvShowName, result.episodeId));
@@ -363,8 +374,31 @@ export class EditEpisodeDialogComponent {
       });
   }
 
+  private hasUnsavedChanges(): boolean {
+    return (this.form()?.dirty ?? false) || this.approvalDecision() !== null;
+  }
+
+  /** Every way out: a new podcast is still set up afterwards, even when the episode has just left it. */
+  private finish(result: object): void {
+    if (!this.data.isNewPodcast) {
+      this.dialogRef.close(result);
+      return;
+    }
+    const controls = this.form()?.controls;
+    const lang = controls?.lang.value;
+    this.dialogRef.close({
+      ...result,
+      isNewPodcast: true,
+      podcastName: this.podcastName(),
+      podcastId: this.podcastId,
+      episodeLangUnset: lang == null || lang === '' || lang === 'unset',
+      defaultSubjectFromEpisode: controls?.subjects.value?.[0],
+      forceBypassShortEpisodeChecking: this.originalEpisode?.ignored === true && controls?.ignored.value === false
+    });
+  }
+
   close() {
-    this.dialogRef.close({ closed: true });
+    this.finish({ closed: true });
   }
 
   /**
@@ -430,7 +464,7 @@ export class EditEpisodeDialogComponent {
         changes.approvalDecision = approvalDecision;
       }
       if (Object.keys(changes).length == 0) {
-        this.dialogRef.close({ noChange: true, podcastId: this.podcastId });
+        this.finish({ noChange: true, podcastId: this.podcastId });
       } else if (changes.additionalYouTube !== undefined) {
         void this.sendAfterYouTubeKeepListCheck(changes);
       } else {
@@ -496,7 +530,7 @@ export class EditEpisodeDialogComponent {
           console.error("Failure to remove tweet/bluesky-post", result.response);
         }
         const response = await this.resolveTweetDeleteFailure(episodeId, result.response);
-        this.dialogRef.close({ updated: true, response, podcastId: podcastId });
+        this.finish({ updated: true, response, podcastId: podcastId });
       }
     });
   }

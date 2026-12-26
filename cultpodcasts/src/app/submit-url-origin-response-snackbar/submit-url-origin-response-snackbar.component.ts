@@ -2,7 +2,6 @@ import { Component, Inject, ChangeDetectionStrategy, signal } from '@angular/cor
 import { MAT_SNACK_BAR_DATA, MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { SubmitUrlOriginSuccessResponse } from '../submit-url-origin-success-response.interface';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { AddEpisodeDialogComponent } from '../add-episode-dialog/add-episode-dialog.component';
 import { EditEpisodeDialogComponent } from '../edit-episode-dialog/edit-episode-dialog.component';
 import { Router } from '@angular/router';
 import { AddPodcastDialogComponent } from '../add-podcast-dialog/add-podcast-dialog.component';
@@ -88,24 +87,23 @@ export class SubmitUrlOriginResponseSnackbarComponent {
   }
 
   editSubmittedEpisode(podcastId: string, episodeId: string, isNewEpisode: boolean, isNewPodcast: boolean) {
-    let dialogRef: MatDialogRef<AddEpisodeDialogComponent | EditEpisodeDialogComponent, any>;
-    if (isNewEpisode) {
-      dialogRef = this.dialog.open(AddEpisodeDialogComponent, {
-        data: { podcastId: podcastId, episodeId: episodeId, isNewPodcast: isNewPodcast },
+    const dialogRef = this.dialog.open<EditEpisodeDialogComponent, any, EditEpisodeDialogResponse>(
+      EditEpisodeDialogComponent, {
+        data: isNewEpisode
+          ? { podcastIdentifier: podcastId, episodeId: episodeId, isNewEpisode, isNewPodcast }
+          : { podcastIdentifier: podcastId, episodeId: episodeId },
         disableClose: true,
         autoFocus: true,
         width: '90%'
       });
-    } else {
-      dialogRef = this.dialog.open<EditEpisodeDialogComponent, any, EditEpisodeDialogResponse>(EditEpisodeDialogComponent, {
-        data: { podcastIdentifier: podcastId, episodeId: episodeId },
-        disableClose: true,
-        autoFocus: true,
-        width: '90%'
-      });
-    }
     dialogRef.afterClosed().subscribe(async result => {
+      if (!result) {
+        return;
+      }
       if (result.isNewPodcast) {
+        // The episode left the podcast and its new page is open: the podcast is still set up, over that page.
+        const moved = !!(result.movedToFilm || result.movedToPodcast || result.movedToTvShow
+          || result.attachedAsTrailer || result.attachedAsTvShowTrailer);
         const podcastDialog = this.dialog.open<AddPodcastDialogComponent, unknown, EditPodcastDialogResponse>(
           AddPodcastDialogComponent,
           {
@@ -120,12 +118,17 @@ export class SubmitUrlOriginResponseSnackbarComponent {
             },
             disableClose: true,
             autoFocus: true,
-            width: '90%'
+            width: '90%',
+            closeOnNavigation: !moved
           }
         );
         podcastDialog.afterClosed().subscribe(async podcastResult => {
           const slug = (result.podcastName as string | undefined)?.trim() || '';
           if (applyTransferredPodcastKindClose(podcastResult, slug, this.snackBar, this.router)) {
+            return;
+          }
+          if (moved) {
+            this.snackBar.open(podcastResult?.noChange ? 'Podcast unchanged' : 'Podcast updated', 'Ok', { duration: medium });
             return;
           }
           let message: string;

@@ -10,8 +10,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MAT_TABS_CONFIG } from '@angular/material/tabs';
 import { Router } from '@angular/router';
 import { NEVER, of } from 'rxjs';
-import { AddEpisodeDialogComponent } from './add-episode-dialog/add-episode-dialog.component';
-import { AddEpisodeSendComponent } from './add-episode-send/add-episode-send.component';
 import { ApiEpisode } from './api-episode.interface';
 import { AuthServiceWrapper } from './auth-service-wrapper.class';
 import { EditEpisodeDialogComponent } from './edit-episode-dialog/edit-episode-dialog.component';
@@ -56,7 +54,7 @@ function respond(url: string): unknown {
 
 interface DialogCase {
   name: string;
-  component: Type<EditEpisodeDialogComponent | AddEpisodeDialogComponent>;
+  component: Type<EditEpisodeDialogComponent>;
   data: unknown;
   sendComponent: Type<unknown>;
 }
@@ -70,9 +68,9 @@ const cases: DialogCase[] = [
   },
   {
     name: 'Add Episode',
-    component: AddEpisodeDialogComponent,
-    data: { podcastId, episodeId, isNewPodcast: false },
-    sendComponent: AddEpisodeSendComponent
+    component: EditEpisodeDialogComponent,
+    data: { podcastIdentifier: podcastId, episodeId, isNewEpisode: true, isNewPodcast: false },
+    sendComponent: EditEpisodeSendComponent
   }
 ];
 
@@ -82,7 +80,7 @@ const cases: DialogCase[] = [
  */
 describe.each(cases)('$name dialog: reorder selected subjects and guests', ({ component, data, sendComponent }) => {
   const originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
-  let fixture: ComponentFixture<EditEpisodeDialogComponent | AddEpisodeDialogComponent>;
+  let fixture: ComponentFixture<EditEpisodeDialogComponent>;
   let dialogOpen: ReturnType<typeof vi.fn>;
   let submit: ReturnType<typeof vi.fn>;
 
@@ -177,8 +175,7 @@ describe.each(cases)('$name dialog: reorder selected subjects and guests', ({ co
 
   it('a drop on Subjects and on Guests reorders the form value and the regrouped options; Submit sends the new order', async () => {
     const dialog = fixture.componentInstance;
-    // The Edit dialog's subject and guest lists live in its episode form component; the Add dialog's in the dialog.
-    const lists = (fixture.debugElement.query(By.directive(EpisodeEditFormComponent))?.componentInstance ?? dialog) as
+    const lists = fixture.debugElement.query(By.directive(EpisodeEditFormComponent)).componentInstance as
       { selectedSubjects(): string[]; selectedGuests(): { name: string }[] };
 
     await showTab('Meta');
