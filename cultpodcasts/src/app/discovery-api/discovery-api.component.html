@@ -8,7 +8,7 @@
 
   <div class="curator-toolbar" #curatorToolbar>
     <div class="curator-toolbar__title">
-      <h2>Discovery</h2>
+      <h2 class="curator-heading">Discovery</h2>
       @if (!isLoading() && !isInError() && resultsFilter() !== 'hidden' && visibleResults().length > 0) {
       <span class="curator-toolbar__count">{{visibleResults().length}} results@if (hiddenCount() > 0) { · {{hiddenCount()}} auto-hidden}</span>
       }

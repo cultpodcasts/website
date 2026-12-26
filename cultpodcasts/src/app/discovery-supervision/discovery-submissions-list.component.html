@@ -5,7 +5,7 @@
     }
   </div>
   <header class="list-header">
-    <h2>{{title()}}</h2>
+    <h2 class="curator-heading">{{title()}}</h2>
     @if (list(); as l) {
     @if (l.submissions.length) {
     <span class="supervision-count">{{l.pendingCount}} {{ l.view === 'supervisor' ? 'awaiting your review' : 'awaiting review' }}</span>
