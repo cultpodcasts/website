@@ -45,6 +45,7 @@ import { HeroDescriptionComponent } from '../hero-description/hero-description.c
 import { HeroCurationService } from '../hero-curation.service';
 import { HeroPromoteButtonComponent } from '../hero-promote-button/hero-promote-button.component';
 import { isWithinHeroWeek } from '../hero-slides';
+import { runtimeLabel } from '../runtime-label.util';
 
 interface SubjectRail {
   subject: string;
@@ -150,10 +151,7 @@ export class PlayableDetailShellComponent {
   protected readonly canPlay = computed(() => canPlayEpisode(this.playable()));
   protected readonly playLabel = computed(() => playActionLabel(this.playable()));
 
-  protected readonly duration = computed(() => {
-    const cleaned = (this.playable().duration ?? '').split('.')[0];
-    return cleaned.startsWith('0') ? cleaned.substring(1) : cleaned;
-  });
+  protected readonly duration = computed(() => runtimeLabel(this.playable().duration));
 
   protected readonly releaseLabel = computed(() =>
     releaseDateLabel(this.playable().release, this.playable().releaseYearOnly)

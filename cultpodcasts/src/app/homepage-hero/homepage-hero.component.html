@@ -55,9 +55,13 @@
         <p class="hero-meta">
           @if (releaseLabel(feature); as release) {
           <span>{{ release }}</span>
+          @if (durationLabel(feature.duration)) {
           <span class="hero-meta__dot" aria-hidden="true">&middot;</span>
           }
-          <span>{{ durationLabel(feature.duration) }}</span>
+          }
+          @if (durationLabel(feature.duration); as runtime) {
+          <span>{{ runtime }}</span>
+          }
           @if (languageFlag(feature); as lang) {
           <span class="billboard__lang" [attr.title]="lang.label" [attr.aria-label]="lang.label">
             <span class="billboard__lang-flag" [class.billboard__lang-flag--code]="lang.isCode"

@@ -11,6 +11,7 @@ import { SearchResult } from "../search-result.interface";
 import { appleUrl, bbcIplayerUrl, bbcSoundsUrl, internetArchiveUrl, spotifyUrl, youtubeUrl } from "../search-result-links";
 import { collectEpisodeServices } from "../service-catalog";
 import { identityLinkKind, identityServiceLinks, type IdentityLinkKind } from "../identity-service-links";
+import { runtimeLabel } from '../runtime-label.util';
 
 @Component({
   selector: 'app-episode-links',
@@ -80,11 +81,10 @@ export class EpisodeLinksComponent {
     let description = `"${item.episodeTitle}" - ${item.podcastName}`;
     description = description + ", " + (releaseYearLabel(item.release, item.releaseYearOnly) ?? formatDate(item.release, 'mediumDate', 'en-US'));
 
-    let duration: string = item.duration.split(".")[0];
-    if (duration.startsWith("0")) {
-      duration = duration.substring(1);
+    const duration = runtimeLabel(item.duration);
+    if (duration) {
+      description = description + " [" + duration + "]";
     }
-    description = description + " [" + duration + "]";
     const share: ShareData = {
       title: item.episodeTitle,
       text: description,
