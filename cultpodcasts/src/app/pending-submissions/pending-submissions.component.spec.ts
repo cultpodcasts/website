@@ -1,6 +1,6 @@
 import type { StagedSubmissionDto } from '@cultpodcasts/contracts';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -85,7 +85,7 @@ describe('PendingSubmissionsComponent', () => {
       imports: [PendingSubmissionsComponent],
       providers: [
         provideZonelessChangeDetection(),
-        { provide: AuthServiceWrapper, useFactory: () => ({ roles: roleStream }) },
+        { provide: AuthServiceWrapper, useFactory: () => ({ roles: roleStream, userSubject: signal('auth0|me') }) },
         { provide: StagedSubmissionService, useValue: service },
         { provide: SignedOutQueueService, useValue: { list: () => of({ submissions: [], hasMore: false }), promote: vi.fn() } },
         { provide: StagedSubmissionLauncher, useValue: launcher },
@@ -313,6 +313,34 @@ describe('PendingSubmissionsComponent', () => {
       await create(['Curator'], [stagedItem()]);
       expect(q('.pending-row__submitter .submitter-subject')?.textContent?.trim()).toBe('Unknown');
       expect(q('.pending-row__submitter .submitter-permission')).toBeNull();
+    });
+  });
+
+  describe('business rule: the list says up front when this user cannot Add an item (#849)', () => {
+    const by = (subject: string, permission: string) =>
+      stagedItem({ submittedBy: { subject, permission } } as Partial<StagedSubmissionDto>);
+    const reason = () => q('.pending-row__blocked')?.textContent?.trim() ?? null;
+
+    it.each([
+      ['a supervised curator, another person\'s item', ['Curator', 'SupervisedCurator'], by('auth0|other', 'curate:supervised'), 'only the curator who staged it'],
+      ['a full curator, a supervised curator\'s item', ['Curator'], by('auth0|other', 'curate:supervised'), 'a supervisor adds it']
+    ])('%s: says why, beside Resume', async (_, roles, item, text) => {
+      await create(roles, [item]);
+
+      expect(reason()).toContain(text);
+      const resume = q('button.resume')!;
+      expect(resume.getAttribute('aria-describedby')).toBe(q('.pending-row__blocked')!.id);
+    });
+
+    it.each([
+      ['a supervised curator, their own item', ['Curator', 'SupervisedCurator'], by('auth0|me', 'curate:supervised')],
+      ['a full curator, a Submitter\'s item', ['Curator'], by('auth0|other', 'submit')],
+      ['a supervised curator, an item with no submitter', ['SupervisedCurator'], stagedItem()]
+    ])('%s: says nothing', async (_, roles, item) => {
+      await create(roles, [item]);
+
+      expect(reason()).toBeNull();
+      expect(q('button.resume')!.getAttribute('aria-describedby')).toBeNull();
     });
   });
 });
