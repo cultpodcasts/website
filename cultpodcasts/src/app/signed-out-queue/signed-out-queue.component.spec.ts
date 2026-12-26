@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { of, Subject, throwError } from 'rxjs';
 import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
@@ -10,7 +11,9 @@ import { SignedOutQueueService, SignedOutSubmission, SignedOutSubmissionList } f
 /** Website #825 (Api#353): the signed-out queue on /pending and "Promote to pending". */
 describe('SignedOutQueueComponent', () => {
   let fixture: ComponentFixture<SignedOutQueueComponent>;
-  let service: { list: ReturnType<typeof vi.fn>; promote: ReturnType<typeof vi.fn> };
+  let service: { list: ReturnType<typeof vi.fn>; promote: ReturnType<typeof vi.fn>; dismiss: ReturnType<typeof vi.fn> };
+  let dialogOpen: ReturnType<typeof vi.fn>;
+  let confirmed: boolean;
   let launcher: { open: ReturnType<typeof vi.fn> };
   let snack: ReturnType<typeof vi.fn>;
   let changed: ReturnType<typeof vi.fn<() => void>>;
@@ -45,7 +48,9 @@ describe('SignedOutQueueComponent', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
-    service = { list: vi.fn().mockReturnValue(page([row(2), row(1)])), promote: vi.fn() };
+    service = { list: vi.fn().mockReturnValue(page([row(2), row(1)])), promote: vi.fn(), dismiss: vi.fn() };
+    confirmed = true;
+    dialogOpen = vi.fn().mockImplementation(() => ({ afterClosed: () => of({ result: confirmed }) }));
     launcher = { open: vi.fn().mockResolvedValue({ result: 'closed' }) };
     snack = vi.fn();
     changed = vi.fn<() => void>();
@@ -56,7 +61,8 @@ describe('SignedOutQueueComponent', () => {
         { provide: PLATFORM_ID, useValue: 'browser' },
         { provide: SignedOutQueueService, useValue: service },
         { provide: StagedSubmissionLauncher, useValue: launcher },
-        { provide: MatSnackBar, useValue: { open: snack } }
+        { provide: MatSnackBar, useValue: { open: snack } },
+        { provide: MatDialog, useValue: { open: dialogOpen } }
       ]
     });
   });
@@ -253,5 +259,61 @@ describe('SignedOutQueueComponent', () => {
     await settle();
     expect(q('[role="alert"]')).toBeNull();
     expect(ids()).toEqual([9]);
+  });
+
+  describe('business rule: every signed-out link can be dismissed, after a confirm (#848)', () => {
+    async function dismiss(index = 0) {
+      rows()[index].querySelector<HTMLButtonElement>('button.dismiss')!.click();
+      await settle();
+    }
+
+    it('offers Dismiss on every row, linked or not', async () => {
+      service.list.mockReturnValue(page([row(2, 'javascript:alert(1)'), row(1)]));
+      await create();
+
+      expect(rows().map(r => r.querySelector('button.dismiss') !== null)).toEqual([true, true]);
+    });
+
+    it('asks first, naming the link, then dismisses and re-reads', async () => {
+      service.dismiss.mockReturnValue(of(new HttpResponse({ status: 202 })));
+      await create();
+      service.list.mockReturnValue(page([row(1)]));
+
+      await dismiss();
+
+      expect(dialogOpen.mock.calls[0][1].data.question).toContain('https://example.test/2');
+      expect(service.dismiss).toHaveBeenCalledWith(2);
+      expect(ids()).toEqual([1]);
+    });
+
+    it('does nothing when the confirm is declined', async () => {
+      confirmed = false;
+      await create();
+
+      await dismiss();
+
+      expect(service.dismiss).not.toHaveBeenCalled();
+      expect(service.list).toHaveBeenCalledTimes(1);
+    });
+
+    it('a 404 says the link had already gone and re-reads', async () => {
+      service.dismiss.mockReturnValue(fail(404));
+      await create();
+
+      await dismiss();
+
+      expect(snack.mock.calls[0][0]).toContain('gone from the queue');
+      expect(service.list).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([[503, 'unavailable'], [500, 'Could not dismiss']])('a %i keeps the row and says why on it', async (status, message) => {
+      service.dismiss.mockReturnValue(fail(status as number));
+      await create();
+
+      await dismiss();
+
+      expect(rows()).toHaveLength(2);
+      expect(rows()[0].querySelector('[role="alert"]')!.textContent).toContain(message);
+    });
   });
 });
