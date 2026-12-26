@@ -82,7 +82,7 @@ mat-card-content
     .suggestion
         // Label and X share a row whatever the name's length; a long name wraps inside its column.
         display: grid
-        grid-template-columns: minmax(0, auto) auto
+        grid-template-columns: minmax(0, auto) 1fr
         align-items: center
         border-radius: 999px
         border: 1px dotted color-mix(in srgb, var(--mat-sys-primary, #90caf9) 70%, transparent)
@@ -99,6 +99,7 @@ mat-card-content
             &:has(+ .suggestion__remove)
                 padding-right: 4px
         &__remove
+            justify-self: start
             --mat-icon-button-state-layer-size: 24px
             width: 24px
             height: 24px

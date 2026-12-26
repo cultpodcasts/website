@@ -152,6 +152,29 @@ test.describe("discovery subject suggestions", () => {
 					expect(Math.abs(chip.before - chip.between)).toBeLessThanOrEqual(2);
 				}
 			}
+
+			// Expanding shows the reason under the chip; the X must stay beside its label.
+			for (let i = 0; i < 4; i++) {
+				const suggestion = page.locator(".suggestion").nth(i);
+				await suggestion.locator(".suggestion__chip").click();
+				await expect(suggestion.locator(".suggestion__detail")).toBeVisible();
+				const spacing = await suggestion.evaluate(element => {
+					const label = element.querySelector(".suggestion__chip")!;
+					const text = document.createRange();
+					text.selectNodeContents(label);
+					const icon = element.querySelector(".suggestion__remove mat-icon")!.getBoundingClientRect();
+					const button = element.querySelector(".suggestion__remove")!.getBoundingClientRect();
+					return {
+						oneLine: text.getBoundingClientRect().height < 24,
+						between: icon.left - text.getBoundingClientRect().right,
+						columnGap: button.left - label.getBoundingClientRect().right
+					};
+				});
+				expect(Math.abs(spacing.columnGap)).toBeLessThanOrEqual(1);
+				if (spacing.oneLine) {
+					expect(Math.abs(spacing.between - chips[i].between)).toBeLessThanOrEqual(2);
+				}
+			}
 		});
 	}
 
