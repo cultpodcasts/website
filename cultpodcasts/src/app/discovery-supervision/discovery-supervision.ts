@@ -140,6 +140,9 @@ const notCreatedLabels: Readonly<Record<string, string>> = {
   EnrichedPodcast: 'Podcast updated',
   EnrichedPodcastAndEpisode: 'Podcast and episode updated',
   Staged: 'Staged for review',
+  IdentityHoldOpen: 'Held: choose a podcast',
+  IdentityDecisionRequired: 'Held: choose a podcast',
+  LanguageDecisionRequired: 'Held: choose a language',
   Recovered: 'In catalogue'
 };
 

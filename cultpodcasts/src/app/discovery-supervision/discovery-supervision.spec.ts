@@ -257,6 +257,9 @@ describe('business rule: a result shows Created only when something was created 
     ['EnrichedPodcast', 'Kept · Podcast updated'],
     ['EnrichedPodcastAndEpisode', 'Kept · Podcast and episode updated'],
     ['Staged', 'Kept · Staged for review'],
+    ['IdentityHoldOpen', 'Kept · Held: choose a podcast'],
+    ['IdentityDecisionRequired', 'Kept · Held: choose a podcast'],
+    ['LanguageDecisionRequired', 'Kept · Held: choose a language'],
     ['Recovered', 'Kept · In catalogue'],
     [null, 'Kept · Submitted'],
   ])('does not show Created for %s', async (message, text) => {
