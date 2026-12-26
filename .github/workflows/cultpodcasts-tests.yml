@@ -2,10 +2,6 @@ name: Cultpodcasts tests
 
 on:
   pull_request:
-    paths:
-      - "cultpodcasts/**"
-      - "scripts/**"
-      - ".github/workflows/cultpodcasts-tests.yml"
   workflow_dispatch:
 
 jobs:
