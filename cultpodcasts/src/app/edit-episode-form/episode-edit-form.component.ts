@@ -348,6 +348,12 @@ export class EpisodeEditFormComponent implements OnInit {
     this.selectedGuests.set(result.selectedGuests);
     this.otherPeople.set(result.otherPeople);
     this.cdr.detectChanges();
-    this.form().controls.guests.setValue(result.guests);
+    const guests = this.form().controls.guests;
+    const before = JSON.stringify(guests.value ?? []);
+    guests.setValue(result.guests);
+    // A button, not the select, changed the list: the host still has to see it as unsaved.
+    if (JSON.stringify(result.guests ?? []) !== before) {
+      guests.markAsDirty();
+    }
   }
 }
