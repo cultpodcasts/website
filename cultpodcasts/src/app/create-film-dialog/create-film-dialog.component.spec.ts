@@ -9,12 +9,19 @@ import {
   CreateFilmDialogComponent,
   buildFilmCreateRequest,
   createFilmErrorMessage,
-  createFilmMessage
+  createFilmMessage,
+  TITLE_LOOKUP_DELAY_MS
 } from './create-film-dialog.component';
 
 describe('buildFilmCreateRequest', () => {
   it('sends a tt id as imdbId, lower-cased and trimmed', () => {
     expect(buildFilmCreateRequest('  TT0111161 ', '')).toEqual({ imdbId: 'tt0111161' });
+  });
+
+  it('sends the id inside a pasted IMDb or TMDB URL, so the request is the same as for a plain id', () => {
+    expect(buildFilmCreateRequest('https://www.imdb.com/title/tt7580972/', '')).toEqual({ imdbId: 'tt7580972' });
+    expect(buildFilmCreateRequest('https://www.themoviedb.org/movie/278-synthetic', '')).toEqual({ tmdbId: 278 });
+    expect(buildFilmCreateRequest('https://www.themoviedb.org/tv/278', '')).toBeNull();
   });
 
   it('sends digits as a numeric tmdbId', () => {
@@ -42,6 +49,7 @@ describe('CreateFilmDialogComponent', () => {
   let dialogRef: { close: ReturnType<typeof vi.fn> };
   let openIdentityDialog: ReturnType<typeof vi.fn>;
   let postFilm: ReturnType<typeof vi.fn>;
+  let lookup: ReturnType<typeof vi.fn>;
 
   const filmId = '11111111-2222-4333-8444-555555555555';
   const identityDecision = {
@@ -62,12 +70,13 @@ describe('CreateFilmDialogComponent', () => {
     dialogRef = { close: vi.fn() };
     openIdentityDialog = vi.fn();
     postFilm = vi.fn();
+    lookup = vi.fn(() => of({ status: 'NoMatch' }));
     await TestBed.configureTestingModule({
       imports: [CreateFilmDialogComponent],
       providers: [
         provideZonelessChangeDetection(),
         { provide: MatDialogRef, useValue: dialogRef },
-        { provide: CurationSubmitService, useValue: { postFilm: postFilm } }
+        { provide: CurationSubmitService, useValue: { postFilm: postFilm, lookupCatalogueIdentity: lookup } }
       ]
     })
       // MatDialogModule (imported by the component) provides its own MatDialog, so override it everywhere.
@@ -82,6 +91,109 @@ describe('CreateFilmDialogComponent', () => {
     fixture = TestBed.createComponent(CreateFilmDialogComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  describe('title filled in from the id', () => {
+    const url = 'https://www.imdb.com/title/tt7580972/';
+    const titleField = () => fixture.nativeElement.querySelector('input.film-title') as HTMLInputElement;
+    const statusText = () => fixture.nativeElement.querySelector('.title-lookup')?.textContent?.trim() ?? '';
+    const found = (title: string) => of({ status: 'Matched', title });
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    async function enterId(value: string, wait = true) {
+      component.externalId.setValue(value);
+      component.onIdInput();
+      if (wait) {
+        await vi.advanceTimersByTimeAsync(TITLE_LOOKUP_DELAY_MS);
+      }
+      fixture.detectChanges();
+    }
+
+    function typeTitle(value: string) {
+      titleField().value = value;
+      titleField().dispatchEvent(new Event('input'));
+    }
+
+    it('looks up a pasted URL by its id and fills Film title', async () => {
+      lookup.mockReturnValue(found('Synthetic Film'));
+
+      await enterId(url);
+
+      expect(lookup).toHaveBeenCalledWith({ kind: 'Film', imdbId: 'tt7580972' });
+      expect(titleField().value).toBe('Synthetic Film');
+      expect(statusText()).toBe('');
+    });
+
+    it('says it is looking the title up, and sends one query for typed digits', async () => {
+      lookup.mockReturnValue(new Subject());
+
+      await enterId('2', false);
+      await enterId('27', false);
+      await enterId('278');
+
+      expect(lookup).toHaveBeenCalledTimes(1);
+      expect(lookup).toHaveBeenCalledWith({ kind: 'Film', tmdbId: 278 });
+      expect(statusText()).toBe('Looking up the title…');
+    });
+
+    it('stores the title as edited after it was filled in', async () => {
+      lookup.mockReturnValue(found('Synthetic Film'));
+      postFilm.mockReturnValue(of({ status: 202, body: { filmId, name: 'Edited Name' } }));
+      await enterId('278');
+
+      typeTitle('Edited Name');
+      await component.create();
+
+      expect(postFilm).toHaveBeenCalledWith({ tmdbId: 278, title: 'Edited Name' });
+    });
+
+    it('never overwrites a title the curator typed, before or during the lookup', async () => {
+      lookup.mockReturnValue(found('Synthetic Film'));
+      typeTitle('My Name');
+      await enterId('278');
+      expect(lookup).not.toHaveBeenCalled();
+      expect(titleField().value).toBe('My Name');
+
+      typeTitle('');
+      const pending = new Subject<unknown>();
+      lookup.mockReturnValue(pending);
+      await enterId('279');
+      typeTitle('Typed Meanwhile');
+      pending.next({ status: 'Matched', title: 'Synthetic Film' });
+      pending.complete();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(titleField().value).toBe('Typed Meanwhile');
+    });
+
+    it('drops a filled-in title when the id changes, and ignores the late answer for the old id', async () => {
+      const slow = new Subject<unknown>();
+      lookup.mockReturnValueOnce(found('First Film')).mockReturnValueOnce(slow).mockReturnValue(found('Third Film'));
+      await enterId('1');
+      await enterId('2');
+      expect(titleField().value).toBe('');
+
+      await enterId('3');
+      slow.next({ status: 'Matched', title: 'Second Film' });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(titleField().value).toBe('Third Film');
+    });
+
+    it.each([
+      ['nothing is found', () => of({ status: 'NoMatch' }), 'No title was found for that id. You can type one.'],
+      ['the lookup fails', () => httpError(400, null), 'The title could not be looked up. You can type one.']
+    ])('says so when %s and leaves the field editable', async (_name, answer, message) => {
+      lookup.mockReturnValue(answer());
+
+      await enterId('278');
+
+      expect(statusText()).toBe(message);
+      expect(titleField().readOnly).toBe(false);
+      expect(component.canSend()).toBe(true);
+    });
   });
 
   it('cannot send with no id and no title, so Create film posts nothing', async () => {

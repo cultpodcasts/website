@@ -6,20 +6,31 @@
         is uploaded first, then attach the trailer from the episode with Attach as trailer.
     </p>
     <mat-form-field class="full-width">
-        <mat-label>IMDb or TMDB id</mat-label>
+        <mat-label>IMDb or TMDB id or URL</mat-label>
         <input type="text" matInput class="film-external-id" [formControl]="externalId" [readonly]="isSending()"
-            (input)="onInput()" autocomplete="off" aria-label="IMDb or TMDB id">
-        <mat-hint>An IMDb title id (tt1234567) or a TMDB movie id (digits)</mat-hint>
+            (input)="onIdInput()" autocomplete="off" aria-label="IMDb or TMDB id or URL">
+        <mat-hint>IMDb title id (tt1234567) or URL, or TMDB movie id or URL</mat-hint>
     </mat-form-field>
     @if (hasInvalidId()) {
-    <p class="error">Enter an IMDb title id like tt1234567, or a TMDB movie id (digits only)</p>
+    <p class="error">Enter an IMDb title id (tt1234567) or title URL, or a TMDB movie id (digits) or movie URL</p>
     }
     <mat-form-field class="full-width">
         <mat-label>Film title</mat-label>
         <input type="text" matInput class="film-title" [formControl]="title" [readonly]="isSending()"
             (input)="onInput()" autocomplete="off" aria-label="Film title">
-        <mat-hint>With an id this renames the film. With no id the title is looked up</mat-hint>
+        <mat-hint>Filled in from the id; edit it to change the stored name. With no id it is looked up</mat-hint>
     </mat-form-field>
+    @switch (titleLookup()) {
+    @case ('looking') {
+    <p class="title-lookup" role="status">Looking up the title…</p>
+    }
+    @case ('notFound') {
+    <p class="title-lookup" role="status">No title was found for that id. You can type one.</p>
+    }
+    @case ('failed') {
+    <p class="title-lookup" role="status">The title could not be looked up. You can type one.</p>
+    }
+    }
     @if (hasInvalidTitle()) {
     <p class="error">A film title cannot contain '/'</p>
     }

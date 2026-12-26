@@ -46,6 +46,7 @@ import { normalizeHashTagControl } from '../podcast-form.util';
 import { imdbTitleUrl, PlayableEditForm, playableEditHasIdentity, PlayableEditVariant, tmdbMovieUrl, tvdbEpisodeUrl } from '../playable-edit-form.util';
 import { applySubjectFilterKey, isDesktopSubjectTypingEnabled } from '../subject-filter.util';
 import { SELECT_REORDER } from '../select-reorder';
+import { ExternalIdPasteDirective } from '../external-id-paste.directive';
 
 /** Filled parent-show identity ids after an immediate TV-show PATCH from episode Look up. */
 export interface ParentIdentityFilled {
@@ -66,6 +67,7 @@ export interface ParentIdentityFilled {
 @Component({
   selector: 'app-playable-edit-fields',
   imports: [
+    ExternalIdPasteDirective,
     SELECT_REORDER,
     ReactiveFormsModule,
     KeyValuePipe,
