@@ -19,16 +19,6 @@ on:
       - '.github/workflows/mobile-build.yml'
       - 'cultpodcasts/bubblewrap.json'
   pull_request:
-    paths:
-      - 'cultpodcasts/src/**'
-      - 'cultpodcasts/tools/**'
-      - 'cultpodcasts/angular.json'
-      - 'cultpodcasts/package.json'
-      - 'cultpodcasts/build.sh'
-      - 'cultpodcasts/build-apk.sh'
-      - 'cultpodcasts/.nvmrc'
-      - '.github/workflows/mobile-build.yml'
-      - 'cultpodcasts/bubblewrap.json'
   workflow_dispatch:
     inputs:
       release:
