@@ -42,6 +42,12 @@ export class SignedOutQueueService {
     return this.http.get<SignedOutSubmissionList>(url.toString(), { context: this.context() });
   }
 
+  /** Command: hides the row from the queue (the row is kept); empty 202. */
+  dismiss(id: number) {
+    const url = new URL(`/signed-out-submissions/${id}/dismiss`, environment.api);
+    return this.http.post<null>(url.toString(), null, { context: this.context(), observe: 'response' });
+  }
+
   /** Command: stages the row's URL; answers with the outcome, never the staged item. */
   promote(id: number) {
     const url = new URL(`/signed-out-submissions/${id}/promote`, environment.api);

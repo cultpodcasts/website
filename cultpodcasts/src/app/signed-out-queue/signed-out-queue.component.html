@@ -31,6 +31,8 @@
       </div>
       <button matButton="filled" type="button" class="promote" [disabled]="isWorking()"
         [attr.aria-label]="'Promote to pending: ' + row.url" (click)="promote(row)">Promote to pending</button>
+      <button matButton="outlined" type="button" class="dismiss" [disabled]="isWorking()"
+        [attr.aria-label]="'Dismiss: ' + row.url" (click)="dismiss(row)">Dismiss</button>
     </li>
     }
   </ul>
