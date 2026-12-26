@@ -1,0 +1,65 @@
+@if (podcastId()) {
+<section class="film-question" aria-labelledby="film-question-heading">
+  <div class="film-question__head">
+    <h2 id="film-question-heading">Is this a film?</h2>
+    <button type="button" matButton="text" (click)="hide()">Hide for now</button>
+  </div>
+
+  <div class="film-item film-question__episode">
+    @if (image(episode()); as src) { <img class="film-item__image" [src]="src" alt="" loading="lazy"> }
+    <div class="film-item__text">
+      <p class="film-item__label">This episode</p>
+      <p class="film-item__title">{{ episode().episodeTitle }}</p>
+      <p class="film-item__meta">{{ year(episode()) }} · {{ runtime(episode().duration) }}</p>
+      @if (subjects(episode()); as list) { <p class="film-item__meta">{{ list }}</p> }
+      <p class="film-item__description">{{ episode().episodeDescription }}</p>
+    </div>
+  </div>
+
+  <form class="film-question__search" (submit)="$event.preventDefault(); search()">
+    <mat-form-field class="film-question__field" subscriptSizing="dynamic">
+      <mat-label>Find the film</mat-label>
+      <input matInput type="text" autocomplete="off" [value]="query()" (input)="query.set($any($event.target).value)">
+      <mat-hint>A film name, or a film, IMDb or TMDB id or URL</mat-hint>
+    </mat-form-field>
+    <button type="submit" matButton="filled">Search</button>
+  </form>
+
+  <p class="film-question__status" role="status">
+    @switch (state()) {
+    @case ('searching') { Searching films… }
+    @case ('failed') { The film search failed. Press Search to try again. }
+    @default { @if (total() === 0) { No film found. Try another name, or create a new film. } }
+    }
+  </p>
+
+  @if (state() === 'done') {
+  <ul class="film-question__results">
+    @for (film of shown(); track film.id) {
+    <li class="film-item film-result">
+      @if (film.image) { <img class="film-item__image" [src]="film.image" alt="" loading="lazy"> }
+      <div class="film-item__text">
+        @if (film.match === 'weak') { <p class="film-item__label">Weak match</p> }
+        <p class="film-item__title film-result__title">{{ film.name }}</p>
+        <p class="film-item__meta">{{ film.year }} · {{ runtime(film.duration) }}</p>
+        @if (subjects(film); as list) { <p class="film-item__meta">{{ list }}</p> }
+        <p class="film-item__description">{{ film.description }}</p>
+        <button type="button" matButton="outlined" [attr.aria-label]="'Add to this film: ' + film.name"
+          (click)="move(film)">Add to this film</button>
+      </div>
+    </li>
+    }
+  </ul>
+  @if (shown().length < films().length) {
+  <button type="button" matButton="text" (click)="showAll.set(true)">
+    @if (total() > films().length) { Show {{ films().length }} of {{ total() }} } @else { Show all {{ total() }} }
+  </button>
+  }
+  @if (showAll() && total() > films().length) {
+  <p class="film-question__status">Showing the best {{ films().length }} of {{ total() }}. Type more to narrow.</p>
+  }
+  }
+
+  <button type="button" matButton="outlined" class="film-question__create" (click)="move()">Create a new film</button>
+</section>
+}

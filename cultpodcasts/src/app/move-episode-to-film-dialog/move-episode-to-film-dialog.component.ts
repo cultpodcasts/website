@@ -141,7 +141,7 @@ export class MoveEpisodeToFilmDialogComponent {
     @Inject(MAT_DIALOG_DATA) public data: MoveEpisodeToFilmDialogData,
     private curationSubmit: CurationSubmitService) {
     bindTabBusy(this.isSending);
-    this.title = new FormControl<string | Suggestion>(data.episodeTitle ?? '', { nonNullable: true });
+    this.title = new FormControl<string | Suggestion>(data.film?.name ?? data.episodeTitle ?? '', { nonNullable: true });
     this.item = data.newsReportId ? 'news report' : 'episode';
     this.source = data.newsReportId ? 'news organisation' : 'podcast';
     this.canMergeIntoExisting = !data.newsReportId;
@@ -152,7 +152,11 @@ export class MoveEpisodeToFilmDialogComponent {
     });
     if (this.canMergeIntoExisting) {
       this.suggestions.preload();
-      void this.onName(this.nameText());
+      if (data.film) {
+        this.existingFilm.set(data.film);
+      } else {
+        void this.onName(this.nameText());
+      }
     }
   }
 

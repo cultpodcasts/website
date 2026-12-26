@@ -7,5 +7,6 @@
   postMenuLabel="Post Episode"
   [emitCuratorEdit]="emitCuratorEdit()"
   (curatorEdit)="curatorEdit.emit($event)">
+  <app-film-question [episode]="episode()" />
   <ng-content />
 </app-playable-detail-shell>

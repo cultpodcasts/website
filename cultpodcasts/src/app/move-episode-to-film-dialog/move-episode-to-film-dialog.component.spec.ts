@@ -261,6 +261,28 @@ describe('MoveEpisodeToFilmDialogComponent', () => {
     expect(releasedWithinDays(null, 3, now)).toBe(false);
     expect(releasedWithinDays('not a date', 3, now)).toBe(false);
   });
+  it('starts with a film already picked, without searching, and merges into it (RPP #2058)', async () => {
+    postEpisodeToFilm.mockReturnValue(of({ status: 202, body: null }));
+    TestBed.resetTestingModule();
+    const suggest = vi.fn(async () => []);
+    await TestBed.configureTestingModule({
+      imports: [MoveEpisodeToFilmDialogComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: MAT_DIALOG_DATA, useValue: { ...data, film: { id: 'film-9', name: 'Synthetic Film' } } },
+        { provide: CurationSubmitService, useValue: { postEpisodeToFilm } },
+        { provide: SearchSuggestionsService, useValue: { suggest, preload: vi.fn(), corpusLoadFailed: () => false } }
+      ]
+    }).compileComponents();
+    const picked = TestBed.createComponent(MoveEpisodeToFilmDialogComponent).componentInstance;
+
+    expect(picked.existingFilm()).toEqual({ id: 'film-9', name: 'Synthetic Film' });
+    expect(picked.nameText()).toBe('Synthetic Film');
+    expect(suggest).not.toHaveBeenCalled();
+    await picked.move();
+    expect(postEpisodeToFilm).toHaveBeenCalledWith('podcast-1', 'episode-1', { filmId: 'film-9' });
+  });
 });
 
 describe('MoveEpisodeToFilmDialogComponent for a news report', () => {
@@ -792,4 +814,5 @@ describe('MoveEpisodeToFilmDialogComponent waits for the catalogue lookup', () =
     expect(component.canSend()).toBe(true);
     expect(postEpisodeToFilm).not.toHaveBeenCalled();
   });
+
 });
