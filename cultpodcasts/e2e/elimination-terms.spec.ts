@@ -79,6 +79,9 @@ test.describe("elimination terms", () => {
 		await page.goto("/elimination-terms");
 		await expect(rows(page)).toHaveText(["alpha", "bible study"]);
 		await expect(page.locator("#elimination-note")).toContainText("title or description contains the term");
+		const heading = page.locator("h1.page-title");
+		await expect(heading).toHaveCSS("font-family", /Instrument Serif/);
+		await expect(heading).toHaveCSS("font-weight", "400");
 	});
 
 	test("Add shows why it is blocked, then posts the term and GETs the list again", async ({ page }) => {
