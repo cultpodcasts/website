@@ -158,6 +158,9 @@ describe('pending page: Add all high-confidence', () => {
 
   it('counts only Staged Discovery items with a High guess; Medium, Low, Website and awaiting-review items are left for a normal Add', () => {
     expect(highConfidenceCandidates([high, medium, low, websiteHigh, awaitingHigh]).map(x => x.id)).toEqual(['h1']);
+    // #849: nobody adds a supervised curator's item directly, so the bulk count leaves it out too.
+    const supervised = { ...high, id: 's1', submittedBy: { subject: 'auth0|x', permission: 'curate:supervised' } };
+    expect(highConfidenceCandidates([high, supervised]).map(x => x.id)).toEqual(['h1']);
   });
 
   it('is offered to full curators only, and only while something qualifies', () => {
