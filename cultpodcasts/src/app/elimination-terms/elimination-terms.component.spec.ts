@@ -231,3 +231,124 @@ describe('EliminationTermsComponent', () => {
     expect(q<HTMLInputElement>('#term-input')!.value).toBe('');
   });
 });
+
+describe('business rule: a term is applied retroactively only after its match count is confirmed (#845)', () => {
+  let fixture: ComponentFixture<EliminationTermsComponent>;
+  let http: HttpTestingController;
+  let snackBar: { open: ReturnType<typeof vi.fn> };
+  let confirmed: boolean;
+  let dialogOpen: ReturnType<typeof vi.fn>;
+  const listUrl = new URL('/elimination-terms', environment.api).toString();
+  const matchesUrl = new URL('/elimination-terms/Gamma%20Ray/matches', environment.api).toString();
+  const q = <T extends Element>(sel: string) => (fixture.nativeElement as HTMLElement).querySelector<T>(sel);
+  const accepted = { status: 202, statusText: 'Accepted' };
+
+  async function settle() {
+    for (let i = 0; i < 20; i++) {
+      await Promise.resolve();
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  const box = () => q<HTMLInputElement>('#apply-retroactively input')!;
+
+  async function addTicked() {
+    const input = q<HTMLInputElement>('#term-input')!;
+    input.value = 'Gamma Ray';
+    input.dispatchEvent(new Event('input'));
+    box().click();
+    await settle();
+    q<HTMLButtonElement>('#add-term')!.click();
+    await settle();
+  }
+
+  async function flushCount(body = { term: 'gamma ray', episodes: 3, tvShowEpisodes: 1, newsReports: 0 }) {
+    const get = http.expectOne(matchesUrl);
+    expect(get.request.method).toBe('GET');
+    get.flush(body);
+    await settle();
+  }
+
+  beforeEach(async () => {
+    snackBar = { open: vi.fn() };
+    confirmed = true;
+    dialogOpen = vi.fn().mockImplementation(() => ({ afterClosed: () => of({ result: confirmed }) }));
+    await TestBed.configureTestingModule({
+      imports: [EliminationTermsComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: MatSnackBar, useValue: snackBar },
+        { provide: MatDialog, useValue: { open: dialogOpen } }
+      ]
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(EliminationTermsComponent);
+    fixture.detectChanges();
+    await settle();
+    http.expectOne(listUrl).flush({ terms: ['alpha'] });
+    await settle();
+  });
+
+  afterEach(() => http.verify());
+
+  it('has an unticked box by default', () => {
+    expect(box().checked).toBe(false);
+  });
+
+  it('counts first, shows the counts in the confirm, then POSTs the flag and unticks', async () => {
+    await addTicked();
+    expect(q('#add-reason')!.textContent).toContain('Counting');
+    expect(dialogOpen).not.toHaveBeenCalled();
+    await flushCount();
+    const question = dialogOpen.mock.calls[0][1].data.question;
+    expect(question).toContain('3 podcast episodes, 1 TV episode and 0 news reports');
+    const post = http.expectOne(r => r.method === 'POST');
+    expect(post.request.body).toEqual({ term: 'Gamma Ray', applyRetroactively: true });
+    post.flush(null, accepted);
+    await settle();
+    http.expectOne(listUrl).flush({ terms: ['alpha', 'gamma ray'] });
+    await settle();
+    expect(box().checked).toBe(false);
+    expect(snackBar.open).toHaveBeenCalledWith(expect.stringContaining('in the background'), 'Ok', expect.anything());
+  });
+
+  it('saves nothing when the count fails', async () => {
+    await addTicked();
+    http.expectOne(matchesUrl).flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(dialogOpen).not.toHaveBeenCalled();
+    http.expectNone(r => r.method === 'POST');
+    expect(snackBar.open).toHaveBeenCalledWith(expect.stringContaining('nothing was saved'), 'Ok', expect.anything());
+    expect(box().checked).toBe(true);
+    expect(q<HTMLInputElement>('#term-input')!.value).toBe('Gamma Ray');
+  });
+
+  it('saves nothing when the confirm is declined', async () => {
+    confirmed = false;
+    await addTicked();
+    await flushCount();
+    http.expectNone(r => r.method === 'POST');
+  });
+
+  it('offers a retry when the term was saved but the removal did not start (503)', async () => {
+    await addTicked();
+    await flushCount();
+    http.expectOne(r => r.method === 'POST').flush({}, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    http.expectOne(listUrl).flush({ terms: ['alpha', 'gamma ray'] });
+    await settle();
+    expect(q('#retry-sweep-reason')!.textContent).toContain('gamma ray');
+    q<HTMLButtonElement>('#retry-sweep')!.click();
+    await settle();
+    const post = http.expectOne(r => r.method === 'POST');
+    expect(post.request.body).toEqual({ term: 'Gamma Ray', applyRetroactively: true });
+    post.flush(null, accepted);
+    await settle();
+    http.expectOne(listUrl).flush({ terms: ['alpha', 'gamma ray'] });
+    await settle();
+    expect(q('#retry-sweep')).toBeNull();
+  });
+});

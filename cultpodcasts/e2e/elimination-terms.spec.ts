@@ -50,6 +50,10 @@ async function fakeApi(page: Page, fake: Fake): Promise<Sink> {
 			await route.fulfill({ status, contentType: "application/json", body: status === 202 ? "" : "{}" });
 			return;
 		}
+		if (path.startsWith("/elimination-terms/") && path.endsWith("/matches") && method === "GET") {
+			await json(route, { term: "gamma ray", episodes: 3, tvShowEpisodes: 1, newsReports: 0 });
+			return;
+		}
 		if (path.startsWith("/elimination-terms/") && method === "DELETE") {
 			const term = decodeURIComponent(path.slice("/elimination-terms/".length));
 			sink.removes.push(term);
@@ -97,6 +101,23 @@ test.describe("elimination terms", () => {
 		await expect(rows(page)).toHaveText(["alpha", "gamma ray"]);
 		expect(sink.adds).toEqual([{ term: "Gamma Ray" }]);
 		expect(sink.lists).toBeGreaterThan(before);
+	});
+
+	test("Apply retroactively shows the match count in the confirm and sends the flag", async ({ page }) => {
+		await signIn(page, ["Admin"]);
+		const sink = await fakeApi(page, { terms: ["alpha"] });
+		await page.goto("/elimination-terms");
+		await expect(rows(page)).toHaveCount(1);
+		const box = page.getByRole("checkbox", { name: /Apply retroactively/ });
+		await expect(box).not.toBeChecked();
+		await page.locator("#term-input").fill("Gamma Ray");
+		await box.check();
+		await page.locator("#add-term").click();
+		await expect(page.locator("mat-dialog-container")).toContainText("3 podcast episodes, 1 TV episode and 0 news reports");
+		await page.getByRole("button", { name: "Yes" }).click();
+		await expect(rows(page)).toHaveText(["alpha", "gamma ray"]);
+		expect(sink.adds).toEqual([{ term: "Gamma Ray", applyRetroactively: true }]);
+		await expect(box).not.toBeChecked();
 	});
 
 	test("Remove asks first, then deletes the encoded term and GETs the list again", async ({ page }) => {
