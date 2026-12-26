@@ -14,8 +14,8 @@
   <p id="elimination-note" class="terms-note">
     When a podcast is indexed, an episode that matches a term is dropped: its title or description contains the term
     (case-insensitive). Indexing also marks recent stored episodes that match a term as removed, for podcasts, TV
-    shows and news, and deleting the term does not restore them. Each service picks up a change the next time it
-    starts.
+    shows and news, and deleting the term does not restore them. Older stored episodes are removed only when the term
+    is added with “Apply retroactively” ticked. Each service picks up a change the next time it starts.
   </p>
 
   <form class="add-row" (submit)="$event.preventDefault(); add()">
@@ -27,6 +27,16 @@
     <button matButton="filled" type="submit" id="add-term" [disabled]="!!addBlocked()" disabledInteractive
       [class.is-blocked]="addBlocked()">Add</button>
   </form>
+  <mat-checkbox id="apply-retroactively" [checked]="retroactive()" [disabled]="isWorking()"
+    (change)="retroactive.set($event.checked)">
+    Apply retroactively: also remove stored episodes of any age that match
+  </mat-checkbox>
+  @for (raw of unswept(); track raw) {
+  <p class="terms-error retry-sweep-reason" role="alert">“{{ normalise(raw) }}” was saved, but removing stored matches
+    did not start.</p>
+  <button matButton="filled" type="button" class="retry-sweep" [attr.aria-label]="'Try again: ' + normalise(raw)"
+    [disabled]="isWorking()" (click)="retrySweep(raw)">Try again</button>
+  }
   @if (addBlocked(); as reason) {
   @if (input().trim() || isWorking() || isLoading() || loadError()) {
   <p id="add-reason" class="reason" role="status">{{ reason }}</p>
