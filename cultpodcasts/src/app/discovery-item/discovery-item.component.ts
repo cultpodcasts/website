@@ -33,6 +33,7 @@ import { EditPodcastDialogComponent } from '../edit-podcast-dialog/edit-podcast-
 import { EditPodcastDialogResponse, podcastPostUpdateFlags } from '../edit-podcast-dialog-response.interface';
 import { applyTransferredPodcastKindClose } from '../catalogue-links';
 import { subjectMatchReasons } from '../subject-match-reasons';
+import { runtimeLabel } from '../runtime-label.util';
 
 export interface DiscoveryScoreDisplay {
   label: string;
@@ -115,12 +116,9 @@ export class DiscoveryItemComponent implements OnInit {
 
   duration(): { known: boolean, text: string } {
     const result = this.result();
-    if (result.duration) {
-      let duration: string = result.duration.split(".")[0];
-      if (duration.startsWith("0")) {
-        duration = duration.substring(1);
-      }
-      return { known: true, text: duration };
+    const text = runtimeLabel(result.duration);
+    if (text) {
+      return { known: true, text };
     }
     return { known: false, text: "Unknown" };
   }
