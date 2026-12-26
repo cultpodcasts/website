@@ -12,6 +12,8 @@ export interface Podcast {
     alwaysPromoteAsHero?: boolean;
     /** Discovery offers an existing film on an exact title match for this podcast's results (RPP #1872). Read model reports it only while true. */
     carriesFilms?: boolean;
+    /** Films never offered to this podcast (RPP #1938). Read model omits it when there are none. */
+    declinedFilmIds?: string[];
     releaseAuthority?: string;
     primaryPostService?: string;
     spotifyId: string;
