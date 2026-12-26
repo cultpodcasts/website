@@ -354,3 +354,22 @@ describe('PlayableDetailShellComponent narrow band markup (#752)', () => {
     expect((await billboardClasses(undefined)).contains('is-boxy-art')).toBe(false);
   });
 });
+
+describe('business rule: the item page hides a zero runtime (#862)', () => {
+  const film = (duration: string): SearchResult => ({
+    id: 'f-1', episodeTitle: 'Synthetic film', episodeDescription: '', podcastName: 'Synthetic film',
+    duration, release: new Date('2026-11-19T00:00:00Z'), subjects: [], contentKind: 'Film',
+  });
+
+  it.each(['00:00:00', ''])('shows no runtime and no separator for "%s"', async (duration) => {
+    const fixture = await renderShell(film(duration), false);
+    const meta = (fixture.nativeElement as HTMLElement).querySelector('.hero-meta') as HTMLElement;
+    expect(meta.textContent).not.toContain('0:00');
+    expect(meta.querySelector('.hero-meta__dot')).toBeNull();
+  });
+
+  it('shows a known runtime', async () => {
+    const fixture = await renderShell(film('01:30:00'), false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.hero-meta')?.textContent).toContain('1:30:00');
+  });
+});
