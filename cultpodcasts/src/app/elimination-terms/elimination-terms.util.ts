@@ -64,3 +64,12 @@ export function eliminationTermErrorMessage(status: number, action: 'load' | 'ad
   const verb = action === 'load' ? 'could not be loaded' : action === 'add' ? 'could not be added' : 'could not be removed';
   return `The term list ${action === 'load' ? verb : `change failed: the term ${verb}`}.`;
 }
+
+const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
+
+/** What the confirm says a retroactive add will remove. */
+export function eliminationTermMatchesText(matches: { episodes: number; tvShowEpisodes: number; newsReports: number }): string {
+  return `It will also mark ${counted(matches.episodes, 'podcast episode')}, ${counted(matches.tvShowEpisodes, 'TV episode')} `
+    + `and ${counted(matches.newsReports, 'news report')} already stored as removed, whatever their age. `
+    + 'Removing the term later does not restore them.';
+}
