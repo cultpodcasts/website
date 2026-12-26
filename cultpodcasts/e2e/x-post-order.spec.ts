@@ -82,6 +82,9 @@ test.describe("x post order", () => {
 		await page.goto("/x-post-order");
 		await expect(page.locator("#order-mode")).toHaveText("Default order");
 		await expect(page.locator(".order-row").first()).toContainText("Title 1");
+		const heading = page.locator("h1.page-title");
+		await expect(heading).toHaveCSS("font-family", /Instrument Serif/);
+		await expect(heading).toHaveCSS("font-weight", "400");
 		await expect(page.locator(".budget")).toHaveCount(2);
 		await page.getByRole("button", { name: "Move Title 1 down" }).click();
 		const before = sink.gets;

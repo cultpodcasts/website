@@ -7,7 +7,7 @@
 
   <div class="curator-toolbar">
     <div class="curator-toolbar__title">
-      <h2>Split-offs awaiting approval</h2>
+      <h2 class="curator-heading">Split-offs awaiting approval</h2>
       @if (!isLoading() && !error() && episodes(); as list) {
       <span class="curator-toolbar__count">{{ list.length }} split-off{{ list.length === 1 ? '' : 's' }}</span>
       }

@@ -5,7 +5,7 @@
     }
   </div>
   <header class="list-header">
-    <h1 class="page-title">{{ isSubmitterView() ? 'My pending submissions' : 'Pending submissions' }}</h1>
+    <h1 class="page-title curator-heading">{{ isSubmitterView() ? 'My pending submissions' : 'Pending submissions' }}</h1>
     @if (!isLoading() && rows().length > 0) {
     <span class="pending-count" id="pending-count">{{ rows().length }} waiting</span>
     }

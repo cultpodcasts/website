@@ -5,7 +5,7 @@
     }
   </div>
   <header class="list-header">
-    <h1 class="page-title">X posting order</h1>
+    <h1 class="page-title curator-heading">X posting order</h1>
     @if (!isLoading() && !loadError()) {
     <span class="order-count" id="order-count">{{ items().length }} eligible</span>
     <span class="order-mode" id="order-mode">{{ isDefaultOrder() ? 'Default order' : hasStoredOrder() ? 'Saved order' : 'New order' }}</span>
