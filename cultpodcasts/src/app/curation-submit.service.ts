@@ -20,6 +20,7 @@ import {
 import { CatalogueParentKind } from './catalogue-parent-kind.enum';
 import { EpisodeFilmMoveRequest, EpisodeFilmMoveResponse } from './episode-film-move.interface';
 import { podcastGetPath } from './podcast-get-path';
+import type { FilmCandidatesResponse } from '@cultpodcasts/contracts';
 import { FilmCreateRequest, FilmCreateResponse } from './film-create.interface';
 import { EpisodeMergeRequest, EpisodeMergeResponse } from './episode-merge.interface';
 import { EpisodeTrailerAttachRequest, EpisodeTrailerAttachResponse } from './episode-trailer-attach.interface';
@@ -281,6 +282,20 @@ export class CurationSubmitService {
       context: this.curateContext(),
       observe: 'response'
     });
+  }
+
+  /**
+   * Curator GET of existing films ranked for one episode (RPP #2058). Without `q` the server searches with the
+   * episode's title; `q` is typed words, or a film, IMDb or TMDB id or URL.
+   */
+  getFilmCandidates(podcastId: string, episodeId: string, q: string | null, limit: number) {
+    const url = new URL(
+      `/episode/${encodeURIComponent(podcastId)}/${encodeURIComponent(episodeId)}/film-candidates`, environment.api);
+    if (q) {
+      url.searchParams.set('q', q);
+    }
+    url.searchParams.set('limit', String(limit));
+    return this.http.get<FilmCandidatesResponse>(url.toString(), { context: this.curateContext() });
   }
 
   /** Curator GET of a film by guid: publisher fields (name, publisher, …), playable fields and IMDb. */

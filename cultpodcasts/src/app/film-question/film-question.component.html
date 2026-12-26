@@ -35,23 +35,28 @@
 
   @if (state() === 'done') {
   <ul class="film-question__results">
-    @for (row of shown(); track row.film.id) {
+    @for (film of shown(); track film.id) {
     <li class="film-item film-result">
-      @if (image(row.film); as src) { <img class="film-item__image" [src]="src" alt="" loading="lazy"> }
+      @if (film.image) { <img class="film-item__image" [src]="film.image" alt="" loading="lazy"> }
       <div class="film-item__text">
-        @if (row.weak) { <p class="film-item__label">Weak match</p> }
-        <p class="film-item__title film-result__title">{{ row.film.episodeTitle }}</p>
-        <p class="film-item__meta">{{ year(row.film) }} · {{ runtime(row.film.duration) }}</p>
-        @if (subjects(row.film); as list) { <p class="film-item__meta">{{ list }}</p> }
-        <p class="film-item__description">{{ row.film.episodeDescription }}</p>
-        <button type="button" matButton="outlined" [attr.aria-label]="'Add to this film: ' + row.film.episodeTitle"
-          (click)="move(row.film)">Add to this film</button>
+        @if (film.match === 'weak') { <p class="film-item__label">Weak match</p> }
+        <p class="film-item__title film-result__title">{{ film.name }}</p>
+        <p class="film-item__meta">{{ film.year }} · {{ runtime(film.duration) }}</p>
+        @if (subjects(film); as list) { <p class="film-item__meta">{{ list }}</p> }
+        <p class="film-item__description">{{ film.description }}</p>
+        <button type="button" matButton="outlined" [attr.aria-label]="'Add to this film: ' + film.name"
+          (click)="move(film)">Add to this film</button>
       </div>
     </li>
     }
   </ul>
-  @if (shown().length < total()) {
-  <button type="button" matButton="text" (click)="showAll.set(true)">Show all {{ total() }}</button>
+  @if (shown().length < films().length) {
+  <button type="button" matButton="text" (click)="showAll.set(true)">
+    @if (total() > films().length) { Show {{ films().length }} of {{ total() }} } @else { Show all {{ total() }} }
+  </button>
+  }
+  @if (showAll() && total() > films().length) {
+  <p class="film-question__status">Showing the best {{ films().length }} of {{ total() }}. Type more to narrow.</p>
   }
   }
 
