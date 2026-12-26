@@ -845,4 +845,92 @@ describe('EditPodcastDialogComponent', () => {
     expect(dialog.conflict()).toBe(false);
     expect(close).not.toHaveBeenCalled();
   });
+
+  describe('films kept as podcast (website #867, RPP #1938)', () => {
+    const podcastId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const filmA = '11111111-1111-4111-8111-111111111111';
+    const filmB = '22222222-2222-4222-8222-222222222222';
+    const filmUrl = (id: string) => new URL(`/film/${id}`, environment.api).toString();
+
+    async function open(declinedFilmIds?: string[]) {
+      const fixture = TestBed.createComponent(EditPodcastDialogComponent);
+      fixture.detectChanges();
+      const sut = fixture.componentInstance as unknown as Internals;
+      (await expectSoon(getUrl)).flush(syntheticPodcast({ id: podcastId, name: podcastName, declinedFilmIds }));
+      (await expectSoon(subjectsUrl)).flush([]);
+      (await expectSoon(languagesUrl)).flush({ en: 'English' });
+      await settle();
+      const show = async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+      sut.selectedTabIndex.set(1);
+      await show();
+      const host = fixture.nativeElement as HTMLElement;
+      const rows = () => Array.from(host.querySelectorAll('.declined-film')).map(r => r.querySelector('.declined-film__name')!.textContent!.trim());
+      const remove = async (name: string) => {
+        host.querySelector<HTMLButtonElement>(`button[aria-label="Offer ${name} again"]`)!.click();
+        await show();
+      };
+      return { sut, host, rows, remove, show };
+    }
+
+    function mockSend() {
+      const submit = vi.fn();
+      dialogOpen.mockReturnValue({ componentInstance: { submit }, afterClosed: () => of({ updated: false }) });
+      return submit;
+    }
+
+    async function withTwoFilms() {
+      const dialog = await open([filmA, filmB]);
+      (await expectSoon(filmUrl(filmA))).flush({ id: filmA, name: 'Synthetic Film' });
+      (await expectSoon(filmUrl(filmB))).flush({}, { status: 404, statusText: 'Not Found' });
+      await settle();
+      await dialog.show();
+      return dialog;
+    }
+
+    it('lists each film by name, and by id when it cannot be read', async () => {
+      const { rows } = await withTwoFilms();
+
+      expect(rows()).toEqual(['Synthetic Film', filmB]);
+    });
+
+    it('removing one saves the remaining ids', async () => {
+      const submit = mockSend();
+      const { sut, rows, remove } = await withTwoFilms();
+
+      await remove('Synthetic Film');
+      expect(rows()).toEqual([filmB]);
+      await sut.onSubmit();
+
+      expect(submit).toHaveBeenCalledWith(podcastId, { declinedFilmIds: [filmB] });
+    });
+
+    it('removing all saves an empty list', async () => {
+      const submit = mockSend();
+      const { sut, remove } = await withTwoFilms();
+
+      await remove('Synthetic Film');
+      await remove(filmB);
+      await sut.onSubmit();
+
+      expect(submit).toHaveBeenCalledWith(podcastId, { declinedFilmIds: [] });
+    });
+
+    it('an unchanged list is not sent', async () => {
+      const { sut } = await withTwoFilms();
+
+      await sut.onSubmit();
+
+      expect(close).toHaveBeenCalledWith({ noChange: true });
+    });
+
+    it('shows nothing for a podcast with no declined films', async () => {
+      const { host } = await open();
+
+      expect(host.querySelector('.declined-films')).toBeNull();
+    });
+  });
 });

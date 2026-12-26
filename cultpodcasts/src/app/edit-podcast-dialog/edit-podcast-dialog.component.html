@@ -146,6 +146,22 @@
                     <mat-checkbox [formControl]="form()!.controls.carriesFilms"
                         aria-describedby="carries-films-hint">Podcast carries films</mat-checkbox>
                     <p id="carries-films-hint" class="index-backlog-hint">Discovery offers an existing film on an exact title match for results from this podcast (suggestion only)</p>
+                    @if (declinedFilms().length > 0) {
+                    <section class="declined-films" aria-labelledby="declined-films-heading">
+                        <h3 id="declined-films-heading">Films kept as podcast</h3>
+                        <p class="index-backlog-hint">These films are not offered to this podcast. Remove one to have it offered again.</p>
+                        <ul>
+                            @for (film of declinedFilms(); track film.id) {
+                            <li class="declined-film">
+                                <span class="declined-film__name">{{ film.name ?? 'Loading…' }}</span>
+                                <button type="button" matButton="text" [disabled]="!film.name"
+                                    [attr.aria-label]="'Offer ' + (film.name ?? film.id) + ' again'"
+                                    (click)="removeDeclinedFilm(film.id)">Remove</button>
+                            </li>
+                            }
+                        </ul>
+                    </section>
+                    }
                     <mat-checkbox [formControl]="form()!.controls.skipEnrichingFromYouTube">Skip Enriching From YouTube</mat-checkbox>
                     <mat-checkbox [formControl]="form()!.controls.ignoreAllEpisodes">Ignore All Episodes</mat-checkbox>
                 </div>
