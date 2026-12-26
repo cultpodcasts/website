@@ -80,8 +80,9 @@ mat-card-content
         padding: 2px 0
         color: color-mix(in srgb, var(--mat-sys-on-surface, #e8e8e8) 60%, transparent)
     .suggestion
-        display: flex
-        flex-wrap: wrap
+        // Label and X share a row whatever the name's length; a long name wraps inside its column.
+        display: grid
+        grid-template-columns: minmax(0, auto) auto
         align-items: center
         border-radius: 999px
         border: 1px dotted color-mix(in srgb, var(--mat-sys-primary, #90caf9) 70%, transparent)
@@ -94,17 +95,26 @@ mat-card-content
             color: inherit
             cursor: help
             border-radius: 999px
+            // The X button adds 4px of its own space, so the gaps either side of the glyph stay 8px.
+            &:has(+ .suggestion__remove)
+                padding-right: 4px
         &__remove
             --mat-icon-button-state-layer-size: 24px
             width: 24px
             height: 24px
             padding: 0
+            margin-right: 4px
+            // Without Material's padding the glyph sits on the line box, below centre.
+            display: inline-flex
+            align-items: center
+            justify-content: center
             mat-icon
+                margin: 0
                 font-size: 16px
                 width: 16px
                 height: 16px
         &__detail
-            flex-basis: 100%
+            grid-column: 1 / -1
             padding: 2px 10px 6px
             font-size: 0.78rem
             p
