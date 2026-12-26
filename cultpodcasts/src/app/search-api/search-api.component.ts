@@ -271,12 +271,11 @@ export class SearchApiComponent {
   }
 
   setSort(sort: string) {
-    var url = `/search/${this.query()}`;
     var params: Params = {};
     if (sort != sortParamRank) {
       params[sortParam] = sort;
     }
-    this.router.navigate([url], { queryParams: params, fragment: buildFilterFragment(this.filterParams()) ?? undefined });
+    this.router.navigate(['/search', this.query()], { queryParams: params, fragment: buildFilterFragment(this.filterParams()) ?? undefined });
   }
 
   protected sortLabel = computed(() => {

@@ -47,9 +47,9 @@ export function suggestionKindLabel(type: string): string {
 export function suggestionCommands(suggestion: Suggestion): string[] {
   switch (suggestion.type) {
     case 'podcast':
-      return ['/podcast/' + suggestion.value];
+      return ['/podcast', suggestion.value];
     case 'subject':
-      return ['/subject/' + suggestion.value];
+      return ['/subject', suggestion.value];
     case 'tvShow':
       return catalogueParentHubCommands(CatalogueParentKind.TvShow, suggestion.value)
         ?? searchCommands(suggestion);
