@@ -84,9 +84,13 @@
       <p class="hero-meta">
         @if (releaseLabel(); as release) {
         <span>{{ release }}</span>
+        @if (duration()) {
         <span class="hero-meta__dot" aria-hidden="true">&middot;</span>
         }
+        }
+        @if (duration()) {
         <span>{{ duration() }}</span>
+        }
         @if (languageFlag(); as lang) {
         <span class="episode-hero__lang" [attr.title]="lang.label" [attr.aria-label]="lang.label">
           <span class="episode-hero__lang-flag" [class.episode-hero__lang-flag--code]="lang.isCode"
