@@ -10,6 +10,10 @@ branch, push is OK — Pages **preview** may build from git; do not run deploy C
 
 - Rule: [`../.cursor/rules/no-api-website-deploys.mdc`](../.cursor/rules/no-api-website-deploys.mdc)
 
+## Public metadata comes from search (HARD)
+
+Film, TV show and news details, links included, reach public pages through search. If search does not have them yet, the feature waits. Do not build another file or web address for them. What already exists stays.
+
 ## CQRS (HARD)
 
 A command changes state and returns an acknowledgement (empty 202) or a command outcome. It does not return the resource read model. A query returns the read model and changes nothing.
