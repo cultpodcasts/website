@@ -40,6 +40,8 @@ export interface MoveEpisodeToFilmDialogData {
    * podcastId and episodeId are then ignored.
    */
   newsReportId?: string;
+  /** An existing film already picked before opening (RPP #2058): selected, so Move to film adds the episode to it. */
+  film?: { id: string; name: string };
 }
 
 export interface MoveEpisodeToFilmDialogClose {

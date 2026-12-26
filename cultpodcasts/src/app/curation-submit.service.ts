@@ -19,6 +19,7 @@ import {
 } from './podcast-kind-transfer-response.interface';
 import { CatalogueParentKind } from './catalogue-parent-kind.enum';
 import { EpisodeFilmMoveRequest, EpisodeFilmMoveResponse } from './episode-film-move.interface';
+import { podcastGetPath } from './podcast-get-path';
 import { FilmCreateRequest, FilmCreateResponse } from './film-create.interface';
 import { EpisodeMergeRequest, EpisodeMergeResponse } from './episode-merge.interface';
 import { EpisodeTrailerAttachRequest, EpisodeTrailerAttachResponse } from './episode-trailer-attach.interface';
@@ -86,8 +87,8 @@ export class CurationSubmitService {
   }
 
   /** Curator GET of a podcast by guid or name (404 when the row is gone after a kind transfer). */
-  getPodcast(podcastId: string) {
-    const url = new URL(`/podcast/${encodeURIComponent(podcastId)}`, environment.api).toString();
+  getPodcast(podcastId: string, episodeId?: string) {
+    const url = new URL(podcastGetPath(podcastId, episodeId), environment.api).toString();
     return this.http.get<Podcast>(url, { context: this.curateContext() });
   }
 
