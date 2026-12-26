@@ -329,6 +329,18 @@ test.describe("signed-out queue", () => {
 	});
 });
 
+test.describe("Add availability", () => {
+	test("a Curator is told up front that a supervised curator's item cannot be added", async ({ page }) => {
+		await signIn(page, ["Curator"]);
+		const submittedBy = { subject: "auth0|synthetic-subject", permission: "curate:supervised" };
+		await fakeApi(page, { lists: [[stagedItem({ submittedBy })]] });
+		await openPending(page);
+		const row = rowFor(page, firstId);
+		await expect(row.locator(".pending-row__blocked")).toContainText("a supervisor adds it");
+		await expect(row.getByRole("button", { name: "Resume" })).toHaveAccessibleDescription(/You cannot add this/);
+	});
+});
+
 test.describe("signed-out queue dismiss", () => {
 	test("a Curator dismisses a link after confirming, and the queue is fetched again", async ({ page }) => {
 		await signIn(page, ["Curator"]);

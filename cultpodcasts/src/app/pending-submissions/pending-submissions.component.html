@@ -48,6 +48,7 @@
   <ul class="pending-list">
     @for (item of rows(); track item.id) {
     @let actions = actionsFor(item);
+    @let blocked = blockedReason(item);
     <li class="pending-row" [attr.data-staged-id]="item.id" [attr.data-state]="item.state"
       [attr.data-source]="sourceLabel(item)">
       <div class="pending-row__body">
@@ -73,6 +74,9 @@
         @if (item.returns.length > 0) {
         <p class="pending-row__returned">Returned by a supervisor: {{ item.returns[item.returns.length - 1].reason }}</p>
         }
+        @if (blocked) {
+        <p class="pending-row__blocked" [id]="'blocked-' + item.id">{{ blocked }}</p>
+        }
         @if (rowError(); as failure) {
         @if (failure.id === item.id) {
         <p role="alert" class="pending-error row-error">{{ failure.message }}</p>
@@ -81,7 +85,8 @@
       </div>
       <div class="pending-row__actions">
         @if (actions.resume) {
-        <button matButton="filled" type="button" class="resume" [disabled]="isWorking()" (click)="resume(item)">Resume</button>
+        <button matButton="filled" type="button" class="resume" [disabled]="isWorking()"
+          [attr.aria-describedby]="blocked ? 'blocked-' + item.id : null" (click)="resume(item)">Resume</button>
         }
         @if (actions.approve) {
         <button matButton="filled" type="button" class="approve" [disabled]="isWorking()" (click)="approve(item)">Approve</button>
