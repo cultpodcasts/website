@@ -337,3 +337,32 @@ test.describe("Add availability", () => {
 		await expect(row.getByRole("button", { name: "Resume" })).toHaveAccessibleDescription(/You cannot add this/);
 	});
 });
+
+test.describe("signed-out queue dismiss", () => {
+	test("a Curator dismisses a link after confirming, and the queue is fetched again", async ({ page }) => {
+		await signIn(page, ["Curator"]);
+		await fakeApi(page, { lists: [[]], items: {} });
+		let queue = [{ id: 7, url: youTubeUrl, createdAt: "2026-12-20T10:11:12.000Z" }];
+		const dismissed: string[] = [];
+		await page.route("**/signed-out-submissions**", async (route) => {
+			const method = route.request().method();
+			if (method === "OPTIONS") {
+				await route.fulfill({ status: 204 });
+				return;
+			}
+			if (method === "POST") {
+				dismissed.push(new URL(route.request().url()).pathname);
+				queue = [];
+				await route.fulfill({ status: 202, body: "" });
+				return;
+			}
+			await json(route, { submissions: queue, hasMore: false });
+		});
+		await openPending(page);
+		await page.getByRole("button", { name: `Dismiss: ${youTubeUrl}` }).click();
+		await expect(page.locator("mat-dialog-container")).toContainText(youTubeUrl);
+		await page.getByRole("button", { name: "Yes" }).click();
+		await expect(page.locator(".signed-out-row")).toHaveCount(0);
+		expect(dismissed).toEqual(["/signed-out-submissions/7/dismiss"]);
+	});
+});
