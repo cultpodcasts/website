@@ -39,7 +39,7 @@
             </div>
             <mat-form-field class="full-width">
                 <mat-label>IMDb id</mat-label>
-                <input type="text" name="imdbId" placeholder="tt1234567" [(ngModel)]="m.imdbId"
+                <input type="text" name="imdbId" placeholder="tt1234567 or URL" [(ngModel)]="m.imdbId" appExternalIdPaste="imdb"
                     (ngModelChange)="identityEdited.emit()" matInput>
                 <button type="button" matIconButton matSuffix aria-label="Open IMDb page"
                     [disabled]="!imdbUrl(m.imdbId)"
@@ -67,7 +67,7 @@
             </mat-form-field>
             <mat-form-field class="full-width">
                 <mat-label>TMDB id</mat-label>
-                <input type="text" inputmode="numeric" name="tmdbId" [(ngModel)]="m.tmdbId"
+                <input type="text" inputmode="numeric" name="tmdbId" [(ngModel)]="m.tmdbId" appExternalIdPaste="tmdbTv"
                     (ngModelChange)="identityEdited.emit()" matInput>
                 <button type="button" matIconButton matSuffix aria-label="Open TMDB page"
                     [disabled]="!tmdbUrl(m.tmdbId)"

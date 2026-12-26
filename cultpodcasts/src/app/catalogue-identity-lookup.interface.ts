@@ -11,7 +11,10 @@ export interface CatalogueIdentityIds {
 
 export interface CatalogueIdentityLookupRequest {
   kind: CatalogueIdentityLookupKind;
-  title: string;
+  /** Required, except for a Film looked up by `imdbId` / `tmdbId` (RPP #2121). */
+  title?: string;
+  imdbId?: string | null;
+  tmdbId?: number | null;
   year?: number | null;
   showName?: string | null;
   showTmdbId?: number | null;
@@ -23,6 +26,8 @@ export interface CatalogueIdentityLookupRequest {
 
 export interface CatalogueIdentityLookupResponse {
   status: 'Matched' | 'Ambiguous' | 'NoMatch';
+  /** The film's title, when it was looked up by id (RPP #2121). */
+  title?: string | null;
   message?: string | null;
   ids?: CatalogueIdentityIds | null;
   parentIds?: CatalogueIdentityIds | null;

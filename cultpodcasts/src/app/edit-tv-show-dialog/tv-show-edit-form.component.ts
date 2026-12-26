@@ -12,6 +12,7 @@ import { CatalogueParentFieldsComponent } from "../catalogue-parent-fields/catal
 import { openExternalUrl } from "../episode-form.util";
 import { imdbTitleUrl, TrailerEditGroup, tmdbTvShowUrl, tvdbSeriesUrl } from "../playable-edit-form.util";
 import { TrailersEditComponent } from "../trailers-edit/trailers-edit.component";
+import { ExternalIdPasteDirective } from "../external-id-paste.directive";
 import { YouTubeIndexingHints } from "../youtube-indexing-hints.interface";
 
 /** The identity ids the Identity tab can clear. */
@@ -33,7 +34,8 @@ export type TvShowIdentityField = "imdbId" | "tvdbId" | "tmdbId";
     MatInputModule,
     MatTabsModule,
     CatalogueParentFieldsComponent,
-    TrailersEditComponent
+    TrailersEditComponent,
+    ExternalIdPasteDirective
   ],
   templateUrl: "./tv-show-edit-form.component.html",
   styleUrl: "../catalogue-parent-edit-form.sass",

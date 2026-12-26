@@ -17,7 +17,7 @@ import {
   MoveEpisodeToFilmDialogClose,
   MoveEpisodeToFilmDialogData
 } from '../episode-film-move.interface';
-import { isFilmExternalIdPaste } from '../film-external-id.util';
+import { isFilmExternalIdPaste, parseFilmExternalId } from '../film-external-id.util';
 import { Suggestion } from '../search-suggestions.interface';
 import { SearchSuggestionsService } from '../search-suggestions.service';
 import { promptAmbiguousIdentity } from '../submit-language-identity-prompts';
@@ -188,8 +188,10 @@ export class MoveEpisodeToFilmDialogComponent {
     this.suggestionsUnavailable.set(false);
     this.lookupSettled.set(false);
     const version = ++this.queryVersion;
-    const externalIdPaste = isFilmExternalIdPaste(text);
-    const lookup = externalIdPaste ? text : this.createdName(text);
+    const external = parseFilmExternalId(text);
+    const externalIdPaste = external !== null;
+    // A pasted URL is matched on the id inside it.
+    const lookup = external ? String(Object.values(external)[0]) : this.createdName(text);
     if (lookup.length === 0) {
       this.films.set([]);
       this.lookupSettled.set(true);
@@ -216,8 +218,8 @@ export class MoveEpisodeToFilmDialogComponent {
     }
     const withId = found.filter(film => !!film.itemId);
     this.films.set(withId);
-    // Title match wins over an IMDb/TMDB alias when both apply (e.g. a film titled with digits).
-    const exactName = filmsNamed(lookup, withId);
+    // A bare number may be a film's title, which then wins over the IMDb/TMDB alias. A URL says it is an id.
+    const exactName = externalIdPaste && text.includes('/') ? [] : filmsNamed(lookup, withId);
     const exact = exactName.length > 0 ? exactName : filmsMatchingExternalId(lookup, withId);
     if (exact.length === 1) {
       const film = exact[0];
@@ -300,7 +302,9 @@ export class MoveEpisodeToFilmDialogComponent {
   }
 
   hasInvalidTitle(): boolean {
-    return this.nameText().includes('/');
+    // A pasted IMDb / TMDB URL picks an existing film; it is never a new film's name.
+    const picks = this.canMergeIntoExisting && isFilmExternalIdPaste(this.nameText());
+    return !picks && this.nameText().includes('/');
   }
 
   async move() {
