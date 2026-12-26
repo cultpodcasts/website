@@ -13,7 +13,7 @@ import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { ambiguousCandidateFromPodcast } from '../ambiguous-name-candidate';
 import { EditPodcastForm } from "../edit-podcast-form.interface";
 import { Podcast } from '../podcast.interface';
-import { firstValueFrom, forkJoin } from 'rxjs';
+import { catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
 import { environment } from './../../environments/environment';
 import { Subject } from '../subject.interface';
 import { EditPodcastPost } from "../edit-podcast-post.interface";
@@ -115,6 +115,8 @@ export class EditPodcastDialogComponent {
       this.form()?.controls.youTubeChannelId.value
     )
   );
+  /** Films never offered to this podcast (#867). `name` is undefined while loading; an unreadable film shows its id. */
+  readonly declinedFilms = signal<{ id: string; name?: string }[]>([]);
   readonly defaultSubjects = signal<string[]>([]);
   readonly ignoredSubjects = signal<string[]>([]);
   readonly defaultSubjectFilterTerm = signal<string>('');
@@ -297,6 +299,22 @@ export class EditPodcastDialogComponent {
       ignoredSubjects.concat(subjects.filter((x) => !ignoredSubjects.includes(x.name)).map((x) => x.name))
     );
     this.languages.set(buildPodcastLanguageOptions(languages));
+    this.loadDeclinedFilms(podcast.declinedFilmIds ?? []);
+  }
+
+  /** Names arrive after the dialog opens: a slow or missing film must not hold up the form. */
+  private loadDeclinedFilms(ids: string[]): void {
+    this.declinedFilms.set(ids.map((id) => ({ id })));
+    for (const id of ids) {
+      this.curation.getFilm(id)
+        .pipe(map((film) => film.name || id), catchError(() => of(id)))
+        .subscribe((name) =>
+          this.declinedFilms.update((rows) => rows.map((row) => (row.id === id ? { id, name } : row))));
+    }
+  }
+
+  removeDeclinedFilm(id: string): void {
+    this.declinedFilms.update((rows) => rows.filter((row) => row.id !== id));
   }
 
   close() {
@@ -457,6 +475,7 @@ export class EditPodcastDialogComponent {
         bypassShortEpisodeChecking: form.controls.bypassShortEpisodeChecking.value,
         alwaysPromoteAsHero: form.controls.alwaysPromoteAsHero.value,
         carriesFilms: form.controls.carriesFilms.value,
+        declinedFilmIds: this.originalPodcast?.declinedFilmIds?.length ? this.declinedFilms().map((f) => f.id) : undefined,
         releaseAuthority: form.controls.releaseAuthority.value == PodcastServiceType[PodcastServiceType.Unset] ? undefined : form.controls.releaseAuthority.value,
         primaryPostService: form.controls.primaryPostService.value == PodcastServiceType[PodcastServiceType.Unset] ? undefined : form.controls.primaryPostService.value,
         spotifyId: form.controls.spotifyId.value,
