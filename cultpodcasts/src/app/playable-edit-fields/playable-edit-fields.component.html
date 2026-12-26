@@ -209,7 +209,8 @@
         </div>
         <mat-form-field class="full-width">
             <mat-label>IMDb id</mat-label>
-            <input type="text" [formControl]="f.controls.imdbId" matInput placeholder="tt1234567">
+            <input type="text" [formControl]="f.controls.imdbId" matInput placeholder="tt1234567 or URL"
+                appExternalIdPaste="imdb">
             <button type="button" matIconButton matSuffix aria-label="Open IMDb page"
                 [disabled]="!imdbUrl(f.controls.imdbId.value)"
                 (click)="openExternalUrl(imdbUrl(f.controls.imdbId.value))">
@@ -226,7 +227,8 @@
         @if (f.controls.tmdbId) {
         <mat-form-field class="full-width">
             <mat-label>TMDB id</mat-label>
-            <input type="text" inputmode="numeric" [formControl]="f.controls.tmdbId" matInput>
+            <input type="text" inputmode="numeric" [formControl]="f.controls.tmdbId" matInput
+                [appExternalIdPaste]="film() ? 'tmdbMovie' : null">
             @if (film()) {
             <button type="button" matIconButton matSuffix aria-label="Open TMDB page"
                 [disabled]="!tmdbUrl(f.controls.tmdbId.value)"
