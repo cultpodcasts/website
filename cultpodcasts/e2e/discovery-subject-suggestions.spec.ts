@@ -9,7 +9,7 @@ const SUBMISSION = "11111111-1111-4111-8111-111111111111";
 const RESULT = "22222222-2222-4222-8222-222222222222";
 const SUG = "33333333-3333-4333-8333-333333333333";
 
-type Fake = { removeStatus?: number; canReview?: boolean };
+type Fake = { removeStatus?: number; canReview?: boolean; subjects?: string[] };
 type Sink = { gets: number; removes: string[] };
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -23,7 +23,9 @@ async function signIn(page: Page, roles: string[]) {
 }
 
 async function fakeApi(page: Page, fake: Fake = {}): Promise<Sink> {
-	let suggestions: unknown[] = [{ id: SUG, subject: "Flat Earth", reason: "The show is about it.", matchedTerms: ["flat earth", "globe"] }];
+	let suggestions: unknown[] = (fake.subjects ?? ["Flat Earth"]).map((subject, index) => ({
+		id: index === 0 ? SUG : `${SUG.slice(0, -1)}${index + 4}`, subject, reason: "The show is about it.", matchedTerms: ["flat earth", "globe"]
+	}));
 	let status = "Pending";
 	const sink: Sink = { gets: 0, removes: [] };
 	const detail = () => ({
@@ -108,6 +110,73 @@ test.describe("discovery subject suggestions", () => {
 		expect(sink.gets).toBeGreaterThan(before);
 		await expect(page.getByRole("button", { name: "Remove suggested subject Flat Earth" })).toHaveCount(0);
 	});
+
+	// Website #857: the remove X sat below its label.
+	for (const [name, width] of [["desktop", 1280], ["phone", 360]] as const) {
+		test(`the remove X is centred with its label and evenly spaced, on ${name}`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 800 });
+			await signIn(page, ["Supervisor"]);
+			await fakeApi(page, {
+				subjects: ["Cults", "Nuwaubian Nation", "A very long suggested subject name that has to wrap onto another line of chips", "NXIVM"]
+			});
+			await page.goto(`/discovery-submissions/${SUBMISSION}`);
+			await expect(page.locator(".suggestion")).toHaveCount(4);
+			await page.evaluate(() => document.fonts.ready);
+			const chips = await page.locator(".suggestion").evaluateAll(elements => elements.map(element => {
+				const label = element.querySelector(".suggestion__chip")!;
+				const text = document.createRange();
+				text.selectNodeContents(label);
+				const textBox = text.getBoundingClientRect();
+				const outer = element.getBoundingClientRect();
+				const button = element.querySelector(".suggestion__remove")!.getBoundingClientRect();
+				const icon = element.querySelector(".suggestion__remove mat-icon")!.getBoundingClientRect();
+				const middle = (box: DOMRect) => box.top + box.height / 2;
+				return {
+					oneLine: textBox.height < 24,
+					iconFromLabel: middle(icon) - middle(textBox),
+					iconFromChip: middle(icon) - middle(outer),
+					before: textBox.left - outer.left,
+					between: icon.left - textBox.right,
+					after: outer.right - icon.right,
+					button: Math.min(button.width, button.height),
+					overflows: outer.right > document.documentElement.clientWidth
+				};
+			}));
+			for (const chip of chips) {
+				expect(Math.abs(chip.iconFromChip)).toBeLessThanOrEqual(1);
+				expect(chip.button).toBeGreaterThanOrEqual(24);
+				expect(chip.overflows).toBe(false);
+				if (chip.oneLine) {
+					expect(Math.abs(chip.iconFromLabel)).toBeLessThanOrEqual(1);
+					expect(Math.abs(chip.before - chip.after)).toBeLessThanOrEqual(2);
+					expect(Math.abs(chip.before - chip.between)).toBeLessThanOrEqual(2);
+				}
+			}
+
+			// Expanding shows the reason under the chip; the X must stay beside its label.
+			for (let i = 0; i < 4; i++) {
+				const suggestion = page.locator(".suggestion").nth(i);
+				await suggestion.locator(".suggestion__chip").click();
+				await expect(suggestion.locator(".suggestion__detail")).toBeVisible();
+				const spacing = await suggestion.evaluate(element => {
+					const label = element.querySelector(".suggestion__chip")!;
+					const text = document.createRange();
+					text.selectNodeContents(label);
+					const icon = element.querySelector(".suggestion__remove mat-icon")!.getBoundingClientRect();
+					const button = element.querySelector(".suggestion__remove")!.getBoundingClientRect();
+					return {
+						oneLine: text.getBoundingClientRect().height < 24,
+						between: icon.left - text.getBoundingClientRect().right,
+						columnGap: button.left - label.getBoundingClientRect().right
+					};
+				});
+				expect(Math.abs(spacing.columnGap)).toBeLessThanOrEqual(1);
+				if (spacing.oneLine) {
+					expect(Math.abs(spacing.between - chips[i].between)).toBeLessThanOrEqual(2);
+				}
+			}
+		});
+	}
 
 	test("a submitter who cannot review sees the suggestion without a remove control", async ({ page }) => {
 		await signIn(page, ["SupervisedCurator"]);
