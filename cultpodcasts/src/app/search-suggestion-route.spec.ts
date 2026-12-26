@@ -28,9 +28,9 @@ describe('search suggestion route and icon', () => {
 
     it('keeps podcast and subject paths unchanged', () => {
         expect(suggestionCommands(s({ type: 'podcast', value: 'Synthetic Pod' })))
-            .toEqual(['/podcast/Synthetic Pod']);
+            .toEqual(['/podcast', 'Synthetic Pod']);
         expect(suggestionCommands(s({ type: 'subject', value: 'Synthetic Topic' })))
-            .toEqual(['/subject/Synthetic Topic']);
+            .toEqual(['/subject', 'Synthetic Topic']);
     });
 
     it('sends TV shows to /tv/{name} and news outlets to /news/{name}', () => {

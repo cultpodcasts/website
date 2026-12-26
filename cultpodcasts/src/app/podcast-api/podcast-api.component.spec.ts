@@ -225,7 +225,7 @@ describe('PodcastApiComponent', () => {
 
       fixture.componentInstance.setSort('date-asc');
       expect(navigate.mock.calls.at(-1)).toEqual([
-        ['/podcast/Show A'],
+        ['/podcast', 'Show A'],
         { queryParams: { sort: 'date-asc' }, fragment: 'subject=Topic X' },
       ]);
     });

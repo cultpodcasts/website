@@ -201,25 +201,23 @@ export class SearchBarComponent {
   search = (input: HTMLInputElement) => {
     input.blur();
     this.suggestionsOpen.set(false);
+    // The text is its own route segment, so "/" in it (or in the chip's name) does not split the URL (website#879).
     const chip = this.searchChip();
+    const query = input.value;
     if (chip) {
-      if (this.searchBoxMode() == SearchBoxMode.Podcast) {
-        this.router.navigate(['/podcast/' + chip + "/" + input.value]);
-      } else if (this.searchBoxMode() == SearchBoxMode.Subject) {
-        this.router.navigate(['/subject/' + chip + "/" + input.value]);
-      }
-    } else {
-      this.router.navigate(['/search/' + input.value]);
+      const root = this.searchBoxMode() == SearchBoxMode.Subject ? '/subject' : '/podcast';
+      this.router.navigate(query ? [root, chip, query] : [root, chip]);
+    } else if (query) {
+      this.router.navigate(['/search', query]);
     }
   };
 
   removeSearchChip() {
     this.searchChip.set(null);
     const query = this.siteService.getSiteData().query;
-    const url = query && query !== '' ? `/search/${query}` : `/`;
     // Focus after navigation completes so a newly mounted homepage search bar
     // is subscribed; setTimeout lets Angular finish creating it first.
-    void this.router.navigate([url]).then(() => {
+    void this.router.navigate(query ? ['/search', query] : ['/']).then(() => {
       setTimeout(() => this.siteService.requestSearchFocus(), 0);
     });
   }

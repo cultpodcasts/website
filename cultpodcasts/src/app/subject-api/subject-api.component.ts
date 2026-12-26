@@ -336,11 +336,8 @@ export class SubjectApiComponent {
   }
 
   setSort(sort: string) {
-    var url = `/subject/${this.subjectName()}`;
-    var query = this.siteService.getSiteData().query;
-    if (query && query != "") {
-      url = `${url}/${query}`;
-    }
+    const query = this.siteService.getSiteData().query;
+    const commands = query ? ['/subject', this.subjectName(), query] : ['/subject', this.subjectName()];
     var params: Params = {};
     if (this.query()) {
       if (sort != sortParamRank) {
@@ -351,15 +348,12 @@ export class SubjectApiComponent {
         params[sortParam] = sort;
       }
     }
-    this.router.navigate([url], { queryParams: params, fragment: buildFilterFragment(this.filterParams()) ?? undefined });
+    this.router.navigate(commands, { queryParams: params, fragment: buildFilterFragment(this.filterParams()) ?? undefined });
   }
 
   search() {
-    let url = `search/${this.subjectName()}`;
-    if (this.query()) {
-      url += ` ${this.query()}`;
-    }
-    this.router.navigate([url]);
+    const terms = this.query() ? `${this.subjectName()} ${this.query()}` : this.subjectName();
+    this.router.navigate(['/search', terms]);
   }
 
   editSubject() {
