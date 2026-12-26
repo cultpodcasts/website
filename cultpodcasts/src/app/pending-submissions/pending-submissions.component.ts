@@ -17,6 +17,7 @@ import { bindTabBusy } from '../bind-tab-busy';
 import { ConfirmComponent } from '../confirm/confirm.component';
 import {
   activePendingItems,
+  addBlockedReason,
   addAllHighConfidenceQuestion,
   BulkOutcomeRow,
   bulkOutcomeRows,
@@ -103,6 +104,8 @@ export class PendingSubmissionsComponent implements OnInit {
   protected readonly submitterLabel = submitterLabel;
   protected readonly submitterPermissionLabel = submitterPermissionLabel;
   protected readonly ukDateTime = ukDateTime;
+  protected readonly blockedReason = (item: StagedSubmissionDto) =>
+    addBlockedReason(this.roles(), item, this.auth.userSubject());
   protected readonly actionsFor = (item: StagedSubmissionDto) => pendingRowActions(this.roles(), item);
 
   constructor() {
