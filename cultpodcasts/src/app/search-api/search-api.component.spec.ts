@@ -416,7 +416,7 @@ describe('SearchApiComponent', () => {
       fixture.componentInstance.setSort('date-desc');
 
       expect(navigate.mock.calls.at(-1)).toEqual([
-        ['/search/hello'],
+        ['/search', 'hello'],
         { queryParams: { sort: 'date-desc' }, fragment: 'show=Show A' },
       ]);
     });
