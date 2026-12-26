@@ -129,6 +129,33 @@ export function pendingRowActions(roles: readonly string[], item: Pick<StagedSub
   return { ...none, discard: mayDiscard, approve: supervises, returnToSubmitter: supervises };
 }
 
+/** The permission a supervised curator's item carries: only a supervisor's approval commits it. */
+const SUPERVISED_PERMISSION = 'curate:supervised';
+
+/**
+ * Why this user's Add would be refused on a Staged item, or null when it would not (website #849). Mirrors the server:
+ * a supervised curator sends only their own item for review, and nobody adds a supervised item directly. An item or
+ * user with no known subject says nothing: the server still decides.
+ */
+export function addBlockedReason(
+  roles: readonly string[],
+  item: Pick<StagedSubmissionDto, 'state' | 'submittedBy'>,
+  subject: string | null
+): string | null {
+  if (!pendingRowActions(roles, item).resume) {
+    return null;
+  }
+  if (roles.includes(SUPERVISED_CURATOR_ROLE)) {
+    const stagedBy = item.submittedBy?.subject;
+    return stagedBy && subject && stagedBy !== subject
+      ? 'You cannot add this: only the curator who staged it can send it for review.'
+      : null;
+  }
+  return item.submittedBy?.permission === SUPERVISED_PERMISSION
+    ? 'You cannot add this: a supervised curator staged it. They send it for review and a supervisor adds it.'
+    : null;
+}
+
 export type PendingConfidence = 'Low' | 'Medium' | 'High' | null;
 
 export function guessConfidence(item: Pick<StagedSubmissionDto, 'guess'>): PendingConfidence {
@@ -201,6 +228,7 @@ export function ukDateTime(iso: string | null | undefined): string {
 export function highConfidenceCandidates(items: readonly StagedSubmissionDto[]): StagedSubmissionDto[] {
   return items.filter(item =>
     item.state === 'Staged'
+    && item.submittedBy?.permission !== SUPERVISED_PERMISSION
     && sourceLabel(item) === 'Discovery'
     && guessConfidence(item) === 'High');
 }
