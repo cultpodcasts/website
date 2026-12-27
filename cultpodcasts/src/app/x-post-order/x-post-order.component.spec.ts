@@ -4,6 +4,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { XPostOrderComponent } from './x-post-order.component';
@@ -59,6 +60,7 @@ describe('XPostOrderComponent', () => {
       imports: [XPostOrderComponent],
       providers: [
         provideZonelessChangeDetection(),
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: MatSnackBar, useValue: { open: vi.fn() } },
@@ -70,7 +72,11 @@ describe('XPostOrderComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // The rows also ask search for pictures and details (x-post-order.rows.spec.ts).
+    http.match(new URL('/search', environment.api).toString());
+    http.verify();
+  });
 
   it('with nothing saved shows the default order with titles, parents, hero and budget marks', async () => {
     await flushReads(queue());
