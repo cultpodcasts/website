@@ -88,7 +88,8 @@ export const SERVICE_CATALOG: CatalogServiceDescriptor[] = [
   { key: "ard", displayName: "ARD", icon: "ard", wideImage: true },
   { key: "canalPlus", displayName: "Canal+", icon: "canal-plus", wideImage: true },
   { key: "abcIview", displayName: "ABC iview", icon: "abc-iview", wideImage: true },
-  { key: "cbcGem", displayName: "CBC Gem", icon: "cbc-gem", wideImage: true }
+  { key: "cbcGem", displayName: "CBC Gem", icon: "cbc-gem", wideImage: true },
+  { key: "abcListen", displayName: "ABC listen", icon: "abc-listen", wideImage: false }
 ];
 
 const byKey = new Map<string, CatalogServiceDescriptor>(SERVICE_CATALOG.map((d) => [d.key, d]));
@@ -226,6 +227,10 @@ export function resolveServiceKey(url: URL): KnownServiceKey | string | undefine
   }
   if (host === "iview.abc.net.au" || host.endsWith(".iview.abc.net.au")) {
     return "abcIview";
+  }
+  // The host is shared with the rest of the ABC, so the path decides (RPP#2159).
+  if (host === "abc.net.au" && /^\/listen\/programs\//i.test(path)) {
+    return "abcListen";
   }
   if (host === "gem.cbc.ca" || host.endsWith(".gem.cbc.ca")) {
     return "cbcGem";
