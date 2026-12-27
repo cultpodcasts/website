@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { of, Subject, throwError } from 'rxjs';
@@ -11,7 +11,7 @@ import { SignedOutQueueService, SignedOutSubmission, SignedOutSubmissionList } f
 /** Website #825 (Api#353): the signed-out queue on /pending and "Promote to pending". */
 describe('SignedOutQueueComponent', () => {
   let fixture: ComponentFixture<SignedOutQueueComponent>;
-  let service: { list: ReturnType<typeof vi.fn>; promote: ReturnType<typeof vi.fn>; dismiss: ReturnType<typeof vi.fn> };
+  let service: Record<'list' | 'promote' | 'dismiss' | 'preview', ReturnType<typeof vi.fn>>;
   let dialogOpen: ReturnType<typeof vi.fn>;
   let confirmed: boolean;
   let launcher: { open: ReturnType<typeof vi.fn> };
@@ -48,13 +48,14 @@ describe('SignedOutQueueComponent', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
-    service = { list: vi.fn().mockReturnValue(page([row(2), row(1)])), promote: vi.fn(), dismiss: vi.fn() };
+    service = { list: vi.fn().mockReturnValue(page([row(2), row(1)])), promote: vi.fn(), dismiss: vi.fn(), preview: vi.fn() };
     confirmed = true;
     dialogOpen = vi.fn().mockImplementation(() => ({ afterClosed: () => of({ result: confirmed }) }));
     launcher = { open: vi.fn().mockResolvedValue({ result: 'closed' }) };
     snack = vi.fn();
     changed = vi.fn<() => void>();
     TestBed.configureTestingModule({
+      deferBlockBehavior: DeferBlockBehavior.Manual,
       imports: [SignedOutQueueComponent],
       providers: [
         provideZonelessChangeDetection(),
@@ -259,6 +260,80 @@ describe('SignedOutQueueComponent', () => {
     await settle();
     expect(q('[role="alert"]')).toBeNull();
     expect(ids()).toEqual([9]);
+  });
+
+  describe('business rule: a curator sees what each link is before deciding (#880)', () => {
+    const preview = (more: object = {}) => ({
+      outcome: 'NewItem', readable: true, title: 'Synthetic title', publisher: 'Synthetic publisher',
+      thumbnail: 'https://img.example.test/a.jpg', contentKind: 'Episode', submitWouldAddLink: false,
+      parent: { mode: 'New', kind: 'Podcast', name: 'Synthetic publisher' }, needsAnswers: ['language'], ...more
+    });
+
+    async function scrollIntoView() {
+      for (const block of await fixture.getDeferBlocks()) {
+        await block.render(DeferBlockState.Complete);
+      }
+      await settle();
+    }
+
+    it('says what Promote and Dismiss do, and how often a repeated link was sent', async () => {
+      service.list.mockReturnValue(page([{ ...row(1), count: 3, firstCreatedAt: '2026-12-01T09:00:00.000Z' }]));
+      await create();
+
+      expect(q('.signed-out__help')!.textContent).toContain('never adds it to an');
+      expect(rows()[0].textContent).toContain('Sent 3 times');
+      expect(service.preview).not.toHaveBeenCalled();
+    });
+
+    it('shows thumbnail, title, publisher and what Promote would do, looking once per link', async () => {
+      service.preview.mockReturnValue(of(preview()));
+      service.promote.mockReturnValue(answer({ outcome: 'AlreadyPromoted' }));
+      service.list.mockReturnValue(page([row(2)]));
+      await create();
+      await scrollIntoView();
+
+      const text = rows()[0].textContent!;
+      expect(rows()[0].querySelector('img')!.getAttribute('src')).toBe('https://img.example.test/a.jpg');
+      expect(text).toContain('Synthetic title');
+      expect(text).toContain('Synthetic publisher');
+      expect(text).toContain('Promote would add a new episode for review, with a new podcast “Synthetic publisher”.');
+      expect(text).toContain('You will be asked the language');
+
+      service.list.mockReturnValue(page([{ ...row(9, 'https://example.test/2'), count: 2 }]));
+      await promote();
+      await scrollIntoView();
+      expect(service.preview.mock.calls).toEqual([[2]]);
+    });
+
+    it('names the existing item and says Promote adds nothing to it', async () => {
+      service.preview.mockReturnValue(of(preview({
+        outcome: 'AlreadyInCatalogue', existing: { title: 'Stored', parentName: 'Show' }, submitWouldAddLink: true
+      })));
+      service.list.mockReturnValue(page([row(2)]));
+      await create();
+      await scrollIntoView();
+
+      expect(rows()[0].textContent).toContain('Already in the catalogue: “Stored” (Show). Promote adds nothing.');
+      expect(rows()[0].textContent).toContain('Promote does not');
+    });
+
+    it('says when the details could not be read, and looks again only when asked', async () => {
+      service.preview.mockReturnValue(fail(500));
+      service.list.mockReturnValue(page([row(2)]));
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      await create();
+      await scrollIntoView();
+
+      expect(rows()[0].textContent).toContain('Details could not be read.');
+      expect(service.preview).toHaveBeenCalledTimes(1);
+      service.preview.mockReturnValue(of(preview({ readable: false, outcome: 'Unknown', title: undefined, message: 'Page blocked.' })));
+      q('button.preview__retry')!.click();
+      await settle();
+
+      expect(service.preview).toHaveBeenCalledTimes(2);
+      expect(rows()[0].textContent).toContain('Page blocked.');
+      expect(rows()[0].textContent).toContain('What Promote would do is not known.');
+    });
   });
 
   describe('business rule: every signed-out link can be dismissed, after a confirm (#848)', () => {

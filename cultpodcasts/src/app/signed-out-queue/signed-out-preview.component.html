@@ -1,0 +1,22 @@
+@if (preview(); as item) {
+<div class="preview">
+  @if (item.thumbnail) {
+  <img class="preview__image" [src]="item.thumbnail" alt="" loading="lazy" referrerpolicy="no-referrer">
+  }
+  <div class="preview__text">
+    @if (item.title) { <p class="preview__title">{{ item.title }}</p> }
+    @if (item.publisher) { <p class="preview__publisher">{{ item.publisher }}</p> }
+    @if (!item.readable) {
+    <p class="preview__unreadable">Details could not be read.@if (item.message) { {{ item.message }} }</p>
+    }
+    @for (line of lines(); track line) { <p class="preview__line">{{ line }}</p> }
+  </div>
+</div>
+} @else if (state().state === 'failed') {
+<p class="preview__unreadable">
+  Details could not be read.
+  <button matButton="text" type="button" class="preview__retry" (click)="retry()">Look again</button>
+</p>
+} @else {
+<p class="preview__line" role="status">Looking at the link…</p>
+}
