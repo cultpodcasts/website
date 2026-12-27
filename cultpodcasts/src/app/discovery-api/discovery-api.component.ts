@@ -79,6 +79,8 @@ export class DiscoveryApiComponent implements AfterViewInit {
   results = signal<DiscoveryResult[] | undefined>(undefined);
   documentIds = signal<string[]>([]);
   selectedIds = signal<string[]>([]);
+  /** Results whose film question the curator hid; until the page is reloaded. */
+  readonly hiddenFilmQuestions = signal<ReadonlySet<string>>(new Set());
   /** Films picked per result, attached when the queue is saved (RPP #2058). */
   readonly filmChoices = signal<Record<string, DiscoveryFilmChoice>>({});
   /** Channels banned in this visit. A later load, including Hidden, is filtered with the same identity. */
@@ -547,6 +549,10 @@ export class DiscoveryApiComponent implements AfterViewInit {
       const result = results.find(item => item.id === id);
       return !result || !this.matchesBanned(result);
     }));
+  }
+
+  hideFilmQuestion(resultId: string) {
+    this.hiddenFilmQuestions.update(ids => new Set(ids).add(resultId));
   }
 
   /** "Add to this film": selects the card, so Save submits it with that film. Nothing is written yet. */

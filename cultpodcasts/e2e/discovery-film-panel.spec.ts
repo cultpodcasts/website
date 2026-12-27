@@ -79,7 +79,7 @@ test.describe("discovery film panel", () => {
 		const sink = await fakeApi(page, true);
 		await page.goto("/discovery");
 		await page.getByRole("button", { name: "Add to this film: Synthetic Film" }).click();
-		await expect(page.getByText("Will be added to “Synthetic Film” when you Save.")).toBeVisible();
+		await expect(page.getByText("Will be added to “Synthetic Film” when you Save. Only your Save includes this choice.")).toBeVisible();
 		await expect(page.locator("discovery-item mat-card.selected")).toHaveCount(1);
 		expect(sink.saves).toEqual([]);
 

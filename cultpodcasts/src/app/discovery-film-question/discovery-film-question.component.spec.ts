@@ -12,6 +12,7 @@ describe('DiscoveryFilmQuestionComponent (website#887)', () => {
   let getDiscoveryFilmCandidates: ReturnType<typeof vi.fn>;
   let fixture: ComponentFixture<DiscoveryFilmQuestionComponent>;
   let picked: unknown[];
+  let dismissals: number;
   const element = () => fixture.nativeElement as HTMLElement;
   const button = (text: string) =>
     [...element().querySelectorAll('button')].find(b => b.textContent!.trim() === text) as HTMLButtonElement;
@@ -23,10 +24,13 @@ describe('DiscoveryFilmQuestionComponent (website#887)', () => {
     }
   }
 
-  async function create() {
+  async function create(dismissed = false) {
     fixture = TestBed.createComponent(DiscoveryFilmQuestionComponent);
     fixture.componentRef.setInput('result', result);
+    fixture.componentRef.setInput('dismissed', dismissed);
     picked = [];
+    dismissals = 0;
+    fixture.componentInstance.dismiss.subscribe(() => dismissals++);
     fixture.componentInstance.picked.subscribe(x => picked.push(x));
     await settle();
   }
@@ -68,13 +72,28 @@ describe('DiscoveryFilmQuestionComponent (website#887)', () => {
     expect(element().textContent!.trim()).toBe('');
   });
 
+  it('asks the page to hide it, and stays hidden when rebuilt', async () => {
+    await create();
+    button('Hide for now').click();
+    expect(dismissals).toBe(1);
+    fixture.componentRef.setInput('dismissed', true);
+    await settle();
+    expect(element().textContent!.trim()).toBe('');
+
+    getDiscoveryFilmCandidates.mockClear();
+    await create(true);
+    expect(element().textContent!.trim()).toBe('');
+    expect(getDiscoveryFilmCandidates).not.toHaveBeenCalled();
+  });
+
   it('shows the pick as waiting for Save, with Undo, in place of the results', async () => {
     await create();
     const undone = vi.fn();
     fixture.componentInstance.undone.subscribe(undone);
     fixture.componentRef.setInput('choice', { id: 'film-1', name: 'Manic', wasSelected: false });
     await settle();
-    expect(element().textContent).toContain('Will be added to “Manic” when you Save.');
+    expect(element().textContent).toContain('Will be added to “Manic” when you Save. Only your Save includes this choice.');
+    expect(button('Hide for now')).toBeUndefined();
     expect(button('Add to this film')).toBeUndefined();
     button('Undo').click();
     expect(undone).toHaveBeenCalled();

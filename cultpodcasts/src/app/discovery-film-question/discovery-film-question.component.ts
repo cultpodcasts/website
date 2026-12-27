@@ -25,18 +25,24 @@ export class DiscoveryFilmQuestionComponent extends FilmQuestionBase implements 
   readonly choice = input<DiscoveryFilmChoice | null | undefined>(null);
   readonly picked = output<FilmCandidateDto>();
   readonly undone = output<void>();
+  /** Held by the page, so a card that is rebuilt (a filter change) stays hidden. */
+  readonly dismissed = input(false);
+  readonly dismiss = output<void>();
 
   readonly canCreate = false;
   private readonly curation = inject(CurationSubmitService);
   private readonly carriesFilms = signal(false);
 
   async ngOnInit(): Promise<void> {
+    if (this.dismissed() && !this.choice()) {
+      return;
+    }
     this.query.set(this.ownTitle());
     await this.search();
   }
 
   visible(): boolean {
-    return this.carriesFilms() || !!this.choice();
+    return !!this.choice() || (this.carriesFilms() && !this.dismissed());
   }
 
   about(): FilmQuestionSubject | null {
@@ -48,8 +54,7 @@ export class DiscoveryFilmQuestionComponent extends FilmQuestionBase implements 
   }
 
   hide(): void {
-    this.version++;
-    this.carriesFilms.set(false);
+    this.dismiss.emit();
   }
 
   move(film?: FilmCandidateDto): void {

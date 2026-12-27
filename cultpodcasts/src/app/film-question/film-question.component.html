@@ -2,11 +2,13 @@
 <section class="film-question" [attr.aria-labelledby]="headingId">
   <div class="film-question__head">
     <h2 [id]="headingId">Is this a film?</h2>
+    @if (!chosen()) {
     <button type="button" matButton="text" (click)="hide()">Hide for now</button>
+    }
   </div>
 
   @if (chosen(); as film) {
-  <p class="film-question__chosen" role="status">Will be added to “{{ film.name }}” when you Save.</p>
+  <p class="film-question__chosen" role="status">Will be added to “{{ film.name }}” when you Save. Only your Save includes this choice.</p>
   <button type="button" matButton="outlined" class="film-question__undo" (click)="undo()">Undo</button>
   } @else {
   @if (about(); as item) {
