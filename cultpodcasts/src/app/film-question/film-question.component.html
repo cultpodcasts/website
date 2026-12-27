@@ -36,7 +36,7 @@
   @if (state() === 'done') {
   <ul class="film-question__results">
     @for (film of shown(); track film.id) {
-    <li class="film-item film-result">
+    <li class="film-item film-result" [class.film-result--open]="total() === 1">
       @if (film.image) { <img class="film-item__image" [src]="film.image" alt="" loading="lazy"> }
       <div class="film-item__text">
         @if (film.match === 'weak') { <p class="film-item__label">Weak match</p> }
@@ -44,7 +44,7 @@
         <p class="film-item__meta">{{ film.year }} · {{ runtime(film.duration) }}</p>
         @if (subjects(film); as list) { <p class="film-item__meta">{{ list }}</p> }
         <p class="film-item__description">{{ film.description }}</p>
-        <button type="button" matButton="outlined" [attr.aria-label]="'Add to this film: ' + film.name"
+        <button type="button" [matButton]="total() === 1 ? 'filled' : 'outlined'" [attr.aria-label]="'Add to this film: ' + film.name"
           (click)="move(film)">Add to this film</button>
       </div>
     </li>
