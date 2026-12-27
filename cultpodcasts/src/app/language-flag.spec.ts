@@ -29,6 +29,19 @@ describe('language-flag', () => {
     expect(languageFlagBadge('mr')?.flag).toBe('🇮🇳');
   });
 
+  it('maps Malayalam, with or without a region, to India', () => {
+    // Arrange
+    const codes = ['ml', 'ml-IN'];
+
+    // Act
+    const badges = codes.map(code => languageFlagBadge(code));
+
+    // Assert
+    expect(badges.map(b => b?.flag)).toEqual(['🇮🇳', '🇮🇳']);
+    expect(badges.map(b => b?.isCode)).toEqual([false, false]);
+    expect(badges[0]?.label).toContain('Malayalam');
+  });
+
   it('shows uppercase ISO codes for Punjabi and Yiddish (no country flag)', () => {
     const punjabi = languageFlagBadge('pa');
     expect(punjabi?.flag).toBe('PA');

@@ -79,6 +79,7 @@ const LANGUAGE_FLAG_BY_CODE: Record<string, string> = {
   // South Asia (India / Sri Lanka — no dedicated Punjab Unicode flag)
   te: '🇮🇳',
   mr: '🇮🇳',
+  ml: '🇮🇳',
   si: '🇱🇰',
 
   // Baltic / Balkans
