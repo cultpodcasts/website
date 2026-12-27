@@ -41,6 +41,8 @@ const zdf = /^(?:https?:)?\/\/(?:www\.)?zdf\.de\/(?:(?:video|play)\/)?[a-z0-9\-]
 const ard = /^(?:https?:)?\/\/(?:www\.)?ardmediathek\.de\/(?:video(?:\/[^/\s?#]+){1,4}|serie\/[^/\s?#]+(?:\/[^/\s?#]+)+|sendung\/[^/\s?#]+\/[^/\s?#]+)\/?(?:[?#]|$)/;
 const canalPlus = /^(?:https?:)?\/\/(?:www\.)?canalplus\.com\/(?:[a-z]{2}\/)?(?:series|cinema|documentaires|emissions|sport|kids|films?)\/[^/\s?#]+\/h\/\d+(?:_\d+)?(?:\/[^/\s?#]+)*\/?(?:[?#]|$)/;
 const abcIview = /^(?:https?:)?\/\/(?:www\.)?iview\.abc\.net\.au\/(?:video|show)\/[^/\s?#]+\/?(?:[?#]|$)/;
+/** ABC listen episode page, /listen/programs/{show}/{slug}/{id}: keep in sync with RPP `AbcListenUrlMatcher`. */
+const abcListen = /^(?:https?:)?\/\/(?:www\.)?abc\.net\.au\/listen\/programs\/[^/\s?#]+\/[^/\s?#]+\/\d+\/?(?:[?#]|$)/i;
 /**
  * CBC Gem app-shell first segments that are never catalogue slugs.
  * Keep in sync with RPP `CbcGemUrlMatcher.NonCatalogueSegments`
@@ -98,6 +100,7 @@ const patterns: { regex: RegExp; useFullInput: boolean; kind: SubmittablePodcast
   { regex: canalPlus, useFullInput: true, kind: 'streaming' },
   { regex: abcIview, useFullInput: true, kind: 'streaming' },
   { regex: cbcGem, useFullInput: true, kind: 'streaming' },
+  { regex: abcListen, useFullInput: true, kind: 'streaming' },
 ];
 
 export function isSubmittablePodcastUrl(input: string): boolean {
