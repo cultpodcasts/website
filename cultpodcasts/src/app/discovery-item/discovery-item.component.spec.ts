@@ -27,6 +27,24 @@ describe('DiscoveryItemComponent subject reasons', () => {
     fixture = TestBed.createComponent(DiscoveryItemComponent);
   });
 
+it('shows markdown in descriptions as formatting, and following its link is not a pick (RPP #2214)', async () => {
+    fixture.componentRef.setInput('result', result({
+      episodeDescription: 'A **bold** claim, [read](https://example.com/x). <img src="x" onerror="alert(1)">'
+    }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const description = (fixture.nativeElement as HTMLElement).querySelector('.resultdescription')!;
+    expect(description.querySelector('strong')!.textContent).toBe('bold');
+    expect(description.textContent).not.toContain('**');
+    expect(description.innerHTML).not.toContain('onerror');
+    const picks: unknown[] = [];
+    fixture.componentInstance.changeState.subscribe(change => picks.push(change));
+    const link = description.querySelector('a')!;
+    link.addEventListener('click', event => event.preventDefault());
+    link.click();
+    expect(picks).toEqual([]);
+  });
+
   function result(overrides: Partial<DiscoveryResult>): DiscoveryResult {
     return {
       id: 'b6f1c2d4-0000-4000-8000-000000000001',
