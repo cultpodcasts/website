@@ -85,14 +85,21 @@ export class DiscoverySubmitComponent {
       const endpoint = new URL("/discovery-curation", environment.api).toString();
       this.isSending.set(true);
       let languageDecisions: Record<string, UnsupportedLanguageAnswer> | undefined;
+      // A film picked in the queue is a kind decision made up front (RPP #2058), so the server does not ask it again.
       let kindDecisions: Record<string, 'select' | 'continue'> | undefined;
       let selectedKindKeys: Record<string, string> | undefined;
+      const films = Object.entries(data.filmIds ?? {}).filter(([resultId]) => data.resultIds.includes(resultId));
+      if (films.length > 0) {
+        kindDecisions = Object.fromEntries(films.map(([resultId]) => [resultId, 'select' as const]));
+        selectedKindKeys = Object.fromEntries(films.map(([resultId, filmId]) => [resultId, `catalogue:film:${filmId}`]));
+      }
+      const filmFields = kindDecisions ? { kindDecisions, selectedKindKeys } : {};
       let identityDecisions: Record<string, 'select' | 'continue'> | undefined;
       let selectedIdentityKeys: Record<string, string> | undefined;
       var resp = await firstValueFrom<HttpResponse<SubmitDiscoveryResponse | DiscoverySubmissionHeld>>(
         this.http.post<SubmitDiscoveryResponse | DiscoverySubmissionHeld>(
           endpoint,
-          { ids: data.documentIds, resultIds, ...suggestions },
+          { ids: data.documentIds, resultIds, ...filmFields, ...suggestions },
           { headers: headers, observe: "response" }
         ));
       if (resp.status === 200) {
@@ -109,7 +116,7 @@ export class DiscoverySubmitComponent {
           resp = await firstValueFrom<HttpResponse<SubmitDiscoveryResponse | DiscoverySubmissionHeld>>(
             this.http.post<SubmitDiscoveryResponse | DiscoverySubmissionHeld>(
               endpoint,
-              { ids: data.documentIds, resultIds, languageDecisions, ...suggestions },
+              { ids: data.documentIds, resultIds, languageDecisions, ...filmFields, ...suggestions },
               { headers: headers, observe: "response" }
             ));
         }
@@ -124,8 +131,8 @@ export class DiscoverySubmitComponent {
             this.isSending.set(false);
             return;
           }
-          kindDecisions = kind.kindDecisions;
-          selectedKindKeys = kind.selectedKindKeys;
+          kindDecisions = { ...kindDecisions, ...kind.kindDecisions };
+          selectedKindKeys = { ...selectedKindKeys, ...kind.selectedKindKeys };
           resp = await firstValueFrom<HttpResponse<SubmitDiscoveryResponse | DiscoverySubmissionHeld>>(
             this.http.post<SubmitDiscoveryResponse | DiscoverySubmissionHeld>(
               endpoint,
