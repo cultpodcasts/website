@@ -38,12 +38,21 @@ export function socialRetractFailureMessage(
   return null;
 }
 
+/**
+ * True when the 202 of an edit says it changed nothing (RPP#1937 D10). The property is left out otherwise, and is not in
+ * the published contracts yet.
+ */
+export function serverSaidNothingChanged(response?: object | null): boolean {
+  return (response as { noChange?: unknown } | null | undefined)?.noChange === true;
+}
+
 /** Review / bookmarks snack after Edit Episode closes. */
 export function episodeEditResultMessage(
   result: EditEpisodeDialogResponse | null | undefined
 ): string | null {
   if (result?.updated) {
-    return socialRetractFailureMessage(result.response) ?? 'Episode updated';
+    return socialRetractFailureMessage(result.response)
+      ?? (serverSaidNothingChanged(result.response) ? 'Nothing changed' : 'Episode updated');
   }
   if (result?.noChange) {
     return 'No change';

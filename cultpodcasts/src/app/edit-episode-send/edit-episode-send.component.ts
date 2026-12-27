@@ -29,7 +29,7 @@ export class EditEpisodeSendComponent {
   public submit(podcastId: string, episodeId: string, changes: EpisodePost) {
     this.curationSubmit.patchEpisode(podcastId, episodeId, changes).subscribe({
       next: resp => {
-        this.dialogRef.close({ updated: true, response: resp });
+        this.dialogRef.close({ updated: true, response: resp.body });
       },
       error: e => {
         this.isSending.set(false);
