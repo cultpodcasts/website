@@ -298,6 +298,19 @@ export class CurationSubmitService {
     return this.http.get<FilmCandidatesResponse>(url.toString(), { context: this.curateContext() });
   }
 
+  /**
+   * Curator GET of existing films ranked for one discovery result (RPP #2058); `carriesFilms` says whether to ask.
+   * 404 when the result is not in the queue, and until the route is deployed.
+   */
+  getDiscoveryFilmCandidates(resultId: string, q: string | null, limit: number) {
+    const url = new URL(`/discovery-curation/${encodeURIComponent(resultId)}/film-candidates`, environment.api);
+    if (q) {
+      url.searchParams.set('q', q);
+    }
+    url.searchParams.set('limit', String(limit));
+    return this.http.get<FilmCandidatesResponse>(url.toString(), { context: this.curateContext() });
+  }
+
   /** Curator GET of a film by guid: publisher fields (name, publisher, …), playable fields and IMDb. */
   getFilm(filmId: string) {
     const url = new URL(`/film/${encodeURIComponent(filmId)}`, environment.api).toString();

@@ -1,20 +1,26 @@
-@if (podcastId()) {
-<section class="film-question" aria-labelledby="film-question-heading">
+@if (visible()) {
+<section class="film-question" [attr.aria-labelledby]="headingId">
   <div class="film-question__head">
-    <h2 id="film-question-heading">Is this a film?</h2>
+    <h2 [id]="headingId">Is this a film?</h2>
     <button type="button" matButton="text" (click)="hide()">Hide for now</button>
   </div>
 
+  @if (chosen(); as film) {
+  <p class="film-question__chosen" role="status">Will be added to “{{ film.name }}” when you Save.</p>
+  <button type="button" matButton="outlined" class="film-question__undo" (click)="undo()">Undo</button>
+  } @else {
+  @if (about(); as item) {
   <div class="film-item film-question__episode">
-    @if (image(episode()); as src) { <img class="film-item__image" [src]="src" alt="" loading="lazy"> }
+    @if (item.image) { <img class="film-item__image" [src]="item.image" alt="" loading="lazy"> }
     <div class="film-item__text">
       <p class="film-item__label">This episode</p>
-      <p class="film-item__title">{{ episode().episodeTitle }}</p>
-      <p class="film-item__meta">{{ year(episode()) }} · {{ runtime(episode().duration) }}</p>
-      @if (subjects(episode()); as list) { <p class="film-item__meta">{{ list }}</p> }
-      <p class="film-item__description">{{ episode().episodeDescription }}</p>
+      <p class="film-item__title">{{ item.title }}</p>
+      <p class="film-item__meta">{{ item.meta }}</p>
+      @if (item.subjects) { <p class="film-item__meta">{{ item.subjects }}</p> }
+      <p class="film-item__description">{{ item.description }}</p>
     </div>
   </div>
+  }
 
   <form class="film-question__search" (submit)="$event.preventDefault(); search()">
     <mat-form-field class="film-question__field" subscriptSizing="dynamic">
@@ -29,7 +35,7 @@
     @switch (state()) {
     @case ('searching') { Searching films… }
     @case ('failed') { The film search failed. Press Search to try again. }
-    @default { @if (total() === 0) { No film found. Try another name, or create a new film. } }
+    @default { @if (total() === 0) { No film found. Try another name{{ canCreate ? ', or create a new film' : '' }}. } }
     }
   </p>
 
@@ -60,6 +66,9 @@
   }
   }
 
+  @if (canCreate) {
   <button type="button" matButton="outlined" class="film-question__create" (click)="move()">Create a new film</button>
+  }
+  }
 </section>
 }

@@ -1,5 +1,5 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, PLATFORM_ID, ViewChild, effect, inject, signal } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, PLATFORM_ID, ViewChild, effect, inject, signal, untracked } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { Subject, firstValueFrom } from 'rxjs';
@@ -8,6 +8,9 @@ import { DiscoveryResults } from '../discovery-results.interface';
 import { DiscoveryResult } from "../discovery-result.interface";
 import { MatDialog } from '@angular/material/dialog';
 import { DiscoverySubmitComponent } from '../discovery-submit/discovery-submit.component';
+import type { FilmCandidateDto } from '@cultpodcasts/contracts';
+import { DiscoveryFilmChoice } from '../discovery-film-choice.interface';
+import { DiscoveryFilmQuestionComponent } from '../discovery-film-question/discovery-film-question.component';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ConfirmComponent } from '../confirm/confirm.component';
 import { SubmitDiscoveryState } from '../submit-discovery-state.interface';
@@ -56,6 +59,7 @@ function sameIdSet(a: string[], b: string[]): boolean {
   imports: [
     MatProgressBarModule,
     DiscoveryItemComponent,
+    DiscoveryFilmQuestionComponent,
     DiscoveryIdentityHoldsComponent,
     DiscoverySuggestionDraftsComponent,
     MatButtonToggleModule,
@@ -75,6 +79,8 @@ export class DiscoveryApiComponent implements AfterViewInit {
   results = signal<DiscoveryResult[] | undefined>(undefined);
   documentIds = signal<string[]>([]);
   selectedIds = signal<string[]>([]);
+  /** Films picked per result, attached when the queue is saved (RPP #2058). */
+  readonly filmChoices = signal<Record<string, DiscoveryFilmChoice>>({});
   /** Channels banned in this visit. A later load, including Hidden, is filtered with the same identity. */
   private readonly bannedChannels = signal<BannedChannel[]>([]);
   hiddenCount = signal<number>(0);
@@ -104,6 +110,9 @@ export class DiscoveryApiComponent implements AfterViewInit {
   /** `curate:supervised`: Save is held for review and may carry subject suggestions (website #822). */
   protected readonly isSupervisedCurator = () => this.roles().includes(SUPERVISED_CURATOR_ROLE);
   private readonly suggestionDrafts = inject(SuggestionDraftStore);
+  /** A supervised curator's Save is held without kind decisions, so a film pick there would be lost. */
+  protected readonly canAskFilms = () => environment.catalogueParentCuration.edit
+    && this.roles().includes('Curator') && !this.isSupervisedCurator();
   protected readonly canSeeSubmissions = () => canSeeSubmissions(this.roles());
   protected readonly pendingDocumentCount = () => this.session.snapshot()?.pendingDocumentIds.length ?? 0;
 
@@ -129,6 +138,14 @@ export class DiscoveryApiComponent implements AfterViewInit {
       this.snapOffsetObserver = undefined;
       toggleCuratorSnapClass(false);
       this.session.disconnect();
+    });
+    // A pick belongs to a selected card: unselecting it (here or in a shared session) drops the pick.
+    effect(() => {
+      const selected = this.selectedIds();
+      untracked(() => this.filmChoices.update(choices => {
+        const kept = Object.entries(choices).filter(([id]) => selected.includes(id));
+        return kept.length === Object.keys(choices).length ? choices : Object.fromEntries(kept);
+      }));
     });
     // Optimistic UI is local authority while votes are in flight; session snapshot
     // applies only when rev advances past lastAppliedSessionRev and no pending ids.
@@ -339,6 +356,7 @@ export class DiscoveryApiComponent implements AfterViewInit {
     const subjectSuggestions = this.isSupervisedCurator()
       ? this.suggestionDrafts.payload(this.suggestibleResultIds())
       : [];
+    const filmIds = Object.fromEntries(Object.entries(this.filmChoices()).map(([id, film]) => [id, film.id]));
     const dialog = this.dialog
       .open<DiscoverySubmitComponent, any, SubmitDiscoveryState>(DiscoverySubmitComponent, { disableClose: true, autoFocus: true });
     dialog
@@ -472,6 +490,7 @@ export class DiscoveryApiComponent implements AfterViewInit {
     await dialog.componentInstance.submit({
       documentIds: this.documentIds(),
       resultIds: submittedResultIds,
+      ...(Object.keys(filmIds).length > 0 ? { filmIds } : {}),
       ...(subjectSuggestions.length ? { subjectSuggestions } : {})
     });
   }
@@ -528,6 +547,23 @@ export class DiscoveryApiComponent implements AfterViewInit {
       const result = results.find(item => item.id === id);
       return !result || !this.matchesBanned(result);
     }));
+  }
+
+  /** "Add to this film": selects the card, so Save submits it with that film. Nothing is written yet. */
+  chooseFilm(resultId: string, film: FilmCandidateDto) {
+    const wasSelected = this.selectedIds().includes(resultId);
+    if (!wasSelected) {
+      this.handleEvent({ id: resultId, selected: true });
+    }
+    this.filmChoices.update(choices => ({ ...choices, [resultId]: { id: film.id, name: film.name, wasSelected } }));
+  }
+
+  undoFilm(resultId: string) {
+    const choice = this.filmChoices()[resultId];
+    this.filmChoices.update(({ [resultId]: _dropped, ...rest }) => rest);
+    if (choice && !choice.wasSelected) {
+      this.handleEvent({ id: resultId, selected: false });
+    }
   }
 
   handleEvent($event: { id: string; selected: boolean; }) {
