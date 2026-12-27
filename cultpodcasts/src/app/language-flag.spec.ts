@@ -42,12 +42,21 @@ describe('language-flag', () => {
     expect(badges[0]?.label).toContain('Malayalam');
   });
 
-  it('shows uppercase ISO codes for Punjabi and Yiddish (no country flag)', () => {
-    const punjabi = languageFlagBadge('pa');
-    expect(punjabi?.flag).toBe('PA');
-    expect(punjabi?.isCode).toBe(true);
-    expect(punjabi?.label).toContain('Punjabi');
+  it('maps Punjabi to India and Tigrinya to Eritrea', () => {
+    // Arrange
+    const codes = ['pa', 'ti'];
 
+    // Act
+    const badges = codes.map(code => languageFlagBadge(code));
+
+    // Assert
+    expect(badges.map(b => b?.flag)).toEqual(['🇮🇳', '🇪🇷']);
+    expect(badges.map(b => b?.isCode)).toEqual([false, false]);
+    expect(badges[0]?.label).toContain('Punjabi');
+    expect(badges[1]?.label).toBe('Tigrinya (ትግርኛ)');
+  });
+
+  it('shows the uppercase ISO code and name for Yiddish (no country flag)', () => {
     const yiddish = languageFlagBadge('yi');
     expect(yiddish?.flag).toBe('YI');
     expect(yiddish?.isCode).toBe(true);
@@ -77,19 +86,6 @@ describe('language-flag', () => {
     expect(badge?.flag).toBe('🇰🇪');
     expect(badge?.isCode).toBe(false);
     expect(badge?.label).toBe('Kikuyu (Gikuyu)');
-  });
-
-  it('labels a language without a country flag by name, not just its code', () => {
-    // Arrange
-    const code = 'ti';
-
-    // Act
-    const badge = languageFlagBadge(code);
-
-    // Assert
-    expect(badge?.flag).toBe('TI');
-    expect(badge?.isCode).toBe(true);
-    expect(badge?.label).toBe('Tigrinya (ትግርኛ)');
   });
 
   it('labels the badge in the viewer language', () => {
