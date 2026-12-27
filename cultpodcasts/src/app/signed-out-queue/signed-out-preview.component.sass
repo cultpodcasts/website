@@ -1,0 +1,26 @@
+.preview
+  display: flex
+  flex-wrap: wrap
+  gap: 12px
+
+.preview__image
+  width: 112px
+  height: 63px
+  flex: none
+  object-fit: cover
+  border-radius: 6px
+
+.preview__text
+  flex: 1 1 200px
+  min-width: 0
+  overflow-wrap: anywhere
+
+p
+  margin: 2px 0
+
+.preview__title
+  font-weight: 600
+
+.preview__publisher, .preview__line, .preview__unreadable
+  color: var(--mat-sys-on-surface-variant, inherit)
+  font-size: 14px
