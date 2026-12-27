@@ -101,6 +101,27 @@ describe('attachedEpisodeRedirectPath', () => {
     expect(await run(fetchShort)).toBeNull();
   });
 
+  it('follows a merged episode to the podcast page of the episode it was merged into, keeping the query string (website #896)', async () => {
+    const merged = shortKey(episodeIds[1]);
+    const path = `/podcast/New%20Show/${merged}`;
+    const { fetchShort } = stub({ [key]: { status: 302, location: `https://cultpodcasts.com${path}` } });
+    expect(await run(fetchShort, key, '?utm=x')).toBe(`${path}?utm=x`);
+  });
+
+  it('accepts only a short-id podcast episode page other than the one asked for', async () => {
+    const other = shortKey(episodeIds[1]);
+    for (const location of [
+      `https://cultpodcasts.com/podcast/New%20Show/${key}`,
+      `https://cultpodcasts.com/podcast/New%20Show/${episodeIds[0]}`,
+      'https://cultpodcasts.com/podcast/New%20Show',
+      `https://cultpodcasts.com/podcast/New%20Show/${other}/extra`,
+      `https://evil.example/podcast/New%20Show/${other}`
+    ]) {
+      const { fetchShort } = stub({ [key]: { status: 302, location } });
+      expect(await run(fetchShort), location).toBeNull();
+    }
+  });
+
   it('does not redirect to an external URL (YouTube / Spotify / other host)', async () => {
     for (const location of [
       'https://www.youtube.com/watch?v=abc',

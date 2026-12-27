@@ -7,8 +7,12 @@
  * (a 200 soft 404). The shortener key IS the page's short id (the unprefixed 22-char id), so asking the shortener
  * where that key now points, without following it, yields the target page.
  *
- * Only a same-site /film|/tv|/news item path is ever returned: a live episode's record points at its own
- * `/podcast/...` page (a loop) or a platform URL, and a record is data that must never become an open redirect.
+ * A merged episode (website #896, RPP #1921) is re-pointed the same way, at `/podcast/{name}/{short id}` of the
+ * episode it was merged into.
+ *
+ * Only a same-site item path is ever returned: /film, /tv, /news, or a /podcast episode page with another short id.
+ * A live episode's record points at its own `/podcast/...` page (a loop) or a platform URL, and a record is data
+ * that must never become an open redirect.
  * Every failure is "no redirect" (the unchanged page).
  */
 
@@ -38,7 +42,7 @@ const targetRoots = new Set(["film", "tv", "news"]);
 const defaultTimeoutMs = 1500;
 
 /**
- * The site path (`/film|tv|news/...` plus the old link's query string) the short link of `shortId` now redirects to,
+ * The site path (`/film|tv|news|podcast/...` plus the old link's query string) the short link of `shortId` now redirects to,
  * or null: invalid id, no record, an error, a timeout, a non-redirect, an external or non-item Location.
  */
 export async function attachedEpisodeRedirectPath(
@@ -50,7 +54,7 @@ export async function attachedEpisodeRedirectPath(
     return null;
   }
   const location = await readLocation(`${options.shortener}/${shortId}`, options);
-  const path = location ? sitePath(location, options) : null;
+  const path = location ? sitePath(location, shortId, options) : null;
   return path ? path + search : null;
 }
 
@@ -75,8 +79,8 @@ async function readLocation(url: string, options: AttachedEpisodeRedirectOptions
   }
 }
 
-/** The encoded `/film|tv|news/{parent}/{id}[/...]` path of a same-site Location, else null. */
-function sitePath(location: string, options: AttachedEpisodeRedirectOptions): string | null {
+/** The encoded item path of a same-site Location that is not the page asked for, else null. */
+function sitePath(location: string, shortId: string, options: AttachedEpisodeRedirectOptions): string | null {
   let parsed: URL;
   try {
     if (location.startsWith("/") && !location.startsWith("//") && !location.includes("\\")) {
@@ -93,11 +97,20 @@ function sitePath(location: string, options: AttachedEpisodeRedirectOptions): st
   }
   const segments = parsed.pathname.split("/").slice(1);
   const [root, ...rest] = segments;
-  // An item page has a parent segment and an id; a hub, the root or any other path is not an attach target.
-  if (!targetRoots.has(root) || rest.length < 2 || segments.some(segment => !segment || isDotSegment(segment))) {
+  // An item page has a parent segment and an id; a hub, the root or any other path is not a target.
+  const isItem = targetRoots.has(root) ? rest.length >= 2 : root === "podcast" && isOtherEpisode(rest, shortId);
+  if (!isItem || segments.some(segment => !segment || isDotSegment(segment))) {
     return null;
   }
   return parsed.pathname;
+}
+
+/**
+ * `{name}/{short id}` of another episode. A live episode's own record ends in its GUID, and the same short id is the
+ * page asked for: both would loop.
+ */
+function isOtherEpisode(rest: string[], shortId: string): boolean {
+  return rest.length === 2 && shortIdPattern.test(rest[1]) && rest[1] !== shortId;
 }
 
 function isDotSegment(segment: string): boolean {

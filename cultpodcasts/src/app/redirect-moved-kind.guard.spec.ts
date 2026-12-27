@@ -437,6 +437,19 @@ describe("redirectMovedKind", () => {
       expect(responseInit.headers.get("Cache-Control")).toBe("public, max-age=300");
     });
 
+    it("301s a merged episode's old page to the episode it was merged into (website #896)", async () => {
+      const path = `/podcast/New%20Show/${guids.toBase64("0a1b2c3d-1111-4222-8333-444455556666")}`;
+      for (const old of [shortId, id]) {
+        const responseInit = server();
+        const { result } = await run(undefined, `/podcast/New%20Show/${old}`, responseInit, {
+          query: old, podcastName: "New Show", shortFetch: redirecting(`https://cultpodcasts.com${path}`).fn
+        });
+        expect((result as UrlTree).toString()).toBe(path);
+        expect(responseInit.status).toBe(301);
+        expect(responseInit.headers.get("Cache-Control")).toBe("public, max-age=300");
+      }
+    });
+
     it("goes straight to the target (one hop) for the full GUID form of an attached episode", async () => {
       const responseInit = server();
       const { result } = await run(undefined, `/podcast/Old%20Show/${id}`, responseInit, { shortFetch: redirecting(film).fn });
@@ -458,7 +471,7 @@ describe("redirectMovedKind", () => {
         async () => ({ status: 404, headers: { get: () => null } }),
         async () => { throw new Error("network"); },
         redirecting("https://www.youtube.com/watch?v=abc").fn,
-        redirecting("https://cultpodcasts.com/podcast/Old%20Show/${shortId}").fn,
+        redirecting(`https://cultpodcasts.com/podcast/Old%20Show/${shortId}`).fn,
       ] as ShortLinkFetch[]) {
         const responseInit = server();
         const { result } = await run(undefined, `/podcast/Old%20Show/${shortId}`, responseInit, { shortFetch });
