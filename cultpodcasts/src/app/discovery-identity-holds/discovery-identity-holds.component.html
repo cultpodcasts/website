@@ -28,7 +28,7 @@
             · held {{ hold.createdUtc | date:'d MMM yyyy H:mm' }}
           </p>
           <app-podcast-candidate-picker [candidates]="candidatesOf(hold)" [selectedId]="chosen()[hold.id]"
-            label="Choose podcast" [disabled]="busyHoldId() === hold.id" (picked)="choose(hold, $event.id)" />
+            label="Choose podcast" [selectOnArrow]="true" [disabled]="busyHoldId() === hold.id" (picked)="choose(hold, $event.id)" />
           <div class="identity-hold__actions">
             @if (canResolve()) {
             <button type="button" mat-flat-button class="identity-hold__resolve"

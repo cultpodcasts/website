@@ -1,9 +1,10 @@
-<ul class="candidate-picker__list" role="radiogroup" [attr.aria-label]="label()">
+<ul class="candidate-picker__list" role="radiogroup" [attr.aria-label]="label()" (focusout)="onFocusout($event)">
   @for (candidate of candidates(); track candidate.id) {
   <li class="candidate-picker__item">
     <button type="button" class="candidate-picker__pick" role="radio" [attr.aria-checked]="candidate.id === selectedId()"
       [class.candidate-picker__pick--selected]="candidate.id === selectedId()" [disabled]="disabled()"
-      [attr.data-podcast-id]="candidate.id" (click)="pick(candidate)">
+      [attr.data-podcast-id]="candidate.id" (click)="pick(candidate)"
+      [attr.tabindex]="candidate.id === tabStopId() ? 0 : -1" (keydown)="onKeydown($event, $index)">
       <span class="candidate-picker__title">{{ displayCatalogName(candidate.name ?? fallbackName()) }}</span>
       <span class="candidate-picker__meta">id: {{ candidate.id }}</span>
       @if (hasDetails(candidate)) {
