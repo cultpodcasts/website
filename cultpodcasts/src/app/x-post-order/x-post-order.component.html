@@ -39,8 +39,17 @@
     <li class="order-row" [attr.data-id]="entry.id" [class.is-rejected]="isRejected(entry)" [class.below-limit]="i >= limit" cdkDrag cdkDragLockAxis="y">
       <mat-icon class="material-symbols-outlined drag-handle" cdkDragHandle aria-hidden="true">drag_indicator</mat-icon>
       <span class="rank">{{ i + 1 }}</span>
+      @if (hit(entry); as found) {
+      @if (imageUrl(found); as image) {
+      <img class="thumb" [src]="image.toString()" alt="" loading="lazy">
+      }
+      }
       <span class="item">
+        @if (page(entry); as link) {
+        <a class="item-title" [routerLink]="link">{{ entry.title }}</a>
+        } @else {
         <span class="item-title">{{ entry.title }}</span>
+        }
         <span class="item-meta">{{ entry.parentName }} · {{ entry.kind }} · {{ ukDateTime(entry.release) }}</span>
       </span>
       @if (entry.reason === 'Hero') {
@@ -50,6 +59,19 @@
       <span class="chip budget" [class.over]="!entry.fitsTodaysBudget">{{ entry.fitsTodaysBudget ? 'Fits today’s budget' : 'Over today’s budget' }}</span>
       }
       <span class="row-actions">
+        <button matIconButton type="button" class="details-toggle" [attr.aria-label]="'Details of ' + entry.title"
+          [attr.aria-expanded]="isOpen(entry)" (click)="toggleDetails(entry)">
+          <mat-icon class="material-symbols-outlined">{{ isOpen(entry) ? 'expand_less' : 'expand_more' }}</mat-icon>
+        </button>
+        @if (canToggleHero(entry)) {
+        <button matButton type="button" class="hero-toggle" [disabled]="!!busyReason()" disabledInteractive
+          [attr.aria-label]="(entry.reason === 'Hero' ? 'Remove hero from ' : 'Make hero: ') + entry.title"
+          (click)="toggleHero(entry)">{{ entry.reason === 'Hero' ? 'Remove hero' : 'Make hero' }}</button>
+        }
+        <button matIconButton type="button" class="move-top" [attr.aria-label]="'Move ' + entry.title + ' to top'"
+          [disabled]="!canMoveTop(i)" disabledInteractive (click)="canMoveTop(i) && moveToTop(i)">
+          <mat-icon class="material-symbols-outlined">vertical_align_top</mat-icon>
+        </button>
         <button matIconButton type="button" class="move-up" [attr.aria-label]="'Move ' + entry.title + (i < limit ? ' up' : ' up into the saved order')"
           [disabled]="!canMove(i, -1)" disabledInteractive (click)="canMove(i, -1) && move(i, stepTarget(i, -1))">
           <mat-icon class="material-symbols-outlined">arrow_upward</mat-icon>
@@ -59,6 +81,30 @@
           <mat-icon class="material-symbols-outlined">arrow_downward</mat-icon>
         </button>
       </span>
+      @if (isOpen(entry)) {
+      <div class="details">
+        @if (hit(entry); as found) {
+        @if (found.episodeDescription) {
+        <p>{{ found.episodeDescription }}</p>
+        }
+        @if (runtimeLabel(found.duration); as length) {
+        <p>Length: {{ length }}</p>
+        }
+        @if (found.subjects?.length) {
+        <p>Subjects: {{ found.subjects!.join(', ') }}</p>
+        }
+        @if (hitServices(found).length) {
+        <p>
+          @for (service of hitServices(found); track service.key) {
+          <a [href]="service.url.toString()" target="_blank" rel="noopener noreferrer">{{ service.displayName }}</a>
+          }
+        </p>
+        }
+        } @else {
+        <p>No further details: search does not hold this item.</p>
+        }
+      </div>
+      }
       @if (isRejected(entry)) {
       <span class="reason rejected-note" role="status">Rejected by the server on save.</span>
       }
