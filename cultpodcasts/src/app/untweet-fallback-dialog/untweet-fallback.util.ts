@@ -75,6 +75,8 @@ export function untweetFallbackDataFrom(
  * are dropped (and the delete outcome cleared) so the caller's snack does not report a failure that is resolved.
  */
 export function withoutTweetDeleteOutcome(response: EpisodeUpdateResponse): EpisodeUpdateResponse {
-  const { tweetDeleteFailure: _failure, tweetPostId: _postId, ...rest } = response;
+  // `noChange` goes too: marking the item un-tweeted changed it, whatever the first save said.
+  const { tweetDeleteFailure: _failure, tweetPostId: _postId, noChange: _noChange, ...rest } =
+    response as EpisodeUpdateResponse & { noChange?: boolean };
   return { ...rest, tweetDeleted: null };
 }

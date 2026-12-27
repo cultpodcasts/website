@@ -6,7 +6,7 @@ import { EditFilmDialogComponent } from './edit-film-dialog/edit-film-dialog.com
 import { EditNewsReportDialogComponent } from './edit-news-report-dialog/edit-news-report-dialog.component';
 import { EditTvShowEpisodeDialogComponent } from './edit-tv-show-episode-dialog/edit-tv-show-episode-dialog.component';
 import { EditPlayableDialogResponse } from './playable-edit.interface';
-import { socialRetractFailureMessage } from './social-retract-result';
+import { serverSaidNothingChanged, socialRetractFailureMessage } from './social-retract-result';
 
 /** Playable kinds with a curator edit dialog (news report, TV episode, film). */
 export type EditableCataloguePlayableKind =
@@ -59,7 +59,8 @@ export function playableEditResultMessage(
   result: EditPlayableDialogResponse | null | undefined
 ): string | null {
   if (result?.updated) {
-    return socialRetractFailureMessage(result.response) ?? updatedMessages[kind];
+    return socialRetractFailureMessage(result.response)
+      ?? (serverSaidNothingChanged(result.response) ? 'Nothing changed' : updatedMessages[kind]);
   }
   if (result?.noChange) {
     return 'No change';

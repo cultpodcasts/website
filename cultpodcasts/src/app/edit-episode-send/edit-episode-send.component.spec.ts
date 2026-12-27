@@ -1,5 +1,6 @@
+import { HttpResponse } from '@angular/common/http';
 import { MatDialogRef } from '@angular/material/dialog';
-import { throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { CurationSubmitService } from '../curation-submit.service';
 import { EditEpisodeSendComponent } from './edit-episode-send.component';
 
@@ -38,5 +39,19 @@ describe('EditEpisodeSendComponent', () => {
 
     expect(component.sendError()).toBe(true);
     expect(component.errorMessage()).toBeNull();
+  });
+});
+
+describe('EditEpisodeSendComponent answer', () => {
+  it('hands back the 202 body, not the HTTP response, so its flags are read (website#885)', () => {
+    const close = vi.fn();
+    const body = { noChange: true, tweetDeleted: null };
+    const component = new EditEpisodeSendComponent(
+      { close } as unknown as MatDialogRef<EditEpisodeSendComponent>,
+      { patchEpisode: vi.fn(() => of(new HttpResponse({ status: 202, body }))) } as unknown as CurationSubmitService);
+
+    component.submit('p', 'e', { title: 'x' });
+
+    expect(close).toHaveBeenCalledWith({ updated: true, response: body });
   });
 });
