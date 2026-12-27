@@ -1,4 +1,11 @@
 import type { XPostOrderItemRequest, XPostQueueItemDto } from '@cultpodcasts/contracts';
+import {
+  cataloguePlayableLink, filmPageCommands, podcastEpisodePageCommands, tvShowEpisodePageCommands
+} from '../catalogue-links';
+import { isWithinHeroWeek } from '../hero-slides';
+import { appleUrl, bbcIplayerUrl, bbcSoundsUrl, internetArchiveUrl, spotifyUrl, youtubeUrl } from '../search-result-links';
+import type { SearchResult } from '../search-result.interface';
+import { collectEpisodeServices } from '../service-catalog';
 
 /** Server cap (RPP #1990): the largest daily X cap. */
 export const X_POST_ORDER_LIMIT = 100;
@@ -64,4 +71,42 @@ export function xPostOrderErrorMessage(status: number, action: 'load' | 'save', 
     return 'The X posting order needs the admin permission.';
   }
   return action === 'load' ? 'The X posting order could not be loaded.' : 'The X posting order could not be saved.';
+}
+
+/** The homepage only shows heroes from the past week, so only those (and current heroes) get the hero button. */
+export function canToggleHero(item: XPostQueueItemDto, now: Date = new Date()): boolean {
+  return isHero(item) || isWithinHeroWeek(item.release, now);
+}
+
+/**
+ * The item's own page. The search document names it best; without one the queue's own title and parent serve, except
+ * for a news report, whose parent name may be its show rather than the organisation the address needs.
+ */
+export function queueItemPage(item: XPostQueueItemDto, hit: SearchResult | undefined): string[] | null {
+  if (hit) {
+    return cataloguePlayableLink({ ...hit, contentKind: item.kind === 'Episode' ? hit.contentKind : item.kind });
+  }
+  switch (item.kind) {
+    case 'Film':
+      return filmPageCommands(item.title, item.id);
+    case 'TvShowEpisode':
+      return tvShowEpisodePageCommands(item.parentName, item.id);
+    case 'NewsReport':
+      return null;
+    default:
+      return podcastEpisodePageCommands(item.parentName, item.id);
+  }
+}
+
+/** The watch and listen links of a search document. */
+export function hitServices(hit: SearchResult) {
+  return collectEpisodeServices({
+    youtube: youtubeUrl(hit),
+    spotify: spotifyUrl(hit),
+    apple: appleUrl(hit),
+    bbc: bbcIplayerUrl(hit) ?? bbcSoundsUrl(hit),
+    internetArchive: internetArchiveUrl(hit),
+    svc: hit.svc,
+    services: hit.services
+  });
 }
