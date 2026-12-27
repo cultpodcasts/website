@@ -64,6 +64,20 @@ describe('DiscoverySubmitComponent supervised submits', () => {
     await done;
   });
 
+  it('sends a film picked in the queue as a select for that film, only for results being saved (website#887)', async () => {
+    const { component } = create();
+    const done = component.submit({ documentIds: ['d1'], resultIds: ['r1'], filmIds: { r1: 'film-1', gone: 'film-2' } });
+    const req = await vi.waitFor(() => http.expectOne(new URL('/discovery-curation', environment.api).toString()));
+    expect(req.request.body).toEqual({
+      ids: ['d1'],
+      resultIds: ['r1'],
+      kindDecisions: { r1: 'select' },
+      selectedKindKeys: { r1: 'catalogue:film:film-1' }
+    });
+    req.flush({ submissionId: 's1', status: 'Pending' }, { status: 202, statusText: 'Accepted' });
+    await done;
+  });
+
   it('shows the Api message of a 400 on a suggestion rule', async () => {
     const component = await submit(req => req.flush(
       { message: 'subject must be 200 characters or fewer' }, { status: 400, statusText: 'Bad Request' }));

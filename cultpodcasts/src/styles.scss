@@ -178,6 +178,11 @@ html.curator-snap-enabled #body {
   min-width: 0;
 }
 
+/* A panel under a discovery card ("Is this a film?"): the card keeps its own height instead of filling the cell. */
+.curator-card-grid > discovery-item:has(.film-question) > .curator-card {
+  height: auto;
+}
+
 /* One snap target per visual row (1-col default).
    Discovery wraps cards in discovery-item; Outgoing/Episodes put mat-card
    directly in the grid. */

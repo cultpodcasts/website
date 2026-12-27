@@ -106,6 +106,17 @@
       @if (isSupervisedCurator() && displaySave()) {
       <app-discovery-suggestion-drafts [resultId]="result.id" />
       }
+      @if (displaySave() && canAskFilms()) {
+      <div card-footer>
+        @defer (on viewport) {
+        <app-discovery-film-question [result]="result" [choice]="filmChoices()[result.id]"
+          (picked)="chooseFilm(result.id, $event)" (undone)="undoFilm(result.id)"
+          [dismissed]="hiddenFilmQuestions().has(result.id)" (dismiss)="hideFilmQuestion(result.id)" />
+        } @placeholder {
+        <div></div>
+        }
+      </div>
+      }
     </discovery-item>
     }
   </div>

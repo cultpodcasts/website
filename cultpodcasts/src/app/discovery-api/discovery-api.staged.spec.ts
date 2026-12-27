@@ -166,7 +166,7 @@ describe('DiscoveryApiComponent subject suggestions', () => {
         { provide: StagedSubmissionLauncher, useValue: { open: vi.fn() } },
         {
           provide: DiscoveryCurationSessionService,
-          useValue: { snapshot: signal(null), disconnect: vi.fn(), clearVotes: vi.fn().mockResolvedValue(undefined), syncDocuments: vi.fn() }
+          useValue: { snapshot: signal(null), disconnect: vi.fn(), clearVotes: vi.fn().mockResolvedValue(undefined), syncDocuments: vi.fn(), setVote: vi.fn().mockResolvedValue(undefined) }
         }
       ]
     }).compileComponents();
@@ -185,7 +185,7 @@ describe('DiscoveryApiComponent subject suggestions', () => {
       afterClosed.next({ hasErrors: false, erroredItems: [], allErrored: false, endpointError: false, ...state });
       await saving;
     };
-    return { store, submit, close };
+    return { component, store, submit, close };
   }
 
   it('a supervised curator\'s Save carries the drafts, and a held submit clears them', async () => {
@@ -199,6 +199,37 @@ describe('DiscoveryApiComponent subject suggestions', () => {
     const { store, close } = await setup(['SupervisedCurator']);
     await close({ endpointError: true, errorMessage: 'too long' });
     expect(store.payload([id])).toEqual([draft]);
+  });
+
+  it('a picked film selects the card and goes with Save; unselecting the card or Undo drops it', async () => {
+    const { component, submit, close } = await setup(['Curator']);
+    component.selectedIds.set([]);
+    const film = { id: 'film-1', name: 'Manic', description: '', subjects: [], match: 'strong' };
+
+    component.chooseFilm(id, film);
+    TestBed.tick();
+    expect(component.selectedIds()).toEqual([id]);
+    expect(component.filmChoices()[id]?.name).toBe('Manic');
+
+    component.undoFilm(id);
+    TestBed.tick();
+    expect(component.selectedIds()).toEqual([]);
+    expect(component.filmChoices()).toEqual({});
+
+    component.chooseFilm(id, film);
+    component.handleEvent({ id: id, selected: false });
+    TestBed.tick();
+    expect(component.filmChoices()).toEqual({});
+
+    component.handleEvent({ id: id, selected: true });
+    component.chooseFilm(id, film);
+    component.undoFilm(id);
+    TestBed.tick();
+    expect(component.selectedIds()).toEqual([id]);
+
+    component.chooseFilm(id, film);
+    await close({ heldSubmissionId: 's1' });
+    expect(submit).toHaveBeenCalledWith({ documentIds: ['doc-1'], resultIds: [id], filmIds: { [id]: 'film-1' } });
   });
 
   it('a full curator never sends suggestions', async () => {
