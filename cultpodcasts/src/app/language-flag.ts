@@ -76,9 +76,11 @@ const LANGUAGE_FLAG_BY_CODE: Record<string, string> = {
   fil: '🇵🇭',
   tl: '🇵🇭',
 
-  // South Asia (India / Sri Lanka — no dedicated Punjab Unicode flag)
+  // South Asia (India / Sri Lanka)
   te: '🇮🇳',
   mr: '🇮🇳',
+  ml: '🇮🇳',
+  pa: '🇮🇳',
   si: '🇱🇰',
 
   // Baltic / Balkans
@@ -94,6 +96,7 @@ const LANGUAGE_FLAG_BY_CODE: Record<string, string> = {
   ki: '🇰🇪',
   ss: '🇸🇿',
   ts: '🇿🇦',
+  ti: '🇪🇷',
 };
 
 export interface LanguageFlagBadge {
@@ -101,7 +104,7 @@ export interface LanguageFlagBadge {
   code: string;
   /**
    * Flag emoji for a well-known country, or the uppercase ISO language code
-   * when no honest country flag exists (e.g. Punjabi, Yiddish).
+   * when no honest country flag exists (e.g. Yiddish).
    */
   flag: string;
   /** Human-readable language name for tooltips / a11y. */
@@ -153,7 +156,7 @@ export function languageFlagBadge(
       isCode: false
     };
   }
-  // No country flag (Punjabi, Yiddish, …): show the uppercase ISO base code.
+  // No country flag (Yiddish, …): show the uppercase ISO base code.
   if (!base) {
     return undefined;
   }
