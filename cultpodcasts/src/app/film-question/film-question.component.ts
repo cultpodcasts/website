@@ -14,14 +14,10 @@ import { CataloguePlayableKind } from '../catalogue-playable-kind.enum';
 import { CurationSubmitService } from '../curation-submit.service';
 import { MoveEpisodeToFilmDialogClose, MoveEpisodeToFilmDialogData } from '../episode-film-move.interface';
 import { MoveEpisodeToFilmDialogComponent } from '../move-episode-to-film-dialog/move-episode-to-film-dialog.component';
-import { runtimeLabel } from '../runtime-label.util';
 import { SearchResult } from '../search-result.interface';
 import { episodeImageUrl } from '../search-result-links';
 import { environment } from './../../environments/environment';
-
-/** The most films one request can return (the server's cap). */
-const LIMIT = 200;
-const BEST_FEW = 5;
+import { FilmQuestionBase, FilmQuestionSubject } from './film-question.base';
 
 /**
  * "Is this a film?" on a film podcast's episode page (RedditPodcastPoster#2058). Curators only, and only when the
@@ -35,7 +31,7 @@ const BEST_FEW = 5;
   styleUrl: './film-question.component.sass',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class FilmQuestionComponent {
+export class FilmQuestionComponent extends FilmQuestionBase {
   readonly episode = input.required<SearchResult>();
 
   private readonly injector = inject(Injector);
@@ -51,24 +47,12 @@ export class FilmQuestionComponent {
 
   /** Set once the episode's podcast is known to carry films. */
   readonly podcastId = signal<string | null>(null);
-  readonly query = signal('');
-  readonly films = signal<FilmCandidateDto[]>([]);
-  /** Every match on the server, which can be more than the films fetched. */
-  readonly total = signal(0);
-  readonly state = signal<'searching' | 'done' | 'failed'>('searching');
-  readonly showAll = signal(false);
-  readonly shown = computed(() => this.showAll() ? this.films() : this.films().slice(0, BEST_FEW));
-
-  private version = 0;
   private askedId: string | null = null;
 
-  protected readonly runtime = runtimeLabel;
-  protected readonly image = (item: SearchResult) => episodeImageUrl(item)?.toString();
-  protected readonly year = (item: SearchResult) => new Date(item.release).getUTCFullYear() || null;
-  protected readonly subjects = (item: { subjects?: string[] }) =>
-    (item.subjects ?? []).filter(s => !s.startsWith('_')).join(', ');
+  readonly canCreate = true;
 
   constructor() {
+    super();
     effect(() => {
       const episode = this.episode();
       const id = this.canAsk() ? episode.id : null;
@@ -103,34 +87,36 @@ export class FilmQuestionComponent {
     await this.search();
   }
 
-  /** Typed words or a film, IMDb or TMDB id; the episode's own title is left to the server. */
-  async search(): Promise<void> {
-    const podcastId = this.podcastId();
-    if (!podcastId) {
-      return;
-    }
-    const version = ++this.version;
+  visible(): boolean {
+    return !!this.podcastId();
+  }
+
+  about(): FilmQuestionSubject {
     const episode = this.episode();
-    const text = this.query().trim();
-    const typed = text && text !== episode.episodeTitle.trim() ? text : null;
-    this.state.set('searching');
-    this.showAll.set(false);
-    try {
-      const found = await firstValueFrom(
-        this.injector.get(CurationSubmitService).getFilmCandidates(podcastId, episode.id, typed, LIMIT));
-      if (version === this.version) {
-        this.films.set(found.films);
-        this.total.set(found.total);
-        this.state.set('done');
-      }
-    } catch (e) {
-      console.error('Film search failed.', e);
-      if (version === this.version) {
-        this.films.set([]);
-        this.total.set(0);
-        this.state.set('failed');
-      }
-    }
+    const year = new Date(episode.release).getUTCFullYear() || '';
+    return {
+      image: episodeImageUrl(episode)?.toString(),
+      title: episode.episodeTitle,
+      meta: `${year} · ${this.runtime(episode.duration)}`,
+      subjects: this.subjects(episode),
+      description: episode.episodeDescription
+    };
+  }
+
+  chosen(): { name: string } | null {
+    return null;
+  }
+
+  protected ownTitle(): string {
+    return this.episode().episodeTitle;
+  }
+
+  protected canSearch(): boolean {
+    return !!this.podcastId();
+  }
+
+  protected fetch(typed: string | null, limit: number) {
+    return this.injector.get(CurationSubmitService).getFilmCandidates(this.podcastId()!, this.episode().id, typed, limit);
   }
 
   hide(): void {
