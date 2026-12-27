@@ -7,18 +7,26 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { bindTabBusy } from '../bind-tab-busy';
 import { ConfirmComponent } from '../confirm/confirm.component';
+import { HeroCurationService } from '../hero-curation.service';
 import { ukDateTime } from '../pending-submissions.util';
+import { runtimeLabel } from '../runtime-label.util';
+import { episodeImageUrl } from '../search-result-links';
+import type { SearchResult } from '../search-result.interface';
 import type { HasUnsavedChanges } from './x-post-order.guard';
 import { XPostOrderService } from './x-post-order.service';
 import type { XPostQueueItemDto } from '@cultpodcasts/contracts';
 import {
   X_POST_ORDER_LIMIT,
+  canToggleHero,
+  hitServices,
   moveBounds,
   moveEntry,
   postingOrder,
+  queueItemPage,
   rearranged,
   rejectedIdFromMessage,
   sameOrder,
@@ -33,7 +41,7 @@ import {
  */
 @Component({
   selector: 'app-x-post-order',
-  imports: [DragDropModule, MatButtonModule, MatIconModule, MatProgressBarModule],
+  imports: [DragDropModule, MatButtonModule, MatIconModule, MatProgressBarModule, RouterLink],
   templateUrl: './x-post-order.component.html',
   styleUrl: './x-post-order.component.sass',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +49,7 @@ import {
 })
 export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
   private readonly service = inject(XPostOrderService);
+  private readonly heroCuration = inject(HeroCurationService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly platformId = inject(PLATFORM_ID);
@@ -61,6 +70,16 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
   protected readonly updatedUtc = signal<string | null>(null);
   protected readonly limit = X_POST_ORDER_LIMIT;
   protected readonly ukDateTime = ukDateTime;
+
+  /** Search documents by lower-case item id (RPP #2201); an item not indexed has none. */
+  private readonly hits = signal<ReadonlyMap<string, SearchResult>>(new Map());
+  /** Ids already asked for, found or not, so a re-read of the queue asks only for new items. */
+  private readonly askedIds = new Set<string>();
+  private readonly openIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly canToggleHero = canToggleHero;
+  protected readonly hitServices = hitServices;
+  protected readonly imageUrl = episodeImageUrl;
+  protected readonly runtimeLabel = runtimeLabel;
 
   private readonly _tabBusy = (bindTabBusy(this.isWorking), true);
 
@@ -136,6 +155,67 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
     const { first, last } = moveBounds(this.items(), index);
     const target = this.stepTarget(index, step);
     return !this.busyReason() && target >= first && target <= Math.min(last, X_POST_ORDER_LIMIT - 1);
+  }
+
+  protected hit(entry: XPostQueueItemDto): SearchResult | undefined {
+    return this.hits().get(entry.id.toLowerCase());
+  }
+
+  protected page(entry: XPostQueueItemDto): string[] | null {
+    return queueItemPage(entry, this.hit(entry));
+  }
+
+  protected isOpen(entry: XPostQueueItemDto): boolean {
+    return this.openIds().has(entry.id);
+  }
+
+  protected toggleDetails(entry: XPostQueueItemDto): void {
+    const next = new Set(this.openIds());
+    if (!next.delete(entry.id)) {
+      next.add(entry.id);
+    }
+    this.openIds.set(next);
+  }
+
+  protected canMoveTop(index: number): boolean {
+    const { first } = moveBounds(this.items(), index);
+    return !this.busyReason() && index > first && first < X_POST_ORDER_LIMIT;
+  }
+
+  protected moveToTop(index: number): void {
+    this.move(index, moveBounds(this.items(), index).first);
+  }
+
+  /** Adds the item to the homepage hero list or takes it off, then reads the queue again, keeping unsaved moves. */
+  protected async toggleHero(entry: XPostQueueItemDto): Promise<void> {
+    if (this.busyReason()) {
+      return;
+    }
+    this.isWorking.set(true);
+    try {
+      try {
+        await (entry.reason === 'Hero'
+          ? this.heroCuration.removeEpisodes([entry.id])
+          : this.heroCuration.appendEpisodes([entry.id]));
+      } catch (error) {
+        console.error(error);
+        this.snackBar.open('The hero list could not be changed.', 'Ok', { duration: 8000 });
+        return;
+      }
+      const draft = this.dirty() ? this.items() : null;
+      try {
+        await this.bind();
+      } catch (error) {
+        console.error(error);
+        this.loadError.set('The hero list was changed, but the queue could not be reloaded.');
+        return;
+      }
+      if (draft) {
+        this.items.set(postingOrder(this.queue, draft.slice(0, X_POST_ORDER_LIMIT).map(i => i.id)));
+      }
+    } finally {
+      this.isWorking.set(false);
+    }
   }
 
   protected drop(event: CdkDragDrop<XPostQueueItemDto[]>): void {
@@ -231,6 +311,23 @@ export class XPostOrderComponent implements OnInit, HasUnsavedChanges {
     this.saved.set(listed);
     this.items.set([...listed]);
     this.updatedUtc.set(order.updatedUtc ?? null);
+    void this.loadDetails(listed);
+  }
+
+  /** Extras only: a failed search leaves the rows without pictures and details. */
+  private async loadDetails(items: readonly XPostQueueItemDto[]): Promise<void> {
+    const missing = items.map(i => i.id).filter(id => !this.askedIds.has(id.toLowerCase()));
+    if (missing.length === 0) {
+      return;
+    }
+    missing.forEach(id => this.askedIds.add(id.toLowerCase()));
+    try {
+      const found = await this.service.details(missing);
+      this.hits.update(current => new Map([...current, ...found.map(h => [h.id.toLowerCase(), h] as const)]));
+    } catch (error) {
+      missing.forEach(id => this.askedIds.delete(id.toLowerCase()));
+      console.warn('X post order details unavailable.', error);
+    }
   }
 
   private async confirm(title: string, question: string): Promise<boolean> {
