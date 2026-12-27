@@ -1,6 +1,8 @@
 @if (!hidden()) {
 <section class="signed-out" aria-labelledby="signed-out-heading">
   <h2 id="signed-out-heading">Signed-out submissions</h2>
+  <p class="signed-out__help">Promote to pending puts a link in the pending list for review, and never adds it to an
+    existing item. Dismiss removes it from this queue without adding anything.</p>
   @if (isWorking() || isLoading()) {
   <mat-progress-bar mode="indeterminate"></mat-progress-bar>
   }
@@ -15,6 +17,11 @@
     @for (row of rows(); track row.id) {
     <li class="signed-out-row" [attr.data-submission-id]="row.id">
       <div class="signed-out-row__body">
+        @defer (on viewport) {
+        <app-signed-out-preview [id]="row.id" [url]="row.url" />
+        } @placeholder {
+        <div class="signed-out-row__preview-space"></div>
+        }
         <p class="signed-out-row__url">
           @if (isWebLink(row.url)) {
           <a [href]="row.url" target="_blank" rel="noopener noreferrer">{{ row.url }}</a>
@@ -22,7 +29,14 @@
           {{ row.url }}
           }
         </p>
-        <p class="signed-out-row__meta">Submitted {{ ukDateTime(row.createdAt) }}</p>
+        <p class="signed-out-row__meta">
+          @if ((row.count ?? 1) > 1) {
+          Sent {{ row.count }} times, first {{ ukDateTime(row.firstCreatedAt ?? row.createdAt) }}, last
+          {{ ukDateTime(row.createdAt) }}
+          } @else {
+          Submitted {{ ukDateTime(row.createdAt) }}
+          }
+        </p>
         @if (rowError(); as failure) {
         @if (failure.id === row.id) {
         <p role="alert" class="signed-out__error">{{ failure.message }}</p>

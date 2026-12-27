@@ -10,6 +10,8 @@ import { bindTabBusy } from '../bind-tab-busy';
 import { ConfirmComponent } from '../confirm/confirm.component';
 import { ukDateTime } from '../pending-submissions.util';
 import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
+import { SignedOutPreviewComponent } from './signed-out-preview.component';
+import { SignedOutPreviews } from './signed-out-previews.service';
 import { SignedOutPromoteOutcome, SignedOutQueueService, SignedOutSubmission } from './signed-out-queue.service';
 
 const UNAVAILABLE = 'The signed-out queue is unavailable. Try again later.';
@@ -20,7 +22,8 @@ const UNAVAILABLE = 'The signed-out queue is unavailable. Try again later.';
  */
 @Component({
   selector: 'app-signed-out-queue',
-  imports: [MatButtonModule, MatProgressBarModule],
+  imports: [MatButtonModule, MatProgressBarModule, SignedOutPreviewComponent],
+  providers: [SignedOutPreviews],
   templateUrl: './signed-out-queue.component.html',
   styleUrl: './signed-out-queue.component.sass',
   changeDetection: ChangeDetectionStrategy.OnPush
