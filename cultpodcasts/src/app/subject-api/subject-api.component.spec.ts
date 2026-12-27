@@ -669,7 +669,7 @@ describe('SubjectApiComponent', () => {
       fixture.componentInstance.setSort('date-asc');
 
       expect(navigate.mock.calls.at(-1)).toEqual([
-        ['/subject/Topic'],
+        ['/subject', 'Topic'],
         { queryParams: { sort: 'date-asc' }, fragment: 'lang=sw' },
       ]);
     });

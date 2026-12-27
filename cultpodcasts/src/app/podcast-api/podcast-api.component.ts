@@ -322,11 +322,8 @@ export class PodcastApiComponent {
   }
 
   setSort(sort: string) {
-    var url = `/podcast/${this.podcastName()}`;
-    var query = this.siteService.getSiteData().query;
-    if (query && query != "") {
-      url = `${url}/${query}`;
-    }
+    const query = this.siteService.getSiteData().query;
+    const commands = query ? ['/podcast', this.podcastName(), query] : ['/podcast', this.podcastName()];
     var params: Params = {};
     if (this.query()) {
       if (sort != sortParamRank) {
@@ -337,15 +334,12 @@ export class PodcastApiComponent {
         params[sortParam] = sort;
       }
     }
-    this.router.navigate([url], { queryParams: params, fragment: subjectsFragment(this.subjects()) ?? undefined });
+    this.router.navigate(commands, { queryParams: params, fragment: subjectsFragment(this.subjects()) ?? undefined });
   }
 
   search() {
-    let url = `search/${this.podcastName()}`;
-    if (this.query()) {
-      url += ` ${this.query()}`;
-    }
-    this.router.navigate([url]);
+    const terms = this.query() ? `${this.podcastName()} ${this.query()}` : this.podcastName();
+    this.router.navigate(['/search', terms]);
   }
 
   index() {
