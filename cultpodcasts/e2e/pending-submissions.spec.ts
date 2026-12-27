@@ -300,6 +300,11 @@ test.describe("Add all high-confidence", () => {
 	});
 });
 
+const previewAnswer = {
+	outcome: "NewItem", readable: true, title: "Synthetic preview title", publisher: "Synthetic publisher",
+	contentKind: "NewsReport", submitWouldAddLink: false, needsAnswers: []
+};
+
 test.describe("signed-out queue", () => {
 	test("a Curator promotes a signed-out link; the Add dialog opens and both lists are fetched again", async ({ page }) => {
 		await signIn(page, ["Curator"]);
@@ -311,6 +316,10 @@ test.describe("signed-out queue", () => {
 				await route.fulfill({ status: 204 });
 				return;
 			}
+			if (route.request().url().endsWith("/promote/preview")) {
+				await json(route, previewAnswer);
+				return;
+			}
 			if (method === "POST") {
 				queue = [];
 				await json(route, { outcome: "Staged", staged: { id: firstId, kind: "NewsReport", confidence: "Medium" } });
@@ -319,6 +328,7 @@ test.describe("signed-out queue", () => {
 			await json(route, { submissions: queue, hasMore: false });
 		});
 		await openPending(page);
+		await expect(page.locator(".signed-out-row")).toContainText("Synthetic preview title");
 		await page.getByRole("button", { name: `Promote to pending: ${youTubeUrl}` }).click();
 		const dialog = page.locator("mat-dialog-container").filter({ has: page.getByRole("heading", { name: "Add submission" }) });
 		await expect(dialog.getByRole("textbox", { name: "Title" })).toHaveValue("Synthetic report");
@@ -351,6 +361,10 @@ test.describe("signed-out queue dismiss", () => {
 			const method = route.request().method();
 			if (method === "OPTIONS") {
 				await route.fulfill({ status: 204 });
+				return;
+			}
+			if (route.request().url().endsWith("/promote/preview")) {
+				await json(route, previewAnswer);
 				return;
 			}
 			if (method === "POST") {
