@@ -164,6 +164,25 @@ function abcIviewIcon() {
   );
 }
 
+/**
+ * ABC listen: the ABC symbol alone (paths 7–8 of the ABC iview masthead, no wordmark), white on a near-black
+ * tile so it reads on light and dark chrome and is not mistaken for ABC iview. 16.8 wide (70% of the tile),
+ * centred: scale = 16.8 / 23.13, translate = 12 - centre (12.155, 19.275) x scale.
+ */
+const ABC_LISTEN_LAYOUT = { paths: [7, 8], scale: 0.7263, translateX: 3.17, translateY: -2 };
+
+function abcListenIcon() {
+  const sourcePaths = readSvgPathData('abc-iview-logo.svg');
+  const { paths, scale, translateX, translateY } = ABC_LISTEN_LAYOUT;
+  const d = roundPathData(paths.map((i) => sourcePaths[i]).join(''));
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">` +
+    `<rect width="24" height="24" rx="5.4" fill="#111"/>` +
+    `<path fill="#fff" transform="matrix(${scale} 0 0 ${scale} ${translateX} ${translateY})" d="${d}"/>` +
+    `</svg>`
+  );
+}
+
 /** CBC Gem red sampled from the live app icon (gem.cbc.ca/android-chrome-512x512.png). */
 const CBC_GEM_RED = '#E60505';
 
@@ -307,6 +326,8 @@ const streamingIconSvgs = {
   // Gem red tile, built from the checked-in header logo (icon-sources/cbc-gem-logo.svg). See
   // cbcGemIcon() for the layout numbers.
   'cbc-gem': cbcGemIcon(),
+  // ABC listen: the ABC symbol only (Jon, 27 Dec 2026), from the same checked-in ABC iview logo.
+  'abc-listen': abcListenIcon(),
   // IMDb — official 2016 wordmark (yellow #f6c700 badge) letterboxed on the same yellow.
   // Source: official IMDb logo geometry, inlined from the 2016 wordmark (viewBox 0 0 575 289.83).
   imdb: boxedOfficialSvgMeet('imdb-logo-2016.svg', 'cp-imdb-clip', { bg: '#f6c700', pad: 2 }),
