@@ -1,5 +1,6 @@
 import { DiscoveryResultUrls } from "./discovery-result-urls.interface";
 import { SubjectMatch } from "./subject-match.interface";
+import { DiscoverySubmitterItem } from "./discovery-submitter-item.interface";
 
 /**
  * An advisory subject the submitting agent suggested for a result (RPP #1984 / #1995). Read-only apart from removal;
@@ -26,6 +27,8 @@ export interface DiscoveryResult {
     subjectMatches?: SubjectMatch[] | null;
     /** Advisory suggestions from a supervised submit; omitted when none. Shown even when `subjects` is empty. */
     subjectSuggestions?: DiscoverySubjectSuggestion[] | null;
+    /** The submitter's notes on this result (RPP #2215); only on GET /discovery-submissions/{id}, omitted when none. */
+    submitter?: DiscoverySubmitterItem | null;
     youTubeViews: number | undefined;
     youTubeChannelMembers: number | undefined;
     containsSyntheticMedia: boolean | null | undefined;
@@ -48,4 +51,6 @@ export interface DiscoveryPodcast {
     visible: boolean;
     visibleEpisodes: number;
     kind?: string | null;
+    defaultSubject?: string | null;
+    language?: string | null;
 }
