@@ -47,7 +47,7 @@ const SILENT_PAGES = [
 
 const routes: Routes = [
   { path: '', component: SilentPage },
-  { path: 'search/:query', component: SilentPage },
+  { path: 'search/:query', component: BrowsePage },
   { path: 'podcast/:podcastName', component: BrowsePage },
   { path: 'podcast/:podcastName/:episode', component: BrowsePage },
   { path: 'subject/:subjectName', component: BrowsePage },
@@ -107,6 +107,15 @@ describe('The search box chip follows the page the reader is on', () => {
     expect(chip()).toBeNull();
     expect(box().value).toBe('');
     expect(TestBed.inject(SiteService).getSiteData()).toMatchObject({ query: null, podcast: null, subject: null });
+  });
+
+  it('keeps the new query when the search page is reused for another search', async () => {
+    await go('/search/a');
+
+    await go('/search/b');
+
+    expect(box().value).toBe('b');
+    expect(TestBed.inject(SiteService).getSiteData().query).toBe('b');
   });
 
   it('keeps the chip an episode page sets while it is being opened', async () => {
