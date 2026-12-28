@@ -170,6 +170,7 @@ export class SearchApiComponent {
       const { params, queryParams } = res;
       this.query.set(params[queryParam]);
       this.isLoading.set(true);
+      this.isSubsequentLoading.set(false);
       this.siteService.setQuery(params[queryParam]);
       this.siteService.setPodcast(null);
       this.siteService.setSubject(null);
@@ -212,6 +213,10 @@ export class SearchApiComponent {
     this.superseded.next();
     this.searching = true;
     this.searchBusy.set(null);
+    // A fresh search replaces any next page still coming, so its spinner goes too.
+    if (initial) {
+      this.isSubsequentLoading.set(false);
+    }
     this.oDataService.getEntitiesWithFacets<SearchResult>(
       new URL("/search", environment.api).toString(),
       {
