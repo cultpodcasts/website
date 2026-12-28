@@ -199,6 +199,7 @@ export class SubjectApiComponent {
       }
       this.subjectName.set(params["subjectName"]);
       this.isLoading.set(true);
+      this.isSubsequentLoading.set(false);
       this.query.set(params["query"] ?? "");
       this.siteService.setQuery(this.query());
       this.siteService.setPodcast(null);
@@ -238,6 +239,10 @@ export class SubjectApiComponent {
     }
     this.searching = true;
     this.searchBusy.set(null);
+    // A fresh search replaces any next page still coming, so its spinner goes too.
+    if (initial) {
+      this.isSubsequentLoading.set(false);
+    }
     const holdWhenBusy = (e: unknown): boolean => {
       if (!isSearchBusy(e)) {
         return false;
@@ -515,6 +520,7 @@ export class SubjectApiComponent {
       this.superseded.next();
       this.searching = true;
       this.searchBusy.set(null);
+      this.isSubsequentLoading.set(false);
     }
     this.oDataService.getEntitiesWithFacets<SearchResult>(
       new URL("/search", environment.api).toString(),
