@@ -7,6 +7,7 @@ import { GuidService } from "./guid.service";
 import { GUID_PATTERN, isGuidText } from "./guid-text";
 import { HomepageEpisode } from "./homepage-episode.interface";
 import { SearchResult } from "./search-result.interface";
+import { routerSafePath } from "./attached-episode-redirect";
 
 type CatalogueItem = HomepageEpisode | SearchResult;
 
@@ -47,7 +48,7 @@ export function podcastEpisodeShortIdRedirect(currentPath: string, podcastName: 
   if (!podcastName || !query || !GUID_PATTERN.test(query)) {
     return null;
   }
-  const target = `/podcast/${encodeURIComponent(podcastName)}/${shortIds.toBase64(query)}`;
+  const target = routerSafePath(`/podcast/${encodeURIComponent(podcastName)}/${shortIds.toBase64(query)}`);
   return samePath(currentPath, target) ? null : target;
 }
 
@@ -373,7 +374,7 @@ export function movedSeriesHubPath(
   if (!root || !seriesName) {
     return null;
   }
-  const target = `/${root}/${encodeURIComponent(seriesName)}`;
+  const target = routerSafePath(`/${root}/${encodeURIComponent(seriesName)}`);
   return samePath(currentPath, target) ? null : target;
 }
 
@@ -400,7 +401,7 @@ export function movedKindRedirect(
     episode.contentKind === "NewsReport" ? episode.newsShowName : null
   );
   if (target) {
-    return samePath(currentPath, target) ? null : target;
+    return samePath(currentPath, target) ? null : routerSafePath(target);
   }
   if (episode.contentKind && episode.contentKind !== "Episode") {
     return null;
@@ -411,7 +412,7 @@ export function movedKindRedirect(
   if (!bare.startsWith("/podcast/") && !bare.startsWith("podcast/")) {
     return null;
   }
-  const episodePath = `/podcast/${encodeURIComponent(episode.podcastName.trim())}/${podcastEpisodeShortPageId(episode.id)}`;
+  const episodePath = routerSafePath(`/podcast/${encodeURIComponent(episode.podcastName.trim())}/${podcastEpisodeShortPageId(episode.id)}`);
   return samePath(currentPath, episodePath) ? null : episodePath;
 }
 
