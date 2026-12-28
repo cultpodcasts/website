@@ -6,6 +6,11 @@
   <p><a [routerLink]="['/news', slug()]">All of {{ displayCatalogName(slug()) }}</a></p>
 </section>
 }
+@case ("busy") {
+<section class="browse-error">
+  <app-search-busy-notice (tryAgain)="tryAgain()" />
+</section>
+}
 @case ("unavailable") {
 <section class="browse-error">
   <h2>Failed to load this news hub.</h2>

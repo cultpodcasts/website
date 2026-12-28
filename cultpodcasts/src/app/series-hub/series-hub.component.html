@@ -1,4 +1,12 @@
 <app-site-loading [active]="isLoading() || isSubsequentLoading()" [label]="loadingLabel()" />
+@if (searchBusy(); as busy) {
+@if (!busy.more) {
+<section class="browse-error">
+  <app-search-busy-notice (tryAgain)="busy.retry()" />
+</section>
+}
+}
+
 @if (isLoading() && results().length === 0) {
 <app-browse-loading-skeleton />
 } @else if (count() > 0) {
@@ -60,12 +68,16 @@
     Loading more
   </div>
   }
+
+  @if (searchBusy()?.more) {
+  <app-search-busy-notice (tryAgain)="searchBusy()!.retry()" />
+  }
 </section>
 } @else if (error() && !isLoading()) {
 <section class="browse-error">
   <h2>{{ error() }}</h2>
 </section>
-} @else if (count() === 0 && !isLoading()) {
+} @else if (count() === 0 && !isLoading() && !searchBusy()) {
 <section class="browse-empty">
   <h2>There were no results for "{{ displayCatalogName(seriesName()) }}"</h2>
   <app-series-hub-menu [hub]="hub()" [seriesName]="seriesName()" [parentCuration]="!isShowHub()" [sortable]="false" (indexed)="reload()" (edited)="showEdited()" />

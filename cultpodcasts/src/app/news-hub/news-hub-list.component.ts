@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { SeriesHubComponent } from "../series-hub/series-hub.component";
+import { SearchBusyNoticeComponent } from "../search-busy-notice/search-busy-notice.component";
 import { SiteLoadingComponent } from "../site-loading/site-loading.component";
 import { displayCatalogName } from "../display-catalog-name";
 import { NewsHub, NewsHubService } from "../news-hub.service";
@@ -15,7 +16,7 @@ import { SeoService } from "../seo.service";
  */
 @Component({
   selector: "app-news-hub-list",
-  imports: [SeriesHubComponent, SiteLoadingComponent, RouterLink],
+  imports: [SearchBusyNoticeComponent, SeriesHubComponent, SiteLoadingComponent, RouterLink],
   templateUrl: "./news-hub-list.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -38,12 +39,18 @@ export class NewsHubListComponent {
   private readonly news = inject(NewsHubService);
   private readonly seo = inject(SeoService);
   private resolving = "";
+  /** #904: bumped by "Try again" after a busy answer. */
+  private readonly attempt = signal(0);
+
+  protected tryAgain(): void {
+    this.attempt.update((n) => n + 1);
+  }
 
   constructor() {
     effect(() => {
       const slug = this.slug();
       const show = this.show();
-      const key = `${slug}\u0000${show}`;
+      const key = `${slug}\u0000${show}\u0000${this.attempt()}`;
       if (!slug || key === this.resolving) {
         return;
       }
