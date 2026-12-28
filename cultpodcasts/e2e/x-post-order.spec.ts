@@ -102,6 +102,22 @@ test.describe("x post order", () => {
 		expect(await rowIds(page)).toEqual([A, B]);
 	});
 
+	test("the drag handle and the keyboard both reorder", async ({ page }) => {
+		await signIn(page, ["Admin"]);
+		await fakeApi(page, [], [A, B], queue);
+		await page.goto("/x-post-order");
+		await expect(page.locator(".order-row")).toHaveCount(2);
+		const from = (await page.locator(".drag-handle").nth(1).boundingBox())!;
+		const to = (await page.locator(".order-row").first().boundingBox())!;
+		await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(from.x + from.width / 2, to.y + 4, { steps: 12 });
+		await page.mouse.up();
+		await expect.poll(() => rowIds(page)).toEqual([B, A]);
+		await page.getByRole("button", { name: "Move Title 2 down" }).press("Enter");
+		await expect.poll(() => rowIds(page)).toEqual([A, B]);
+	});
+
 	test("an item that stopped being eligible gives a 400 with its message; Drop this entry then saves", async ({ page }) => {
 		await signIn(page, ["Admin"]);
 		const sink = await fakeApi(page, [], [A], queue);
@@ -123,4 +139,45 @@ test.describe("x post order", () => {
 		await expect(page).toHaveURL(/\/unauthorised/);
 		expect(sink.gets).toBe(0);
 	});
+});
+
+const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+3MxZ5wAAAABJRU5ErkJggg==", "base64");
+
+/** Website #903: the row controls must not squeeze the title, and the column is centred like the public pages. */
+test.describe("x post order layout", () => {
+	for (const width of [320, 375, 800, 1280]) {
+		test(`at ${width}px the title has most of the row and nothing overflows`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 900 });
+			await signIn(page, ["Admin"]);
+			await fakeApi(page, [], [A, B, C], [...queue, { id: C, kind: "Episode" }]);
+			await page.route("**/search", (route) => json(route, {
+				value: [A, B].map((id) => ({ id, episodeTitle: "Title", podcastName: "Synthetic show", image: "https://i.ytimg.com/vi/synthetic0001/hqdefault.jpg" }))
+			}));
+			await page.route("https://i.ytimg.com/**", (route) => route.fulfill({ contentType: "image/png", body: pixel }));
+			await page.route("**/x-post-queue", (route) => json(route, {
+				items: [A, B, C].map((id, i) => ({
+					...queueItem({ id, kind: "Episode" }, i), reason: i === 0 ? "Hero" : "Release",
+					title: "A synthetic episode title that is long enough to need wrapping when its column is narrow"
+				}))
+			}));
+			await page.goto("/x-post-order");
+			await expect(page.locator(".order-row")).toHaveCount(3);
+			await expect(page.locator(".thumb")).toHaveCount(2);
+			for (const row of await page.locator(".order-row").all()) {
+				const rowBox = (await row.boundingBox())!;
+				const titleBox = (await row.locator(".item").boundingBox())!;
+				expect(titleBox.width / rowBox.width).toBeGreaterThan(width < 600 ? 0.85 : 0.55);
+				const metaBox = (await row.locator(".row-meta").boundingBox())!;
+				expect(metaBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height - 0.5);
+				for (const control of await row.locator(".thumb, .row-meta button, .row-actions button").all()) {
+					const box = (await control.boundingBox())!;
+					expect(box.x + box.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
+				}
+			}
+			expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+			const column = (await page.locator(".order-page").boundingBox())!;
+			const viewport = await page.evaluate(() => document.documentElement.clientWidth);
+			expect(Math.abs(column.x - (viewport - column.x - column.width))).toBeLessThan(2);
+		});
+	}
 });
