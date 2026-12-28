@@ -192,6 +192,28 @@ describe('SearchApiComponent', () => {
     expect(calls.at(-1)?.filter).toContain("search.in(contentKind, 'Film'");
   });
 
+  it('asks for results only on a further page and keeps the chips (#907)', async () => {
+    page = searchPage([{ value: 'Episode', count: 2 }, { value: 'Film', count: 1 }]);
+    page.facets.seriesName = [{ value: 'Show A', count: 2 }] as never;
+    page.facets.subjects = [{ value: 'Topic', count: 3 }] as never;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const chips = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.browse-pill')]
+      .map((pill) => pill.textContent!.trim());
+    const before = chips();
+    expect(before).toContain('Show A');
+
+    // What a real reply to a request with no facets holds.
+    page = { ...searchPage(), facets: {} } as never;
+    fixture.componentInstance.execSearch(false, undefined, { podcasts: false, subjects: false });
+    await fixture.whenStable();
+
+    expect(calls).toHaveLength(2);
+    expect(calls[0].facets).toHaveLength(3);
+    expect(calls[1].facets).toEqual([]);
+    expect(chips()).toEqual(before);
+  });
+
   describe('#662 films are not filterable by show', () => {
     function filmsPage(seriesName: { value: string; count: number }[]) {
       return {
