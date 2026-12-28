@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { Subject, takeUntil } from 'rxjs';
 import { SearchResult } from '../search-result.interface';
 import { isUnknownContentKindField, isUnknownSearchFieldError, nextLegacyNameLatch, normalizePlayableHit, playableSeriesField, rewritePlayableSeriesField } from '../playable-search-hit';
 import { ActivatedRoute, Params, Router } from '@angular/router';
@@ -33,6 +34,8 @@ import {
   selectionFromChipValues,
   shouldShowLanguageSelector
 } from '../subject-language-filter';
+import { SearchBusyNoticeComponent } from '../search-busy-notice/search-busy-notice.component';
+import { SearchBusyHold, holdBusySearch, isSearchBusy } from '../search-busy';
 import { SearchResultFacet } from '../search-result-facet.interface';
 import {
   KIND_PARAM,
@@ -69,6 +72,7 @@ const sortParamDateDesc: string = "date-desc";
 @Component({
   selector: 'app-subject-api',
   imports: [
+    SearchBusyNoticeComponent,
     MatButtonModule,
     MatMenuModule,
     MatIconModule,
@@ -132,6 +136,14 @@ export class SubjectApiComponent {
   /** #662: with only films selected there is no Shows row (films are not filterable by show). */
   protected readonly filmOnly = computed(() => isFilmOnly(this.kinds()));
   protected errorMessage = signal<string>("");
+  /** #904: set while search is still busy after its automatic retry. */
+  protected searchBusy = signal<SearchBusyHold | null>(null);
+  /** Emits when a newer search replaces the one in flight, which drops it and any retry it is waiting on. */
+  private readonly superseded = new Subject<void>();
+  /** True until the latest search answers, so scrolling does not ask for a next page and replace it. */
+  private searching = false;
+  /** The language-chip lookup is dropped by the next one, or by a search that reloads the chips itself. */
+  private readonly supersededRefresh = new Subject<void>();
   protected isLoading = signal<boolean>(true);
   protected isSubsequentLoading = signal<boolean>(false);
   protected results = signal<SearchResult[]>([]);
@@ -220,6 +232,20 @@ export class SubjectApiComponent {
     }
 
     const baseFilter = this.filter + this.showsClause();
+    this.superseded.next();
+    if (subsequent) {
+      this.supersededRefresh.next();
+    }
+    this.searching = true;
+    this.searchBusy.set(null);
+    const holdWhenBusy = (e: unknown): boolean => {
+      if (!isSearchBusy(e)) {
+        return false;
+      }
+      this.searchBusy.set(holdBusySearch(this.isLoading, this.isSubsequentLoading,
+        () => this.execSearch(initial, subsequent)));
+      return true;
+    };
     // Facets must omit the language filter so Azure returns non-null lang buckets.
     // Kind narrows results only, so Shows and Language chips stay subject-wide.
     // Result filter is read at request time so an All-language fallback can widen it first.
@@ -239,9 +265,10 @@ export class SubjectApiComponent {
             ? []
             : [`${playableSeriesField(this.legacyNames)},count:1000,sort:count`, "subjects,count:10,sort:count"],
           orderby: sort
-        }).subscribe(
+        }).pipe(takeUntil(this.superseded), takeUntilDestroyed(this.destroyRef)).subscribe(
           {
             next: data => {
+              this.searching = false;
               // The click already wrote `#kind=`. Replace it once the field is dropped.
               this.finishContentKindProbe(true);
               const count = data.metadata.get("count");
@@ -252,7 +279,7 @@ export class SubjectApiComponent {
                   takeUntilDestroyed(this.destroyRef)
                 ).subscribe(async () => {
                   if (this.results().length < count &&
-                    this.isScrolledToBottom() && !this.isSubsequentLoading()) {
+                    this.isScrolledToBottom() && !this.isSubsequentLoading() && !this.searchBusy() && !this.searching) {
                     this.isSubsequentLoading.set(true);
                     this.page++;
                     this.execSearch(false, false);
@@ -280,11 +307,15 @@ export class SubjectApiComponent {
               this.isLoading.set(false);
             },
             error: (e) => {
+              this.searching = false;
               if (this.recoverSearch(e)) {
                 this.execSearch(initial, subsequent);
                 return;
               }
               console.error(e);
+              if (holdWhenBusy(e)) {
+                return;
+              }
               this.errorMessage.set("Something went wrong. Please try again.");
               this.isLoading.set(false);
             }
@@ -304,7 +335,7 @@ export class SubjectApiComponent {
           top: 0,
           facets: this.subjectFacets(),
           orderby: sort
-        }).subscribe({
+        }).pipe(takeUntil(this.superseded), takeUntilDestroyed(this.destroyRef)).subscribe({
           next: facetData => this.withFilmlessShows(facetData.facets, baseFilter, facets => {
             // Omit before pending shows are applied. Tidying `#kind=` here would
             // replace the fragment while `#show=` is still pending and drop it.
@@ -320,11 +351,15 @@ export class SubjectApiComponent {
             runResults(facets, scopedTotal);
           }),
           error: (e) => {
+            this.searching = false;
             if (this.recoverSearch(e)) {
               this.execSearch(initial, subsequent);
               return;
             }
             console.error(e);
+            if (holdWhenBusy(e)) {
+              return;
+            }
             this.errorMessage.set("Something went wrong. Please try again.");
             this.isLoading.set(false);
           }
@@ -474,6 +509,13 @@ export class SubjectApiComponent {
     if (!this.filter) {
       return;
     }
+    this.supersededRefresh.next();
+    if (options?.thenSearch) {
+      // The results on screen are about to be replaced: drop whatever is still fetching them.
+      this.superseded.next();
+      this.searching = true;
+      this.searchBusy.set(null);
+    }
     this.oDataService.getEntitiesWithFacets<SearchResult>(
       new URL("/search", environment.api).toString(),
       {
@@ -487,7 +529,7 @@ export class SubjectApiComponent {
         facets: ["lang,count:50,sort:count"],
         orderby: "release desc"
       }
-    ).subscribe({
+    ).pipe(takeUntil(this.supersededRefresh), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: facetData => {
         const langFacets = facetData.facets.lang ?? [];
         this.languageOptions.set(langFacets);
@@ -636,7 +678,7 @@ export class SubjectApiComponent {
     }
     const field = playableSeriesField(this.legacyNames);
     showFacetWithoutFilms(this.oDataService, this.query(), filter, field)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.superseded), takeUntilDestroyed(this.destroyRef))
       .subscribe(shows => then(shows ? withShowFacet(facets, field, shows) : facets));
   }
 

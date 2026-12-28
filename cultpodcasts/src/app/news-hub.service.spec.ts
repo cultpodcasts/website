@@ -184,7 +184,7 @@ describe("NewsHubService", () => {
     it("tries the exact name filter when the probe failed (engine unknown), and a 503 never disables it", async () => {
       getEntities.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
       const hub = service();
-      await expect(hub.resolve("Desk News", "Night Brief")).resolves.toEqual({ kind: "unavailable" });
+      await expect(hub.resolve("Desk News", "Night Brief")).resolves.toEqual({ kind: "busy" });
       expect(getEntities).toHaveBeenCalledTimes(2);
       getEntities.mockClear();
       getEntities.mockReturnValueOnce(respondOn(SearchEngine.D1)).mockReturnValue(respondOn(SearchEngine.D1, textHit));
@@ -202,6 +202,11 @@ describe("NewsHubService", () => {
       expect(getEntities).toHaveBeenCalledTimes(3);
     });
 
+    it("is busy (#904) when search is still busy and nothing was found", async () => {
+      getEntities.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      await expect(service().resolve("Desk News", "Night Brief")).resolves.toEqual({ kind: "busy" });
+    });
+
     it("is an unknown show for a hit that carries no show id", async () => {
       getEntities.mockReturnValue(respond(report({ newsShowName: "Night Brief" })));
       await expect(service().resolve("Desk News", "Night Brief")).resolves.toEqual({ kind: "unknown-show" });
@@ -211,7 +216,7 @@ describe("NewsHubService", () => {
       getEntities.mockReturnValue(unknownField("newsShowName"));
       const hub = service();
       await expect(hub.resolve("Desk News", "Night Brief")).resolves.toEqual({ kind: "unknown-show" });
-      getEntities.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      getEntities.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
       await expect(hub.resolve("Desk News", "Night Brief")).resolves.toEqual({ kind: "unavailable" });
     });
   });
