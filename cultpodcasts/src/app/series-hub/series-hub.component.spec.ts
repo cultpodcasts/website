@@ -537,4 +537,25 @@ describe("SeriesHubComponent", () => {
       const menu = fixture.debugElement.query((el) => el.name === "app-series-hub-menu").componentInstance as { showEdit(): boolean };
       expect(menu.showEdit()).toBe(true);
     });
-  });});
+  });
+  describe("a busy search (#904)", () => {
+    it("offers Try again instead of the generic error", async () => {
+      const respond = vi.fn()
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+        .mockReturnValue(of(page()));
+      const fixture = await renderWithSearch(respond);
+
+      expect(fixture.nativeElement.textContent).toContain("Search is busy right now");
+      expect(fixture.nativeElement.textContent).not.toContain("Something went wrong");
+      expect(fixture.nativeElement.textContent).not.toContain("no results");
+
+      const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll("button")]
+        .find((b) => b.textContent?.trim() === "Try again")!;
+      button.click();
+      await fixture.whenStable();
+
+      expect(respond).toHaveBeenCalledTimes(2);
+      expect(fixture.nativeElement.textContent).not.toContain("Search is busy");
+    });
+  });
+});

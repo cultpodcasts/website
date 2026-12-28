@@ -6,6 +6,7 @@ import { ODataService } from "./odata.service";
 import { SearchResult } from "./search-result.interface";
 import { SearchRequest } from "./search-request.interface";
 import { SearchEngine } from "./search-engine.enum";
+import { isSearchBusy } from "./search-busy";
 import {
   isUnknownSearchFieldError,
   isUnknownSeriesNameField,
@@ -25,7 +26,9 @@ export type NewsHub =
   | { kind: "organisation" }
   | NewsShowHub
   | { kind: "unknown-show" }
-  | { kind: "unavailable" };
+  | { kind: "unavailable" }
+  /** #904: search was still busy after its retry; asking again may name the hub. */
+  | { kind: "busy" };
 
 export interface NewsOrganisationShow {
   id: string;
@@ -163,6 +166,7 @@ export class NewsHubService {
     }
     let engine: SearchEngine | undefined;
     let failed = false;
+    let busy = false;
     try {
       const probe = await this.inOrganisation((legacyNames) => this.search(
         request(newsOrganisationShowReportsFilter(organisation, legacyNames), showNameProbeSize, {
@@ -178,6 +182,7 @@ export class NewsHubService {
     } catch (error) {
       // The full-text lookup is best effort; engine stays unknown.
       failed = !isUnknownSearchFieldError(error);
+      busy = isSearchBusy(error);
     }
     if (this.exactNameFilter && engine !== SearchEngine.Azure) {
       try {
@@ -189,14 +194,19 @@ export class NewsHubService {
           return byName;
         }
         failed = false;
+        busy = false;
       } catch (error) {
         // Only a 400 is the engine refusing the filter; a 5xx or a dropped connection says nothing about it.
         if (error instanceof HttpErrorResponse && error.status === 400) {
           this.exactNameFilter = false;
         } else {
           failed ||= true;
+          busy ||= isSearchBusy(error);
         }
       }
+    }
+    if (busy) {
+      return { kind: "busy" };
     }
     return failed ? { kind: "unavailable" } : { kind: "unknown-show" };
   }

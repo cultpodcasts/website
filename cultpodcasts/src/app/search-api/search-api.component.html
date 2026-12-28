@@ -1,6 +1,12 @@
 <app-site-loading [active]="isLoading() || isSubsequentLoading()"
   [label]="isSubsequentLoading() ? 'Loading more episodes' : 'Updating results'" />
 
+@if (busyRetry(); as retry) {
+<section class="browse-error">
+  <app-search-busy-notice (tryAgain)="retry()" />
+</section>
+}
+
 @if (isLoading() && results().length === 0) {
 <app-browse-loading-skeleton />
 } @else {
@@ -8,7 +14,7 @@
   [class.is-updating]="isLoading() && results().length > 0" id="results">
   <div class="browse-filters">
     <div class="browse-toolbar">
-      <h2>{{resultsHeading()}}</h2>
+      <h2>{{ busyRetry() ? '' : resultsHeading() }}</h2>
       <button type="button" class="browse-sort" [matMenuTriggerFor]="sort" id="sort">
         {{ sortLabel() }}
         <mat-icon>arrow_drop_down</mat-icon>

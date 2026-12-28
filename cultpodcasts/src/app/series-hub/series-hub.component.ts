@@ -24,10 +24,13 @@ import { EpisodeLinksComponent } from "../episode-links/episode-links.component"
 import { TvShowTrailersComponent } from "../tv-show-trailers/tv-show-trailers.component";
 import { identityServiceLinks } from "../identity-service-links";
 import { FragmentHistory, keepOffered, readSubjectsFromFragment, routePathKey, subjectsFragment, writeUrlFragment } from "../browse-filter-params";
+import { SearchBusyNoticeComponent } from "../search-busy-notice/search-busy-notice.component";
+import { holdBusySearch, isSearchBusy } from '../search-busy';
 
 @Component({
   selector: "app-series-hub",
   imports: [
+    SearchBusyNoticeComponent,
     CatalogueCardComponent,
     SiteLoadingComponent,
     BrowseLoadingSkeletonComponent,
@@ -62,6 +65,10 @@ export class SeriesHubComponent {
   protected readonly isLoading = signal(true);
   protected readonly isSubsequentLoading = signal(false);
   protected readonly error = signal("");
+  /** #904: set while search is still busy after its automatic retry; calling it sends the search again. */
+  protected busyRetry = signal<(() => void) | null>(null);
+  /** A busy answer to a search the page has since replaced is ignored. */
+  private searchRun = 0;
   protected readonly facets = signal<SearchResultsFacets>({});
   protected readonly subjects = signal<string[]>([]);
   /** Newest / oldest first from the hub menu. Not kept in the URL (the podcast page does the same). */
@@ -156,6 +163,8 @@ export class SeriesHubComponent {
       this.isLoading.set(true);
     }
     this.error.set("");
+    const run = ++this.searchRun;
+    this.busyRetry.set(null);
     this.oData.getEntitiesWithFacets<SearchResult>(
       new URL("/search", environment.api).toString(),
       {
@@ -183,7 +192,7 @@ export class SeriesHubComponent {
           ).subscribe(() => {
             if (this.results().length < this.count() &&
               this.isScrolledToBottom() &&
-              !this.isSubsequentLoading()) {
+              !this.isSubsequentLoading() && !this.busyRetry()) {
               this.isSubsequentLoading.set(true);
               this.page++;
               this.load(this.seriesName(), this.hub(), false, false);
@@ -217,6 +226,13 @@ export class SeriesHubComponent {
         if (latch.retry) {
           this.legacyNames = latch.legacyNames;
           this.load(name, hub, reset, refreshFacets);
+          return;
+        }
+        if (isSearchBusy(error)) {
+          if (run === this.searchRun) {
+            this.busyRetry.set(holdBusySearch(this.isLoading, this.isSubsequentLoading,
+              () => this.load(name, hub, reset, refreshFacets)));
+          }
           return;
         }
         this.error.set("Something went wrong. Please try again.");

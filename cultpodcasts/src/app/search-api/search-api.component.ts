@@ -43,10 +43,13 @@ const filterParam: string = "filter";
 const sortParamRank: string = "rank";
 const sortParamDateAsc: string = "date-asc";
 const sortParamDateDesc: string = "date-desc";
+import { SearchBusyNoticeComponent } from '../search-busy-notice/search-busy-notice.component';
+import { holdBusySearch, isSearchBusy } from '../search-busy';
 
 @Component({
   selector: 'app-search-api',
   imports: [
+    SearchBusyNoticeComponent,
     MatButtonModule,
     MatMenuModule,
     MatIconModule,
@@ -83,6 +86,10 @@ export class SearchApiComponent {
   private contentKindMode: "include" | "probing" | "omit" = "include";
   private legacyNames = false;
   protected isSubsequentLoading = signal<boolean>(false);
+  /** #904: set while search is still busy after its automatic retry; calling it sends the search again. */
+  protected busyRetry = signal<(() => void) | null>(null);
+  /** A busy answer to a search the page has since replaced is ignored. */
+  private searchRun = 0;
   protected results = signal<SearchResult[]>([]);
   protected readonly playerService = inject(PlayerService);
   protected readonly displayCatalogName = displayCatalogName;
@@ -200,6 +207,8 @@ export class SearchApiComponent {
       this.subjectsFilter,
       this.requestedKindsFilter());
     const updatesShows = !!(reset?.podcasts || subsequent?.podcasts);
+    const run = ++this.searchRun;
+    this.busyRetry.set(null);
     this.oDataService.getEntitiesWithFacets<SearchResult>(
       new URL("/search", environment.api).toString(),
       {
@@ -229,7 +238,7 @@ export class SearchApiComponent {
             ).subscribe(async () => {
               if (this.results().length < count &&
                 this.isScrolledToBottom() &&
-                !this.isSubsequentLoading()) {
+                !this.isSubsequentLoading() && !this.busyRetry()) {
                 this.isSubsequentLoading.set(true);
                 this.page++;
                 this.execSearch(false, undefined, { podcasts: false, subjects: false });
@@ -264,6 +273,13 @@ export class SearchApiComponent {
             return;
           }
           console.error(e);
+          if (isSearchBusy(e)) {
+            if (run === this.searchRun) {
+              this.busyRetry.set(holdBusySearch(this.isLoading, this.isSubsequentLoading,
+                () => this.execSearch(initial, reset, subsequent)));
+            }
+            return;
+          }
           this.resultsHeading.set("Something went wrong. Please try again.");
           this.isLoading.set(false);
         }

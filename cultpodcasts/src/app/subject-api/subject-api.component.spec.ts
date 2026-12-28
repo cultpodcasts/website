@@ -691,4 +691,28 @@ describe('SubjectApiComponent', () => {
       expect(lastFragment()).toBe('lang=all');
     });
   });
+
+  describe('a busy search (#904)', () => {
+    function tryAgain(): HTMLButtonElement | undefined {
+      return [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'Try again');
+    }
+
+    it('offers Try again instead of the generic error or "no results"', async () => {
+      respond = () => throwError(() => new HttpErrorResponse({ status: 503, statusText: 'Service Unavailable' }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.textContent).toContain('Search is busy right now');
+      expect(fixture.nativeElement.textContent).not.toContain('Something went wrong');
+      expect(fixture.nativeElement.textContent).not.toContain('no results');
+
+      respond = () => of(searchPage());
+      tryAgain()!.click();
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.textContent).not.toContain('Search is busy');
+      expect(fixture.nativeElement.textContent).toContain('Topic has 1');
+    });
+  });
 });

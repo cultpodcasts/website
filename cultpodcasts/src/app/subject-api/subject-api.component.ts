@@ -33,6 +33,8 @@ import {
   selectionFromChipValues,
   shouldShowLanguageSelector
 } from '../subject-language-filter';
+import { SearchBusyNoticeComponent } from '../search-busy-notice/search-busy-notice.component';
+import { holdBusySearch, isSearchBusy } from '../search-busy';
 import { SearchResultFacet } from '../search-result-facet.interface';
 import {
   KIND_PARAM,
@@ -69,6 +71,7 @@ const sortParamDateDesc: string = "date-desc";
 @Component({
   selector: 'app-subject-api',
   imports: [
+    SearchBusyNoticeComponent,
     MatButtonModule,
     MatMenuModule,
     MatIconModule,
@@ -132,6 +135,10 @@ export class SubjectApiComponent {
   /** #662: with only films selected there is no Shows row (films are not filterable by show). */
   protected readonly filmOnly = computed(() => isFilmOnly(this.kinds()));
   protected errorMessage = signal<string>("");
+  /** #904: set while search is still busy after its automatic retry; calling it sends the search again. */
+  protected busyRetry = signal<(() => void) | null>(null);
+  /** A busy answer to a search the page has since replaced is ignored. */
+  private searchRun = 0;
   protected isLoading = signal<boolean>(true);
   protected isSubsequentLoading = signal<boolean>(false);
   protected results = signal<SearchResult[]>([]);
@@ -220,6 +227,18 @@ export class SubjectApiComponent {
     }
 
     const baseFilter = this.filter + this.showsClause();
+    const run = ++this.searchRun;
+    this.busyRetry.set(null);
+    const holdWhenBusy = (e: unknown): boolean => {
+      if (!isSearchBusy(e)) {
+        return false;
+      }
+      if (run === this.searchRun) {
+        this.busyRetry.set(holdBusySearch(this.isLoading, this.isSubsequentLoading,
+          () => this.execSearch(initial, subsequent)));
+      }
+      return true;
+    };
     // Facets must omit the language filter so Azure returns non-null lang buckets.
     // Kind narrows results only, so Shows and Language chips stay subject-wide.
     // Result filter is read at request time so an All-language fallback can widen it first.
@@ -252,7 +271,7 @@ export class SubjectApiComponent {
                   takeUntilDestroyed(this.destroyRef)
                 ).subscribe(async () => {
                   if (this.results().length < count &&
-                    this.isScrolledToBottom() && !this.isSubsequentLoading()) {
+                    this.isScrolledToBottom() && !this.isSubsequentLoading() && !this.busyRetry()) {
                     this.isSubsequentLoading.set(true);
                     this.page++;
                     this.execSearch(false, false);
@@ -285,6 +304,9 @@ export class SubjectApiComponent {
                 return;
               }
               console.error(e);
+              if (holdWhenBusy(e)) {
+                return;
+              }
               this.errorMessage.set("Something went wrong. Please try again.");
               this.isLoading.set(false);
             }
@@ -325,6 +347,9 @@ export class SubjectApiComponent {
               return;
             }
             console.error(e);
+            if (holdWhenBusy(e)) {
+              return;
+            }
             this.errorMessage.set("Something went wrong. Please try again.");
             this.isLoading.set(false);
           }

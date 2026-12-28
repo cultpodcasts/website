@@ -58,10 +58,13 @@ const pageParam: string = "page";
 const sortParamRank: string = "rank";
 const sortParamDateAsc: string = "date-asc";
 const sortParamDateDesc: string = "date-desc";
+import { SearchBusyNoticeComponent } from '../search-busy-notice/search-busy-notice.component';
+import { holdBusySearch, isSearchBusy } from '../search-busy';
 
 @Component({
   selector: 'app-podcast-api',
   imports: [
+    SearchBusyNoticeComponent,
     MatButtonModule,
     MatMenuModule,
     MatIconModule,
@@ -89,6 +92,10 @@ export class PodcastApiComponent {
   protected results = signal<SearchResult[]>([]);
   protected count = signal<number>(0);
   protected errorMessage = signal<string>("");
+  /** #904: set while search is still busy after its automatic retry; calling it sends the search again. */
+  protected busyRetry = signal<(() => void) | null>(null);
+  /** A busy answer to a search the page has since replaced is ignored. */
+  private searchRun = 0;
   protected isLoading = signal<boolean>(true);
   protected facets = signal<SearchResultsFacets>({});
   protected readonly playerService = inject(PlayerService);
@@ -213,6 +220,8 @@ export class PodcastApiComponent {
     } else if (this.sortOrder() == "date-desc") {
       sort = "release desc";
     }
+    const run = ++this.searchRun;
+    this.busyRetry.set(null);
     this.oDataService.getEntitiesWithFacets<SearchResult>(
       new URL("/search", environment.api).toString(),
       {
@@ -241,7 +250,7 @@ export class PodcastApiComponent {
             ).subscribe(async () => {
               if (this.results().length < count &&
                 this.isScrolledToBottom() &&
-                !this.isSubsequentLoading()) {
+                !this.isSubsequentLoading() && !this.busyRetry()) {
                 this.isSubsequentLoading.set(true);
                 this.page++;
                 this.execSearch(false, false);
@@ -268,6 +277,13 @@ export class PodcastApiComponent {
             return;
           }
           console.error(e);
+          if (isSearchBusy(e)) {
+            if (run === this.searchRun) {
+              this.busyRetry.set(holdBusySearch(this.isLoading, this.isSubsequentLoading,
+                () => this.execSearch(reset, subsequent)));
+            }
+            return;
+          }
           this.errorMessage.set("Something went wrong. Please try again.");
           this.isLoading.set(false);
         }

@@ -101,7 +101,14 @@
 </section>
 }
 
-@if (errorMessage() && !isLoading()) {
+@if (busyRetry(); as retry) {
+<section class="browse-error">
+  <app-search-busy-notice (tryAgain)="retry()" />
+</section>
+}
+
+@if (busyRetry()) {
+} @else if (errorMessage() && !isLoading()) {
 <section class="browse-error">
   <h2>{{errorMessage()}}</h2>
 </section>

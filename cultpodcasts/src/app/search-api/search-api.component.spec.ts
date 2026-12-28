@@ -41,7 +41,7 @@ function searchPage(contentKind: { value: string; count: number }[] = []) {
   };
 }
 
-type ScriptStep = 'opaque' | 'series' | 'kind' | 'server' | 'ok';
+type ScriptStep = 'opaque' | 'series' | 'kind' | 'server' | 'busy' | 'ok';
 
 describe('SearchApiComponent', () => {
   let fixture: ComponentFixture<SearchApiComponent>;
@@ -91,6 +91,9 @@ describe('SearchApiComponent', () => {
               }
               if (next === 'kind') {
                 return throwError(() => namedField('contentKind'));
+              }
+              if (next === 'busy') {
+                return throwError(() => new HttpErrorResponse({ status: 503, statusText: 'Service Unavailable' }));
               }
               if (next === 'server') {
                 return throwError(() => serverError());
@@ -419,6 +422,30 @@ describe('SearchApiComponent', () => {
         ['/search', 'hello'],
         { queryParams: { sort: 'date-desc' }, fragment: 'show=Show A' },
       ]);
+    });
+  });
+
+  describe('a busy search (#904)', () => {
+    function tryAgain(): HTMLButtonElement | undefined {
+      return [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'Try again');
+    }
+
+    it('says search is busy, not that something went wrong, and tries again on request', async () => {
+      script = ['busy', 'ok'];
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.textContent).toContain('Search is busy right now');
+      expect(fixture.nativeElement.textContent).not.toContain('Something went wrong');
+
+      tryAgain()!.click();
+      await fixture.whenStable();
+
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toEqual(calls[0]);
+      expect(fixture.nativeElement.textContent).not.toContain('Search is busy');
+      expect(fixture.nativeElement.textContent).toContain('0 results');
     });
   });
 });

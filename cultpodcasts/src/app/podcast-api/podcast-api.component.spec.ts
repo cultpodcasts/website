@@ -46,7 +46,7 @@ function searchPage() {
 describe('PodcastApiComponent', () => {
   let fixture: ComponentFixture<PodcastApiComponent>;
   let calls: SearchCall[];
-  let script: Array<'unknown' | 'server' | 'ok'>;
+  let script: Array<'unknown' | 'server' | 'busy' | 'ok'>;
   let routeParams: BehaviorSubject<Record<string, string>>;
   let routeSnapshot: { fragment: string | null; params: Record<string, string>; queryParams: Record<string, string> };
   let routeFragment: BehaviorSubject<string | null>;
@@ -75,6 +75,9 @@ describe('PodcastApiComponent', () => {
               const next = script.shift() ?? 'ok';
               if (next === 'unknown') {
                 return throwError(() => unknownField());
+              }
+              if (next === 'busy') {
+                return throwError(() => new HttpErrorResponse({ status: 503, statusText: 'Service Unavailable' }));
               }
               if (next === 'server') {
                 return throwError(() => serverError());
@@ -318,6 +321,29 @@ describe('PodcastApiComponent', () => {
 
       expect(calls).toHaveLength(1);
       expect(navigate.mock.calls.at(-1)?.[1].fragment).toBeUndefined();
+    });
+  });
+
+  describe('a busy search (#904)', () => {
+    function tryAgain(): HTMLButtonElement | undefined {
+      return [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'Try again');
+    }
+
+    it('offers Try again instead of the generic error or "no results"', async () => {
+      script = ['busy', 'ok'];
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.textContent).toContain('Search is busy right now');
+      expect(fixture.nativeElement.textContent).not.toContain('Something went wrong');
+      expect(fixture.nativeElement.textContent).not.toContain('no results');
+
+      tryAgain()!.click();
+      await fixture.whenStable();
+
+      expect(calls).toHaveLength(2);
+      expect(fixture.nativeElement.textContent).not.toContain('Search is busy');
     });
   });
 });

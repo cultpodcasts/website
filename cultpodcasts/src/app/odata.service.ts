@@ -5,6 +5,7 @@ import { Injectable } from "@angular/core";
 import { map, Observable } from "rxjs";
 import { ODataEntitiesResponse, ODataEntitiesWithFacetsResponse } from './models/odata-response';
 import { SearchRequest } from "./search-request.interface";
+import { retrySearchOnceWhenBusy } from './search-busy';
 
 /**
  * The ``ODataService`` provides functionality to query an OData-enabled 
@@ -32,13 +33,13 @@ export class ODataService {
     getEntities<T>(url: string, searchRequest: SearchRequest): Observable<ODataEntitiesResponse<T>> {
         return this.httpClient
             .post<any>(url, searchRequest, { observe: 'response' })
-            .pipe(map(response => new ODataEntitiesResponse<T>(response)));
+            .pipe(retrySearchOnceWhenBusy(), map(response => new ODataEntitiesResponse<T>(response)));
     }
 
     getEntitiesWithFacets<T>(url: string, searchRequest: SearchRequest): Observable<ODataEntitiesWithFacetsResponse<T>> {
         return this.httpClient
             .post<any>(url, searchRequest, { observe: 'response' })
-            .pipe(map(response => new ODataEntitiesWithFacetsResponse<T>(response)));
+            .pipe(retrySearchOnceWhenBusy(), map(response => new ODataEntitiesWithFacetsResponse<T>(response)));
     }
 
 }
