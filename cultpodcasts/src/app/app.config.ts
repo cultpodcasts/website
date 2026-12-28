@@ -1,5 +1,6 @@
 import { ApplicationConfig, provideZonelessChangeDetection, importProvidersFrom } from '@angular/core';
-import { provideRouter, withInMemoryScrolling } from '@angular/router';
+import { provideRouter, UrlSerializer, withInMemoryScrolling } from '@angular/router';
+import { LiteralPathUrlSerializer } from './literal-path-url-serializer';
 import { routes } from './app.routes';
 import { provideServiceWorker } from '@angular/service-worker';
 import { BrowserModule, provideClientHydration, withNoIncrementalHydration } from '@angular/platform-browser';
@@ -47,6 +48,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withFetch(), withInterceptors([authInterceptor]), withInterceptorsFromDi()),
     provideZonelessChangeDetection(),
     provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
+    { provide: UrlSerializer, useClass: LiteralPathUrlSerializer },
     provideClientHydration(withNoIncrementalHydration()),
     provideServiceWorker('service-worker.js', {
       //      enabled: !isDevMode(),
