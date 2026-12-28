@@ -1,6 +1,7 @@
 .order-page
   padding: 0 12px 32px
   max-width: 880px
+  margin: 0 auto
 
 .progress
   min-height: 4px
@@ -45,11 +46,13 @@
   flex-direction: column
   gap: 6px
 
+// Title first: chips, details and hero sit under it, so only the move buttons share its line.
 .order-row
-  display: flex
-  flex-wrap: wrap
+  display: grid
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto
+  grid-template-areas: "handle rank thumb item actions" "handle rank thumb meta actions" "details details details details details" "rejected rejected rejected rejected rejected"
   align-items: center
-  gap: 4px 12px
+  column-gap: 12px
   padding: 4px 12px
   border-radius: 12px
   background: var(--mat-sys-surface-container-low, rgba(127,127,127,.06))
@@ -61,14 +64,16 @@
   border-style: dashed
 
 .drag-handle
+  grid-area: handle
   cursor: grab
 
 .rank
+  grid-area: rank
   min-width: 2ch
   font-weight: 600
 
 .item
-  flex: 1 1 260px
+  grid-area: item
   min-width: 0
   display: flex
   flex-direction: column
@@ -78,18 +83,26 @@ a.item-title
   color: inherit
 
 .thumb
+  grid-area: thumb
   width: 72px
   height: 44px
   object-fit: cover
   border-radius: 6px
 
-.row-actions
-  display: inline-flex
+.row-meta
+  grid-area: meta
+  display: flex
   flex-wrap: wrap
+  align-items: center
+  gap: 4px 8px
+
+.row-actions
+  grid-area: actions
+  display: inline-flex
   align-items: center
 
 .details
-  flex-basis: 100%
+  grid-area: details
   font-size: 14px
   overflow-wrap: anywhere
   p
@@ -115,7 +128,7 @@ a.item-title
     color: var(--mat-sys-on-error-container, #410e0b)
 
 .rejected-note
-  flex-basis: 100%
+  grid-area: rejected
   margin: 0 0 4px
   color: var(--mat-sys-error, #b3261e)
 
@@ -124,6 +137,13 @@ a.item-title
   flex-wrap: wrap
   gap: 12px
   margin-top: 16px
+
+// Narrow: the title takes a full line of its own, with the controls below it in their tab order.
+@media screen and (max-width: 600px)
+  .order-row
+    grid-template-areas: "handle rank thumb . ." "item item item item item" "meta meta meta meta actions" "details details details details details" "rejected rejected rejected rejected rejected"
+    row-gap: 4px
+    padding-block: 8px
 
 .cdk-drag-preview
   box-sizing: border-box
