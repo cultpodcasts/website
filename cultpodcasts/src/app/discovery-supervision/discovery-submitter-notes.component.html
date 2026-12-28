@@ -1,0 +1,45 @@
+@for (podcast of podcastLanguages(); track $index) {
+<p class="podcast-language">Podcast language@if (podcast.name) { ({{ podcast.name }})}: {{ podcast.language }}</p>
+}
+
+@if (notes(); as n) {
+<aside class="submitter-notes" aria-label="Submitter's notes">
+  <p class="submitter-notes__title">
+    Submitter's notes
+    @if (n.confidence) {
+    <span class="submitter-notes__confidence" [attr.data-confidence]="n.confidence">{{ n.confidence === 'keep' ? 'Keep' : 'Borderline' }}</span>
+    }
+  </p>
+  @if (n.note) {
+  <p class="submitter-notes__note">{{ n.note }}</p>
+  }
+  <dl>
+    @if (n.languageCode || n.languageNote) {
+    <div class="submitter-notes__language">
+      <dt>Language</dt>
+      <dd>@if (n.languageCode) {{{ language(n.languageCode) }}}@if (n.languageCode && n.languageNote) { · }{{ n.languageNote }}</dd>
+    </div>
+    }
+    @if (n.nonCanonicalSubjects?.length) {
+    <div class="submitter-notes__subjects">
+      <dt>Subjects not in our list</dt>
+      <dd>{{ n.nonCanonicalSubjects!.join(', ') }}</dd>
+    </div>
+    }
+    @if (n.suggestedSearchTerms?.length) {
+    <div class="submitter-notes__terms">
+      <dt>Suggested search terms</dt>
+      <dd>{{ n.suggestedSearchTerms!.join(', ') }}</dd>
+    </div>
+    }
+    @if (n.flaggedWrongSubjects?.length) {
+    <div class="submitter-notes__wrong">
+      <dt>Wrongly matched subjects</dt>
+      @for (flag of n.flaggedWrongSubjects; track $index) {
+      <dd>{{ flag.subject }}@if (flag.reason) {: {{ flag.reason }}}</dd>
+      }
+    </div>
+    }
+  </dl>
+</aside>
+}
