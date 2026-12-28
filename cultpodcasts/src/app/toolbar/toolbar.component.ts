@@ -1,4 +1,5 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AuthServiceWrapper, HAS_LOGGED_IN_STORAGE_KEY } from '../auth-service-wrapper.class';
 import { FeatureSwitchService } from '../feature-switch-service';
@@ -40,7 +41,8 @@ import { submitSeriesFromForm } from '../submit-series.util';
 import { DiscoverySubmissionsService } from '../discovery-supervision/discovery-submissions.service';
 import { canCurateDiscovery, canSeeSubmissions, isSupervisorRole, SUPERVISED_CURATOR_ROLE } from '../discovery-supervision/discovery-supervision';
 import { canSeePendingPage, CURATOR_ROLE } from '../pending-submissions.util';
-import { EMPTY, catchError, switchMap, timer } from 'rxjs';
+import { EMPTY, catchError, switchMap } from 'rxjs';
+import { everyWhileVisible } from '../every-while-visible';
 import {
   runSendPodcastPrepareFlow,
   SendPodcastPrepareOutcome
@@ -71,6 +73,7 @@ export class ToolbarComponent {
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
 
   /**
    * SSR (FakeAuth) always paints logged-out chrome. AuthServiceWrapper may seed a
@@ -92,17 +95,17 @@ export class ToolbarComponent {
   constructor() {
     afterNextRender(() => {
       this.authChromeReady.set(true);
-      // Supervisor review-queue badge: poll pendingCount once a minute (browser only).
+      // Supervisor review-queue badge: poll pendingCount once a minute while the tab is visible (browser only).
       this.auth.roles.pipe(
         switchMap(roles => isSupervisorRole(roles)
-          ? timer(0, 60000).pipe(switchMap(() => this.discoverySubmissions.list().pipe(catchError(() => EMPTY))))
+          ? everyWhileVisible(this.document, 60000).pipe(switchMap(() => this.discoverySubmissions.list().pipe(catchError(() => EMPTY))))
           : EMPTY),
         takeUntilDestroyed(this.destroyRef)
       ).subscribe();
-      // Discovery menu badge (#780): open identity holds, polled once a minute for anyone who can open Discovery.
+      // Discovery menu badge (#780): open identity holds, polled once a minute while the tab is visible, for anyone who can open Discovery.
       this.auth.roles.pipe(
         switchMap(roles => canCurateDiscovery(roles)
-          ? timer(0, 60000).pipe(switchMap(() => this.identityHolds.list().pipe(catchError(() => EMPTY))))
+          ? everyWhileVisible(this.document, 60000).pipe(switchMap(() => this.identityHolds.list().pipe(catchError(() => EMPTY))))
           : EMPTY),
         takeUntilDestroyed(this.destroyRef)
       ).subscribe();

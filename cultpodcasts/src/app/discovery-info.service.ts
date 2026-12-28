@@ -1,7 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthServiceWrapper } from './auth-service-wrapper.class';
-import { firstValueFrom, ReplaySubject, Subscription, timer } from 'rxjs';
+import { firstValueFrom, ReplaySubject, Subscription } from 'rxjs';
+import { DOCUMENT } from '@angular/common';
+import { everyWhileVisible } from './every-while-visible';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from './..//environments/environment';
 import { DiscoveryInfo } from './discovery-info.interface';
@@ -18,6 +20,7 @@ export class DiscoveryInfoService {
 
   private readonly auth = inject(AuthServiceWrapper);
   private readonly http = inject(HttpClient);
+  private readonly document = inject(DOCUMENT);
   /** Curator roles drive whether the poll loop calls the API. */
   private readonly roles = toSignal(this.auth.roles, { initialValue: [] as string[] });
 
@@ -31,7 +34,7 @@ export class DiscoveryInfoService {
     if (this.timer) {
       this.timer.unsubscribe();
     }
-    this.timer = timer(0, interval).subscribe(() => {
+    this.timer = everyWhileVisible(this.document, interval).subscribe(() => {
       if (this.roles().includes("Curator")) {
         var token = firstValueFrom(this.auth.authService.getAccessTokenSilently({
           authorizationParams: {
