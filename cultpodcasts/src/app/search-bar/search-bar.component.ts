@@ -8,9 +8,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, from } from 'rxjs';
-import { debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, filter, switchMap } from 'rxjs/operators';
 import { SearchBoxMode } from '../search-box-mode.enum';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { SiteService } from '../site.service';
 import { SearchSuggestionsService } from '../search-suggestions.service';
 import { Suggestion } from '../search-suggestions.interface';
@@ -105,6 +105,14 @@ export class SearchBarComponent {
           this.applyChipFromUrl(this.router.url);
         }
       });
+
+    // Most pages never reset SiteService, so the URL they land on decides what may stay.
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed()
+      )
+      .subscribe(event => this.dropStaleSiteData(event.urlAfterRedirects));
 
     this.queryInput$
       .pipe(
@@ -220,6 +228,31 @@ export class SearchBarComponent {
     void this.router.navigate(query ? ['/search', query] : ['/']).then(() => {
       setTimeout(() => this.siteService.requestSearchFocus(), 0);
     });
+  }
+
+  /**
+   * Only /podcast and /subject pages own a chip, and only they and /search own a query. Those pages set
+   * their values while being activated, before NavigationEnd, so theirs are left alone (an episode page's
+   * chip comes from the page, not from its URL). Values already empty are not written, which keeps text
+   * typed before hydration.
+   */
+  private dropStaleSiteData(url: string): void {
+    const path = url.split('?')[0].split('#')[0];
+    if (/^\/(podcast|subject)\/[^/]/.test(path)) {
+      return;
+    }
+    this.searchChip.set(null);
+    this.searchBoxMode.set(SearchBoxMode.Default);
+    const { query, podcast, subject } = this.siteService.getSiteData();
+    if (query && !path.startsWith('/search/')) {
+      this.siteService.setQuery(null);
+    }
+    if (podcast) {
+      this.siteService.setPodcast(null);
+    }
+    if (subject) {
+      this.siteService.setSubject(null);
+    }
   }
 
   /** Keep search-chip DOM stable across SSR/client by reading browse routes from the URL. */
