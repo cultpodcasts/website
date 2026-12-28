@@ -558,4 +558,45 @@ describe("SeriesHubComponent", () => {
       expect(fixture.nativeElement.textContent).not.toContain("Search is busy");
     });
   });
+
+  describe('a search that has been replaced, or a busy next page (#904)', () => {
+    it('drops the earlier search when a newer one starts, and the newer one when the page goes', async () => {
+      const sent: Subject<never>[] = [];
+      const fixture = await render('tv');
+      oData['getEntitiesWithFacets'] = (() => {
+        const request = new Subject<never>();
+        sent.push(request);
+        return request;
+      }) as never;
+      fixture.componentInstance['toggleSubject']('World');
+      await fixture.whenStable();
+      fixture.componentInstance['toggleSubject']('World');
+
+      expect(sent).toHaveLength(2);
+      expect(sent[0].observed).toBe(false);
+      expect(sent[1].observed).toBe(true);
+
+      fixture.destroy();
+      expect(sent[1].observed).toBe(false);
+    });
+
+    it('shows a busy next page below the results, where the reader is', async () => {
+      const fixture = await render('tv');
+      await fixture.whenStable();
+      oData['getEntitiesWithFacets'] = (() => throwError(() => new HttpErrorResponse({ status: 503 }))) as never;
+      const component = fixture.componentInstance as unknown as {
+        isSubsequentLoading: { set(value: boolean): void };
+        load(name: string, hub: string, reset: boolean, refreshFacets: boolean): void;
+      };
+      component.isSubsequentLoading.set(true);
+      component.load('Nightly', 'tv', false, false);
+      await fixture.whenStable();
+
+      const element = fixture.nativeElement as HTMLElement;
+      const notices = element.querySelectorAll('app-search-busy-notice');
+      expect(notices).toHaveLength(1);
+      expect(element.querySelector('.browse-grid')!.compareDocumentPosition(notices[0]) & Node.DOCUMENT_POSITION_FOLLOWING)
+        .toBeTruthy();
+    });
+  });
 });

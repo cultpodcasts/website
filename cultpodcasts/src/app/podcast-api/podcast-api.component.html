@@ -98,16 +98,22 @@
     Loading more
   </div>
   }
+
+  @if (searchBusy()?.more) {
+  <app-search-busy-notice (tryAgain)="searchBusy()!.retry()" />
+  }
 </section>
 }
 
-@if (busyRetry(); as retry) {
+@if (searchBusy(); as busy) {
+@if (!busy.more) {
 <section class="browse-error">
-  <app-search-busy-notice (tryAgain)="retry()" />
+  <app-search-busy-notice (tryAgain)="busy.retry()" />
 </section>
 }
+}
 
-@if (busyRetry()) {
+@if (searchBusy()) {
 } @else if (errorMessage() && !isLoading()) {
 <section class="browse-error">
   <h2>{{errorMessage()}}</h2>

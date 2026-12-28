@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild } from "@angular/core";
 import { Location } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { skip } from "rxjs";
+import { skip, Subject, takeUntil } from "rxjs";
 import { ScrollDispatcher } from "@angular/cdk/scrolling";
 import { ODataService } from "../odata.service";
 import { environment } from "../../environments/environment";
@@ -25,7 +25,7 @@ import { TvShowTrailersComponent } from "../tv-show-trailers/tv-show-trailers.co
 import { identityServiceLinks } from "../identity-service-links";
 import { FragmentHistory, keepOffered, readSubjectsFromFragment, routePathKey, subjectsFragment, writeUrlFragment } from "../browse-filter-params";
 import { SearchBusyNoticeComponent } from "../search-busy-notice/search-busy-notice.component";
-import { holdBusySearch, isSearchBusy } from '../search-busy';
+import { SearchBusyHold, holdBusySearch, isSearchBusy } from '../search-busy';
 
 @Component({
   selector: "app-series-hub",
@@ -65,10 +65,12 @@ export class SeriesHubComponent {
   protected readonly isLoading = signal(true);
   protected readonly isSubsequentLoading = signal(false);
   protected readonly error = signal("");
-  /** #904: set while search is still busy after its automatic retry; calling it sends the search again. */
-  protected busyRetry = signal<(() => void) | null>(null);
-  /** A busy answer to a search the page has since replaced is ignored. */
-  private searchRun = 0;
+  /** #904: set while search is still busy after its automatic retry. */
+  protected searchBusy = signal<SearchBusyHold | null>(null);
+  /** Emits when a newer search replaces the one in flight, which drops it and any retry it is waiting on. */
+  private readonly superseded = new Subject<void>();
+  /** True until the latest search answers, so scrolling does not ask for a next page and replace it. */
+  private searching = false;
   protected readonly facets = signal<SearchResultsFacets>({});
   protected readonly subjects = signal<string[]>([]);
   /** Newest / oldest first from the hub menu. Not kept in the URL (the podcast page does the same). */
@@ -163,8 +165,9 @@ export class SeriesHubComponent {
       this.isLoading.set(true);
     }
     this.error.set("");
-    const run = ++this.searchRun;
-    this.busyRetry.set(null);
+    this.superseded.next();
+    this.searching = true;
+    this.searchBusy.set(null);
     this.oData.getEntitiesWithFacets<SearchResult>(
       new URL("/search", environment.api).toString(),
       {
@@ -178,8 +181,9 @@ export class SeriesHubComponent {
         facets: ["subjects,count:1000,sort:count"],
         orderby: untracked(this.sort),
       }
-    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    ).pipe(takeUntil(this.superseded), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (data) => {
+        this.searching = false;
         if (refreshFacets && this.applyPendingSubjects(data.facets)) {
           return;
         }
@@ -192,7 +196,7 @@ export class SeriesHubComponent {
           ).subscribe(() => {
             if (this.results().length < this.count() &&
               this.isScrolledToBottom() &&
-              !this.isSubsequentLoading() && !this.busyRetry()) {
+              !this.isSubsequentLoading() && !this.searchBusy() && !this.searching) {
               this.isSubsequentLoading.set(true);
               this.page++;
               this.load(this.seriesName(), this.hub(), false, false);
@@ -214,6 +218,7 @@ export class SeriesHubComponent {
         this.isLoading.set(false);
       },
       error: (error) => {
+        this.searching = false;
         if (isUnknownContentKindField(error)) {
           this.results.set([]);
           this.count.set(0);
@@ -229,10 +234,8 @@ export class SeriesHubComponent {
           return;
         }
         if (isSearchBusy(error)) {
-          if (run === this.searchRun) {
-            this.busyRetry.set(holdBusySearch(this.isLoading, this.isSubsequentLoading,
-              () => this.load(name, hub, reset, refreshFacets)));
-          }
+          this.searchBusy.set(holdBusySearch(this.isLoading, this.isSubsequentLoading,
+            () => this.load(name, hub, reset, refreshFacets)));
           return;
         }
         this.error.set("Something went wrong. Please try again.");

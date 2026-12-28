@@ -81,4 +81,12 @@ describe('search busy reply (#904)', () => {
     await vi.advanceTimersByTimeAsync(60000);
     expect(error).toHaveBeenCalledTimes(1);
   });
+
+  it('sends no retry once the search has been dropped', async () => {
+    const subscription = odata.getEntities(url, request).subscribe();
+    http.expectOne(url).flush({}, { status: 503, statusText: 'Busy' });
+    subscription.unsubscribe();
+    await vi.advanceTimersByTimeAsync(60000);
+    http.expectNone(url);
+  });
 });

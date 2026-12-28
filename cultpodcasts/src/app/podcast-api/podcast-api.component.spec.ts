@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute } from '@angular/router';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { NEVER, of, throwError, BehaviorSubject } from 'rxjs';
+import { NEVER, of, throwError, BehaviorSubject, Subject } from 'rxjs';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -344,6 +344,49 @@ describe('PodcastApiComponent', () => {
 
       expect(calls).toHaveLength(2);
       expect(fixture.nativeElement.textContent).not.toContain('Search is busy');
+    });
+  });
+
+  describe('a search that has been replaced, or a busy next page (#904)', () => {
+    it('drops the earlier search when a newer one starts, and the newer one when the page goes', async () => {
+      const sent: Subject<never>[] = [];
+      const odata = TestBed.inject(ODataService) as unknown as Record<string, unknown>;
+      odata['getEntitiesWithFacets'] = (() => {
+        const request = new Subject<never>();
+        sent.push(request);
+        return request;
+      }) as never;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.componentInstance.toggleSubject('Topic');
+
+      expect(sent).toHaveLength(2);
+      expect(sent[0].observed).toBe(false);
+      expect(sent[1].observed).toBe(true);
+
+      fixture.destroy();
+      expect(sent[1].observed).toBe(false);
+    });
+
+    it('shows a busy next page below the results, where the reader is', async () => {
+      const odata = TestBed.inject(ODataService) as unknown as Record<string, unknown>;
+      facetsPage = { ...searchPage(), metadata: new Map<string, number>([['count', 1]]) };
+      fixture.detectChanges();
+      await fixture.whenStable();
+      odata['getEntitiesWithFacets'] = (() => throwError(() => new HttpErrorResponse({ status: 503 }))) as never;
+      const component = fixture.componentInstance as unknown as {
+        isSubsequentLoading: { set(value: boolean): void };
+        execSearch(reset: boolean, subsequent: boolean): void;
+      };
+      component.isSubsequentLoading.set(true);
+      component.execSearch(false, false);
+      await fixture.whenStable();
+
+      const element = fixture.nativeElement as HTMLElement;
+      const notices = element.querySelectorAll('app-search-busy-notice');
+      expect(notices).toHaveLength(1);
+      expect(element.querySelector('.browse-grid')!.compareDocumentPosition(notices[0]) & Node.DOCUMENT_POSITION_FOLLOWING)
+        .toBeTruthy();
     });
   });
 });

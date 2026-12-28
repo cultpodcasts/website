@@ -4,7 +4,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { SearchResult } from '../search-result.interface';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { combineLatest } from 'rxjs/internal/observable/combineLatest';
-import { Observable, map, of, switchMap } from 'rxjs';
+import { Observable, map, of, switchMap, Subject, takeUntil } from 'rxjs';
 import { NOT_FILM_FILTER, hasFilms, isFilmOnly, showFacetWithoutFilms, withShowFacet } from '../film-shows-facet';
 import { SiteService } from '../site.service';
 import { ODataService } from '../odata.service'
@@ -44,7 +44,7 @@ const sortParamRank: string = "rank";
 const sortParamDateAsc: string = "date-asc";
 const sortParamDateDesc: string = "date-desc";
 import { SearchBusyNoticeComponent } from '../search-busy-notice/search-busy-notice.component';
-import { holdBusySearch, isSearchBusy } from '../search-busy';
+import { SearchBusyHold, holdBusySearch, isSearchBusy } from '../search-busy';
 
 @Component({
   selector: 'app-search-api',
@@ -86,10 +86,12 @@ export class SearchApiComponent {
   private contentKindMode: "include" | "probing" | "omit" = "include";
   private legacyNames = false;
   protected isSubsequentLoading = signal<boolean>(false);
-  /** #904: set while search is still busy after its automatic retry; calling it sends the search again. */
-  protected busyRetry = signal<(() => void) | null>(null);
-  /** A busy answer to a search the page has since replaced is ignored. */
-  private searchRun = 0;
+  /** #904: set while search is still busy after its automatic retry. */
+  protected searchBusy = signal<SearchBusyHold | null>(null);
+  /** Emits when a newer search replaces the one in flight, which drops it and any retry it is waiting on. */
+  private readonly superseded = new Subject<void>();
+  /** True until the latest search answers, so scrolling does not ask for a next page and replace it. */
+  private searching = false;
   protected results = signal<SearchResult[]>([]);
   protected readonly playerService = inject(PlayerService);
   protected readonly displayCatalogName = displayCatalogName;
@@ -207,8 +209,9 @@ export class SearchApiComponent {
       this.subjectsFilter,
       this.requestedKindsFilter());
     const updatesShows = !!(reset?.podcasts || subsequent?.podcasts);
-    const run = ++this.searchRun;
-    this.busyRetry.set(null);
+    this.superseded.next();
+    this.searching = true;
+    this.searchBusy.set(null);
     this.oDataService.getEntitiesWithFacets<SearchResult>(
       new URL("/search", environment.api).toString(),
       {
@@ -223,9 +226,12 @@ export class SearchApiComponent {
         orderby: sort
       }).pipe(
         switchMap(data => (updatesShows ? this.withoutFilmShows(data.facets, filter) : of(data.facets))
-          .pipe(map(facets => ({ data, facets }))))
+          .pipe(map(facets => ({ data, facets })))),
+        takeUntil(this.superseded),
+        takeUntilDestroyed(this.destroyRef)
       ).subscribe({
         next: ({ data, facets }) => {
+          this.searching = false;
           const count: number = data.metadata.get("count");
           this.updateFacets(facets, reset, subsequent);
           if (this.applyPendingRestore()) {
@@ -238,7 +244,7 @@ export class SearchApiComponent {
             ).subscribe(async () => {
               if (this.results().length < count &&
                 this.isScrolledToBottom() &&
-                !this.isSubsequentLoading() && !this.busyRetry()) {
+                !this.isSubsequentLoading() && !this.searchBusy() && !this.searching) {
                 this.isSubsequentLoading.set(true);
                 this.page++;
                 this.execSearch(false, undefined, { podcasts: false, subjects: false });
@@ -268,16 +274,15 @@ export class SearchApiComponent {
           this.isLoading.set(false);
         },
         error: (e) => {
+          this.searching = false;
           if (this.recoverSearch(e)) {
             this.execSearch(initial, reset, subsequent);
             return;
           }
           console.error(e);
           if (isSearchBusy(e)) {
-            if (run === this.searchRun) {
-              this.busyRetry.set(holdBusySearch(this.isLoading, this.isSubsequentLoading,
-                () => this.execSearch(initial, reset, subsequent)));
-            }
+            this.searchBusy.set(holdBusySearch(this.isLoading, this.isSubsequentLoading,
+              () => this.execSearch(initial, reset, subsequent)));
             return;
           }
           this.resultsHeading.set("Something went wrong. Please try again.");

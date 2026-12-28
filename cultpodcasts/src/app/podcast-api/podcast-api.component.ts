@@ -5,7 +5,7 @@ import { nextLegacyNameLatch, normalizePlayableHit, playableSeriesField, rewrite
 import { SearchResult } from '../search-result.interface';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { combineLatest } from 'rxjs/internal/observable/combineLatest';
-import { Observable, skip } from 'rxjs';
+import { Observable, skip, Subject, takeUntil } from 'rxjs';
 import { SiteService } from '../site.service';
 import { ODataService } from '../odata.service';
 import { environment } from './../../environments/environment';
@@ -59,7 +59,7 @@ const sortParamRank: string = "rank";
 const sortParamDateAsc: string = "date-asc";
 const sortParamDateDesc: string = "date-desc";
 import { SearchBusyNoticeComponent } from '../search-busy-notice/search-busy-notice.component';
-import { holdBusySearch, isSearchBusy } from '../search-busy';
+import { SearchBusyHold, holdBusySearch, isSearchBusy } from '../search-busy';
 
 @Component({
   selector: 'app-podcast-api',
@@ -92,10 +92,12 @@ export class PodcastApiComponent {
   protected results = signal<SearchResult[]>([]);
   protected count = signal<number>(0);
   protected errorMessage = signal<string>("");
-  /** #904: set while search is still busy after its automatic retry; calling it sends the search again. */
-  protected busyRetry = signal<(() => void) | null>(null);
-  /** A busy answer to a search the page has since replaced is ignored. */
-  private searchRun = 0;
+  /** #904: set while search is still busy after its automatic retry. */
+  protected searchBusy = signal<SearchBusyHold | null>(null);
+  /** Emits when a newer search replaces the one in flight, which drops it and any retry it is waiting on. */
+  private readonly superseded = new Subject<void>();
+  /** True until the latest search answers, so scrolling does not ask for a next page and replace it. */
+  private searching = false;
   protected isLoading = signal<boolean>(true);
   protected facets = signal<SearchResultsFacets>({});
   protected readonly playerService = inject(PlayerService);
@@ -220,8 +222,9 @@ export class PodcastApiComponent {
     } else if (this.sortOrder() == "date-desc") {
       sort = "release desc";
     }
-    const run = ++this.searchRun;
-    this.busyRetry.set(null);
+    this.superseded.next();
+    this.searching = true;
+    this.searchBusy.set(null);
     this.oDataService.getEntitiesWithFacets<SearchResult>(
       new URL("/search", environment.api).toString(),
       {
@@ -236,8 +239,12 @@ export class PodcastApiComponent {
         top: this.infiniteScrollStrategy.getTake(this.page),
         facets: ["subjects,count:1000,sort:count"],
         orderby: sort
-      }).subscribe({
+      }).pipe(
+        takeUntil(this.superseded),
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe({
         next: data => {
+          this.searching = false;
           if (subsequent && this.applyPendingSubjects(data.facets)) {
             return;
           }
@@ -250,7 +257,7 @@ export class PodcastApiComponent {
             ).subscribe(async () => {
               if (this.results().length < count &&
                 this.isScrolledToBottom() &&
-                !this.isSubsequentLoading() && !this.busyRetry()) {
+                !this.isSubsequentLoading() && !this.searchBusy() && !this.searching) {
                 this.isSubsequentLoading.set(true);
                 this.page++;
                 this.execSearch(false, false);
@@ -272,16 +279,15 @@ export class PodcastApiComponent {
           this.isLoading.set(false);
         },
         error: (e) => {
+          this.searching = false;
           if (this.adoptLegacyField(e)) {
             this.execSearch(reset, subsequent);
             return;
           }
           console.error(e);
           if (isSearchBusy(e)) {
-            if (run === this.searchRun) {
-              this.busyRetry.set(holdBusySearch(this.isLoading, this.isSubsequentLoading,
-                () => this.execSearch(reset, subsequent)));
-            }
+            this.searchBusy.set(holdBusySearch(this.isLoading, this.isSubsequentLoading,
+              () => this.execSearch(reset, subsequent)));
             return;
           }
           this.errorMessage.set("Something went wrong. Please try again.");

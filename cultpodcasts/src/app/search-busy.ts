@@ -30,20 +30,29 @@ export function retrySearchOnceWhenBusy<T>(): MonoTypeOperatorFunction<T> {
   });
 }
 
+/** A search still busy after its retry: `more` says it was the next page, `retry` sends it again. */
+export interface SearchBusyHold {
+  more: boolean;
+  retry: () => void;
+}
+
 /**
- * Stops a page's spinners for a search that is still busy, and returns its "Try again": the spinner that was
- * showing comes back (first page or the next one) and the same request is sent.
+ * Stops a page's spinners for a search that is still busy. "Try again" brings back the spinner that was showing
+ * (first page or the next one) and sends the same request.
  */
 export function holdBusySearch(
   loading: WritableSignal<boolean>,
   more: WritableSignal<boolean>,
   rerun: () => void
-): () => void {
+): SearchBusyHold {
   const wasMore = more();
   loading.set(false);
   more.set(false);
-  return () => {
-    (wasMore ? more : loading).set(true);
-    rerun();
+  return {
+    more: wasMore,
+    retry: () => {
+      (wasMore ? more : loading).set(true);
+      rerun();
+    },
   };
 }
