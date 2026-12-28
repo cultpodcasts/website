@@ -55,7 +55,15 @@ export async function attachedEpisodeRedirectPath(
   }
   const location = await readLocation(`${options.shortener}/${shortId}`, options);
   const path = location ? sitePath(location, shortId, options) : null;
-  return path ? path + search : null;
+  return path ? routerSafePath(path) + search : null;
+}
+
+/**
+ * The router reads a bare `(` `)` as an auxiliary outlet and `;` as matrix parameters, so a redirect to a name
+ * holding one would land on the wrong page. `encodeURIComponent` (and RPP's copy of it) leaves parentheses bare.
+ */
+export function routerSafePath(path: string): string {
+  return path.replaceAll("(", "%28").replaceAll(")", "%29").replaceAll(";", "%3B");
 }
 
 async function readLocation(url: string, options: AttachedEpisodeRedirectOptions): Promise<string | null> {
