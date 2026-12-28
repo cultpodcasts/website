@@ -145,7 +145,7 @@ const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 
 /** Website #903: the row controls must not squeeze the title, and the column is centred like the public pages. */
 test.describe("x post order layout", () => {
-	for (const width of [375, 800, 1280]) {
+	for (const width of [320, 375, 800, 1280]) {
 		test(`at ${width}px the title has most of the row and nothing overflows`, async ({ page }) => {
 			await page.setViewportSize({ width, height: 900 });
 			await signIn(page, ["Admin"]);
@@ -167,6 +167,12 @@ test.describe("x post order layout", () => {
 				const rowBox = (await row.boundingBox())!;
 				const titleBox = (await row.locator(".item").boundingBox())!;
 				expect(titleBox.width / rowBox.width).toBeGreaterThan(width < 600 ? 0.85 : 0.55);
+				const metaBox = (await row.locator(".row-meta").boundingBox())!;
+				expect(metaBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height - 0.5);
+				for (const control of await row.locator(".thumb, .row-meta button, .row-actions button").all()) {
+					const box = (await control.boundingBox())!;
+					expect(box.x + box.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
+				}
 			}
 			expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 			const column = (await page.locator(".order-page").boundingBox())!;

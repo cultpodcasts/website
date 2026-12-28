@@ -49,7 +49,7 @@
 // Title first: chips, details and hero sit under it, so only the move buttons share its line.
 .order-row
   display: grid
-  grid-template-columns: auto auto auto minmax(0, 1fr) auto
+  grid-template-columns: auto auto 72px minmax(0, 1fr) auto
   grid-template-areas: "handle rank thumb item actions" "handle rank thumb meta actions" "details details details details details" "rejected rejected rejected rejected rejected"
   align-items: center
   column-gap: 12px
@@ -138,12 +138,16 @@ a.item-title
   gap: 12px
   margin-top: 16px
 
-// Narrow: the title takes a full line of its own, with the controls below it in their tab order.
+// Narrow: the title takes a full line of its own, with the controls below it in their tab order. The move buttons
+// have their own line, so their width never adds to the thumbnail's.
 @media screen and (max-width: 600px)
   .order-row
-    grid-template-areas: "handle rank thumb . ." "item item item item item" "meta meta meta meta actions" "details details details details details" "rejected rejected rejected rejected rejected"
-    row-gap: 4px
+    grid-template-areas: "handle rank thumb . ." "item item item item item" "meta meta meta meta meta" "actions actions actions actions actions" "details details details details details" "rejected rejected rejected rejected rejected"
     padding-block: 8px
+  .item, .row-meta
+    margin-top: 4px
+  .row-actions
+    justify-self: end
 
 .cdk-drag-preview
   box-sizing: border-box

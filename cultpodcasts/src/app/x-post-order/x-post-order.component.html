@@ -53,20 +53,20 @@
         <span class="item-meta">{{ entry.parentName }} · {{ entry.kind }} · {{ ukDateTime(entry.release) }}</span>
       </span>
       <span class="row-meta">
-      @if (entry.reason === 'Hero') {
-      <span class="chip hero">Hero</span>
-      }
-      @if (isDefaultOrder()) {
-      <span class="chip budget" [class.over]="!entry.fitsTodaysBudget">{{ entry.fitsTodaysBudget ? 'Fits today’s budget' : 'Over today’s budget' }}</span>
-      }
+        @if (entry.reason === 'Hero') {
+          <span class="chip hero">Hero</span>
+        }
+        @if (isDefaultOrder()) {
+          <span class="chip budget" [class.over]="!entry.fitsTodaysBudget">{{ entry.fitsTodaysBudget ? 'Fits today’s budget' : 'Over today’s budget' }}</span>
+        }
         <button matIconButton type="button" class="details-toggle" [attr.aria-label]="'Details of ' + entry.title"
-          [attr.aria-expanded]="isOpen(entry)" (click)="toggleDetails(entry)">
+            [attr.aria-expanded]="isOpen(entry)" (click)="toggleDetails(entry)">
           <mat-icon class="material-symbols-outlined">{{ isOpen(entry) ? 'expand_less' : 'expand_more' }}</mat-icon>
         </button>
         @if (canToggleHero(entry)) {
-        <button matButton type="button" class="hero-toggle" [disabled]="!!busyReason()" disabledInteractive
-          [attr.aria-label]="(entry.reason === 'Hero' ? 'Remove hero from ' : 'Make hero: ') + entry.title"
-          (click)="toggleHero(entry)">{{ entry.reason === 'Hero' ? 'Remove hero' : 'Make hero' }}</button>
+          <button matButton type="button" class="hero-toggle" [disabled]="!!busyReason()" disabledInteractive
+              [attr.aria-label]="(entry.reason === 'Hero' ? 'Remove hero from ' : 'Make hero: ') + entry.title"
+              (click)="toggleHero(entry)">{{ entry.reason === 'Hero' ? 'Remove hero' : 'Make hero' }}</button>
         }
       </span>
       <span class="row-actions">
