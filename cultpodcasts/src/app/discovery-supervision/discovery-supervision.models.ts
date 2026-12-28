@@ -91,6 +91,8 @@ export interface DiscoverySubmissionDetail {
   submitterSubject: string;
   submittedAt: Date;
   submitterAcceptedResultIds: string[];
+  /** The submitter's note on the whole submission (RPP #2215). */
+  submissionNote?: string | null;
   supervisorAcceptedResultIds?: string[] | null;
   addedBySupervisorResultIds?: string[] | null;
   removedBySupervisorResultIds?: string[] | null;

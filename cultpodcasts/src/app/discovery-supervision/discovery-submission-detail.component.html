@@ -52,6 +52,12 @@
     }
   </header>
 
+  @if (d.submissionNote) {
+  <section class="submission-note" aria-label="Submitter's note">
+    <p><strong>Submitter's note:</strong> {{d.submissionNote}}</p>
+  </section>
+  }
+
   <div class="review-bar" [class.review-bar--sticky]="editable()">
     <section class="pick-summary" aria-label="Picks">
       @if (d.submitterAcceptedResultIds.length) {<span class="pick-legend" data-pick="kept">{{d.submitterAcceptedResultIds.length}} submitter pick(s)</span>}
@@ -158,6 +164,7 @@
         [selectedEvent]="editable() ? unlockedEvent : lockedEvent"
         [suggestionsRemovable]="editable()" [removingSuggestionIds]="removingSuggestionIds()"
         (removeSuggestion)="removeSuggestion(row.result.id, $event)"></discovery-item>
+      <app-discovery-submitter-notes [notes]="row.result.submitter" [podcasts]="row.result.matchingPodcasts" />
       @if (editable() && commentOpen(row.result.id)) {
       <mat-form-field appearance="outline" class="full-width review-item__comment" subscriptSizing="dynamic">
         <mat-label>Comment on this item</mat-label>
