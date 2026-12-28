@@ -34,6 +34,7 @@ import { EditPodcastDialogResponse, podcastPostUpdateFlags } from '../edit-podca
 import { applyTransferredPodcastKindClose } from '../catalogue-links';
 import { subjectMatchReasons } from '../subject-match-reasons';
 import { runtimeLabel } from '../runtime-label.util';
+import { markdownToHtml } from '../markdown-lite';
 
 export interface DiscoveryScoreDisplay {
   label: string;
@@ -145,10 +146,17 @@ export class DiscoveryItemComponent implements OnInit {
     }
   }
 
+  protected readonly episodeDescriptionHtml = computed(() => markdownToHtml(this.result().episodeDescription));
+  protected readonly showDescriptionHtml = computed(() => markdownToHtml(this.result().showDescription));
+
   handleResult($event: Event, result: DiscoveryResult) {
     if (this.submitted())
       return;
     let element: Element = $event.target as Element;
+    // Following a link in a description is not a pick.
+    if (element.closest('a')) {
+      return;
+    }
     var isButton = false;
     isButton = element.nodeName.toLowerCase() === 'button' || element.getAttribute("mat-icon-button") != null;
     while (!isButton && element.nodeName.toLowerCase() != "mat-card") {
