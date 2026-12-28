@@ -227,7 +227,8 @@ export class SearchApiComponent {
         count: true,
         skip: this.infiniteScrollStrategy.getSkip(this.page),
         top: this.infiniteScrollStrategy.getTake(this.page),
-        facets: this.searchFacets(),
+        // #907: a further page only adds results; its counts would be thrown away.
+        facets: initial ? this.searchFacets() : [],
         orderby: sort
       }).pipe(
         switchMap(data => (updatesShows ? this.withoutFilmShows(data.facets, filter) : of(data.facets))
