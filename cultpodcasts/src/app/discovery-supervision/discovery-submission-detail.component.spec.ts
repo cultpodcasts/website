@@ -944,4 +944,46 @@ describe('DiscoverySubmissionDetailComponent', () => {
       expect(sent.acceptedResultIds).toEqual([A]);
     });
   });
+
+  describe("the submitter's notes (website #900, RPP #2215)", () => {
+    const notes = () => ({
+      resultId: A, confidence: 'borderline', note: 'Maybe not about this', languageCode: 'es', languageNote: 'Spoken Spanish',
+      nonCanonicalSubjects: ['Wellness cults'], suggestedSearchTerms: ['retreat', 'guru'],
+      flaggedWrongSubjects: [{ subject: 'Scientology', reason: 'only mentioned' }, { subject: 'NXIVM' }]
+    });
+    const withNotes = () => detail({
+      submissionNote: 'Checked the first two closely',
+      reports: [{
+        id: 'r1', discoveryBegan: new Date('2026-10-11T09:00:00Z'), state: 'PendingSupervisor',
+        results: [
+          { ...result(A, 'One'), submitter: notes(), matchingPodcasts: [{ name: 'Show', visible: true, visibleEpisodes: 1, language: 'fr' }] },
+          result(B, 'Two')
+        ] as never
+      }]
+    });
+    const block = (id: string) => card(id).querySelector('.submitter-notes') as HTMLElement | null;
+
+    it('shows the submission note and each note of a result as its own element, apart from supervisor comments', async () => {
+      await create(withNotes());
+      expect(el().querySelector('.submission-note')?.textContent).toContain("Submitter's note: Checked the first two closely");
+      const own = block(A)!;
+      expect(own.querySelector('.submitter-notes__confidence')?.textContent?.trim()).toBe('Borderline');
+      expect(own.querySelector('.submitter-notes__note')?.textContent).toBe('Maybe not about this');
+      expect(own.querySelector('.submitter-notes__language dd')?.textContent).toContain('Spanish');
+      expect(own.querySelector('.submitter-notes__language dd')?.textContent).toContain('Spoken Spanish');
+      expect(own.querySelector('.submitter-notes__subjects dd')?.textContent).toBe('Wellness cults');
+      expect(own.querySelector('.submitter-notes__terms dd')?.textContent).toBe('retreat, guru');
+      expect([...own.querySelectorAll('.submitter-notes__wrong dd')].map(d => d.textContent)).toEqual([
+        'Scientology: only mentioned', 'NXIVM'
+      ]);
+      expect(card(A).querySelector('textarea')).toBeNull();
+    });
+
+    it("shows the matched podcast's language, and nothing for a result without either", async () => {
+      await create(withNotes());
+      expect(card(A).querySelector('.podcast-language')?.textContent).toBe('Podcast language: French (Français)');
+      expect(block(B)).toBeNull();
+      expect(card(B).querySelector('.podcast-language')).toBeNull();
+    });
+  });
 });
