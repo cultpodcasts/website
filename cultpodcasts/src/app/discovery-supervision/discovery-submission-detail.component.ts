@@ -14,6 +14,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { DiscoveryItemComponent } from '../discovery-item/discovery-item.component';
+import { DiscoverySubmitterNotesComponent } from './discovery-submitter-notes.component';
 import { DiscoveryResult } from '../discovery-result.interface';
 import {
   DiscoverySubmissionCreateDecisions,
@@ -96,7 +97,7 @@ function reviewKey(d: DiscoverySubmissionDetail): string {
     EpisodesApiComponent,
     MatExpansionModule,
     DatePipe, RouterLink, MatButtonModule, MatButtonToggleModule, MatCheckboxModule,
-    MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, MatProgressBarModule, DiscoveryItemComponent
+    MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, MatProgressBarModule, DiscoveryItemComponent, DiscoverySubmitterNotesComponent
   ],
   templateUrl: './discovery-submission-detail.component.html',
   styleUrl: './discovery-supervision.sass',
