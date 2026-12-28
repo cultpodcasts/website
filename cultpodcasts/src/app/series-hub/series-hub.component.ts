@@ -168,6 +168,10 @@ export class SeriesHubComponent {
     this.superseded.next();
     this.searching = true;
     this.searchBusy.set(null);
+    // A fresh search replaces any next page still coming, so its spinner goes too.
+    if (reset) {
+      this.isSubsequentLoading.set(false);
+    }
     this.oData.getEntitiesWithFacets<SearchResult>(
       new URL("/search", environment.api).toString(),
       {
