@@ -470,6 +470,24 @@ describe('SearchApiComponent', () => {
       expect(sent[1].observed).toBe(false);
     });
 
+    it('stops the next-page spinner when a fresh search replaces that page', async () => {
+      const odata = TestBed.inject(ODataService) as unknown as Record<string, unknown>;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      odata['getEntitiesWithFacets'] = (() => new Subject<never>()) as never;
+      const component = fixture.componentInstance as unknown as {
+        isSubsequentLoading: { (): boolean; set(value: boolean): void };
+        execSearch(initial: boolean): void;
+      };
+      component.isSubsequentLoading.set(true);
+      component.execSearch(false);
+      expect(component.isSubsequentLoading()).toBe(true);
+
+      fixture.componentInstance.toggleSubject('Topic');
+
+      expect(component.isSubsequentLoading()).toBe(false);
+    });
+
     it('shows a busy next page below the results, where the reader is', async () => {
       const odata = TestBed.inject(ODataService) as unknown as Record<string, unknown>;
       fixture.detectChanges();

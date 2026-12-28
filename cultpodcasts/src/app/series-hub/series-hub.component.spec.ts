@@ -580,6 +580,23 @@ describe("SeriesHubComponent", () => {
       expect(sent[1].observed).toBe(false);
     });
 
+    it('stops the next-page spinner when a fresh search replaces that page', async () => {
+      const fixture = await render('tv');
+      await fixture.whenStable();
+      oData['getEntitiesWithFacets'] = (() => new Subject<never>()) as never;
+      const component = fixture.componentInstance as unknown as {
+        isSubsequentLoading: { (): boolean; set(value: boolean): void };
+        load(name: string, hub: string, reset: boolean, refreshFacets: boolean): void;
+      };
+      component.isSubsequentLoading.set(true);
+      component.load('Nightly', 'tv', false, false);
+      expect(component.isSubsequentLoading()).toBe(true);
+
+      fixture.componentInstance['toggleSubject']('World');
+
+      expect(component.isSubsequentLoading()).toBe(false);
+    });
+
     it('shows a busy next page below the results, where the reader is', async () => {
       const fixture = await render('tv');
       await fixture.whenStable();
