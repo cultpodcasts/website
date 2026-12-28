@@ -1,6 +1,14 @@
 <app-site-loading [active]="isLoading() || isSubsequentLoading()"
   [label]="isSubsequentLoading() ? 'Loading more episodes' : 'Updating results'" />
 
+@if (searchBusy(); as busy) {
+@if (!busy.more) {
+<section class="browse-error">
+  <app-search-busy-notice (tryAgain)="busy.retry()" />
+</section>
+}
+}
+
 @if (isLoading() && results().length === 0) {
 <app-browse-loading-skeleton />
 } @else {
@@ -8,7 +16,7 @@
   [class.is-updating]="isLoading() && results().length > 0" id="results">
   <div class="browse-filters">
     <div class="browse-toolbar">
-      <h2>{{resultsHeading()}}</h2>
+      <h2>{{ searchBusy() && !searchBusy()!.more ? '' : resultsHeading() }}</h2>
       <button type="button" class="browse-sort" [matMenuTriggerFor]="sort" id="sort">
         {{ sortLabel() }}
         <mat-icon>arrow_drop_down</mat-icon>
@@ -101,6 +109,10 @@
     <div class="browse-more__dots"><span></span><span></span><span></span></div>
     Loading more
   </div>
+  }
+
+  @if (searchBusy()?.more) {
+  <app-search-busy-notice (tryAgain)="searchBusy()!.retry()" />
   }
 </section>
 }
