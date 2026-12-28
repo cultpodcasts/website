@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute, Params, Router } from '@angular/router';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { BehaviorSubject, NEVER, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, of, throwError, Subject } from 'rxjs';
 import { ScrollDispatcher } from '@angular/cdk/scrolling';
 import { SearchApiComponent } from './search-api.component';
 import { ODataService } from '../odata.service';
@@ -41,7 +41,7 @@ function searchPage(contentKind: { value: string; count: number }[] = []) {
   };
 }
 
-type ScriptStep = 'opaque' | 'series' | 'kind' | 'server' | 'ok';
+type ScriptStep = 'opaque' | 'series' | 'kind' | 'server' | 'busy' | 'ok';
 
 describe('SearchApiComponent', () => {
   let fixture: ComponentFixture<SearchApiComponent>;
@@ -91,6 +91,9 @@ describe('SearchApiComponent', () => {
               }
               if (next === 'kind') {
                 return throwError(() => namedField('contentKind'));
+              }
+              if (next === 'busy') {
+                return throwError(() => new HttpErrorResponse({ status: 503, statusText: 'Service Unavailable' }));
               }
               if (next === 'server') {
                 return throwError(() => serverError());
@@ -419,6 +422,72 @@ describe('SearchApiComponent', () => {
         ['/search', 'hello'],
         { queryParams: { sort: 'date-desc' }, fragment: 'show=Show A' },
       ]);
+    });
+  });
+
+  describe('a busy search (#904)', () => {
+    function tryAgain(): HTMLButtonElement | undefined {
+      return [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'Try again');
+    }
+
+    it('says search is busy, not that something went wrong, and tries again on request', async () => {
+      script = ['busy', 'ok'];
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.textContent).toContain('Search is busy right now');
+      expect(fixture.nativeElement.textContent).not.toContain('Something went wrong');
+
+      tryAgain()!.click();
+      await fixture.whenStable();
+
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toEqual(calls[0]);
+      expect(fixture.nativeElement.textContent).not.toContain('Search is busy');
+      expect(fixture.nativeElement.textContent).toContain('0 results');
+    });
+  });
+
+  describe('a search that has been replaced, or a busy next page (#904)', () => {
+    it('drops the earlier search when a newer one starts, and the newer one when the page goes', async () => {
+      const sent: Subject<never>[] = [];
+      const odata = TestBed.inject(ODataService) as unknown as Record<string, unknown>;
+      odata['getEntitiesWithFacets'] = (() => {
+        const request = new Subject<never>();
+        sent.push(request);
+        return request;
+      }) as never;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.componentInstance.toggleSubject('Topic');
+
+      expect(sent).toHaveLength(2);
+      expect(sent[0].observed).toBe(false);
+      expect(sent[1].observed).toBe(true);
+
+      fixture.destroy();
+      expect(sent[1].observed).toBe(false);
+    });
+
+    it('shows a busy next page below the results, where the reader is', async () => {
+      const odata = TestBed.inject(ODataService) as unknown as Record<string, unknown>;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      odata['getEntitiesWithFacets'] = (() => throwError(() => new HttpErrorResponse({ status: 503 }))) as never;
+      const component = fixture.componentInstance as unknown as {
+        isSubsequentLoading: { set(value: boolean): void };
+        execSearch(initial: boolean): void;
+      };
+      component.isSubsequentLoading.set(true);
+      component.execSearch(false);
+      await fixture.whenStable();
+
+      const element = fixture.nativeElement as HTMLElement;
+      const notices = element.querySelectorAll('app-search-busy-notice');
+      expect(notices).toHaveLength(1);
+      expect(element.querySelector('.browse-grid')!.compareDocumentPosition(notices[0]) & Node.DOCUMENT_POSITION_FOLLOWING)
+        .toBeTruthy();
     });
   });
 });
