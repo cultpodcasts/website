@@ -1,0 +1,41 @@
+:host
+  display: block
+  font-size: 13px
+  overflow-wrap: anywhere
+
+p
+  margin: 0 0 4px
+
+.podcast-language
+  color: var(--mat-sys-on-surface-variant, inherit)
+
+.submitter-notes
+  padding: 8px 12px
+  border-radius: 8px
+  border-left: 4px solid var(--mat-sys-tertiary, #7d5260)
+  background: var(--mat-sys-surface-container-low, rgba(127,127,127,.06))
+
+.submitter-notes__title
+  font-weight: 600
+
+.submitter-notes__confidence
+  margin-left: 8px
+  padding: 1px 10px
+  border-radius: 999px
+  background: var(--mat-sys-secondary-container, #e8def8)
+  color: var(--mat-sys-on-secondary-container, #1d192b)
+  &[data-confidence="borderline"]
+    background: var(--mat-sys-error-container, #f9dedc)
+    color: var(--mat-sys-on-error-container, #410e0b)
+
+.submitter-notes__note
+  white-space: pre-wrap
+
+dl
+  margin: 0
+
+dt
+  font-weight: 600
+
+dd
+  margin: 0 0 4px
