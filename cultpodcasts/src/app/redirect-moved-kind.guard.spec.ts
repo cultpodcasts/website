@@ -437,6 +437,44 @@ describe("redirectMovedKind", () => {
       expect(responseInit.headers.get("Cache-Control")).toBe("public, max-age=300");
     });
 
+    it("301s a merged episode's old page to the episode it was merged into (website #896)", async () => {
+      const path = `/podcast/New%20Show/${guids.toBase64("0a1b2c3d-1111-4222-8333-444455556666")}`;
+      for (const old of [shortId, id]) {
+        const responseInit = server();
+        const { result } = await run(undefined, `/podcast/New%20Show/${old}`, responseInit, {
+          query: old, podcastName: "New Show", shortFetch: redirecting(`https://cultpodcasts.com${path}`).fn
+        });
+        expect((result as UrlTree).toString()).toBe(path);
+        expect(responseInit.status).toBe(301);
+        expect(responseInit.headers.get("Cache-Control")).toBe("public, max-age=300");
+      }
+    });
+
+    it("keeps parentheses in the target's name: the router reads a bare ( as an outlet (website #896)", async () => {
+      const target = guids.toBase64("0a1b2c3d-1111-4222-8333-444455556666");
+      for (const [name, encoded] of [["Show (Live)", "Show%20%28Live%29"], ["(Un)Belief; a story", "%28Un%29Belief%3B%20a%20story"]]) {
+        const responseInit = server();
+        // As RPP writes it: parentheses left bare.
+        const location = `https://cultpodcasts.com/podcast/${encodeURIComponent(name).replaceAll("%3B", ";")}/${target}`;
+        const { result, router } = await run(undefined, `/podcast/Old%20Show/${shortId}`, responseInit, { query: shortId, shortFetch: redirecting(location).fn });
+        expect(router.serializeUrl(result as UrlTree), name).toBe(`/podcast/${encoded}/${target}`);
+        expect(responseInit.headers.get("Location"), name).toBe(`/podcast/${encoded}/${target}`);
+      }
+    });
+
+    it("keeps parentheses in a moved item's new address (movedKindRedirect, short-id and hub redirects)", async () => {
+      const moved = await run(hit({ contentKind: "Film", podcastName: "", episodeTitle: "One (Off)" }), `/podcast/Old%20Show/${shortId}`, server());
+      expect(moved.router.serializeUrl(moved.result as UrlTree)).toBe(`/film/One%20%28Off%29/${guids.toCatalogueShortId(id, "Film")}`);
+      const renamed = await run(hit({ contentKind: "Episode", podcastName: "New (Show)" }), `/podcast/Old%20Show/${shortId}`, server());
+      expect(renamed.router.serializeUrl(renamed.result as UrlTree)).toBe(`/podcast/New%20%28Show%29/${shortId}`);
+      const guid = await run(undefined, `/podcast/Old%20%28Show%29/${id}`, server(), { podcastName: "Old (Show)" });
+      expect(guid.router.serializeUrl(guid.result as UrlTree)).toBe(`/podcast/Old%20%28Show%29/${shortId}`);
+      const series = await run(undefined, `/podcast/Show%20%28A%29`, server(), {
+        query: null, podcastName: "Show (A)", seriesHits: [hit({ contentKind: "NewsReport", podcastName: "Show (A)" })]
+      });
+      expect(series.router.serializeUrl(series.result as UrlTree)).toBe("/news/Show%20%28A%29");
+    });
+
     it("goes straight to the target (one hop) for the full GUID form of an attached episode", async () => {
       const responseInit = server();
       const { result } = await run(undefined, `/podcast/Old%20Show/${id}`, responseInit, { shortFetch: redirecting(film).fn });
@@ -458,7 +496,7 @@ describe("redirectMovedKind", () => {
         async () => ({ status: 404, headers: { get: () => null } }),
         async () => { throw new Error("network"); },
         redirecting("https://www.youtube.com/watch?v=abc").fn,
-        redirecting("https://cultpodcasts.com/podcast/Old%20Show/${shortId}").fn,
+        redirecting(`https://cultpodcasts.com/podcast/Old%20Show/${shortId}`).fn,
       ] as ShortLinkFetch[]) {
         const responseInit = server();
         const { result } = await run(undefined, `/podcast/Old%20Show/${shortId}`, responseInit, { shortFetch });
