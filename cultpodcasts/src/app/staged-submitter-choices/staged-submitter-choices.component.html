@@ -1,0 +1,82 @@
+<section class="group" aria-labelledby="choices-heading" id="submitter-choices">
+    <h3 id="choices-heading">Submitter's notes</h3>
+    @if (notes(); as n) {
+    @if (n.submissionNote) {
+    <p class="note">{{ n.submissionNote }}</p>
+    }
+    @if (n.note) {
+    <p class="note">{{ n.note }}</p>
+    }
+
+    @for (flag of n.flaggedWrongSubjects; track flag.subject) {
+    @let on = isChosen(choices(), 'removeSubjects', flag.subject);
+    <div class="choice" data-choice="remove-subject">
+        <span>Wrongly matched subject: <strong>{{ flag.subject }}</strong>@if (flag.reason) { ({{ flag.reason }})}</span>
+        <button type="button" matButton="tonal" [attr.aria-pressed]="on" [disabled]="disabled()"
+            [attr.aria-label]="(on ? 'Keep subject ' : 'Remove subject ') + flag.subject"
+            (click)="toggle('removeSubjects', flag.subject)">{{ on ? 'Undo' : 'Remove' }}</button>
+    </div>
+    }
+
+    @for (suggestion of n.subjectSuggestions; track suggestion.subject) {
+    @let on = isChosen(choices(), 'addSubjects', suggestion.subject);
+    <div class="choice" data-choice="add-subject">
+        <span>Suggested subject: <strong>{{ suggestion.subject }}</strong>@if (suggestion.reason) { ({{ suggestion.reason }})}</span>
+        <button type="button" matButton="tonal" [attr.aria-pressed]="on" [disabled]="disabled()"
+            [attr.aria-label]="(on ? 'Do not add subject ' : 'Add subject ') + suggestion.subject"
+            (click)="toggle('addSubjects', suggestion.subject)">{{ on ? 'Undo' : 'Add' }}</button>
+    </div>
+    }
+
+    @for (term of terms(); track term) {
+    @let on = isChosen(choices(), 'searchTerms', term);
+    <div class="choice" data-choice="search-term">
+        <span>Suggested search term: <strong>{{ term }}</strong></span>
+        <button type="button" matButton="tonal" [attr.aria-pressed]="on" [disabled]="disabled()"
+            [attr.aria-label]="(on ? 'Do not add search term ' : 'Add search term ') + term"
+            (click)="toggle('searchTerms', term)">{{ on ? 'Undo' : 'Add' }}</button>
+    </div>
+    }
+
+    @if (language(); as code) {
+    @let on = choices()?.language === code;
+    <div class="choice" data-choice="language">
+        <span>Language: <strong>{{ label(code) }}</strong>@if (n.languageNote) { ({{ n.languageNote }})}</span>
+        <button type="button" matButton="tonal" [attr.aria-pressed]="on" [disabled]="disabled()"
+            [attr.aria-label]="(on ? 'Do not set language ' : 'Set language ') + label(code)"
+            (click)="toggleLanguage(code)">{{ on ? 'Undo' : 'Set' }}</button>
+    </div>
+    } @else if (n.languageNote) {
+    <p class="note">Language: {{ n.languageNote }}</p>
+    }
+
+    @if (n.nonCanonicalSubjects?.length) {
+    <p class="note">Subjects not in our list: {{ n.nonCanonicalSubjects!.join(', ') }}</p>
+    }
+    }
+
+    @if (saved()) {
+    <div class="outcome" id="choices-outcome" role="status">
+        <p>When added, the episode will:</p>
+        <ul>
+            @if (choices()?.removeSubjects?.length) {
+            <li>lose the subjects {{ choices()!.removeSubjects!.join(', ') }}</li>
+            }
+            @if (choices()?.addSubjects?.length) {
+            <li>gain the subjects {{ choices()!.addSubjects!.join(', ') }}</li>
+            }
+            @if (choices()?.searchTerms?.length) {
+            <li>gain the search terms {{ choices()!.searchTerms!.join(', ') }}</li>
+            }
+            @if (choices()?.language; as chosen) {
+            <li>be in {{ label(chosen) }}</li>
+            }
+            @if (choices()?.keepAsPodcast) {
+            <li>be kept as a podcast episode</li>
+            }
+        </ul>
+        <button type="button" matButton="text" class="clear-choices" [disabled]="disabled()"
+            (click)="choicesChange.emit({})">Clear choices</button>
+    </div>
+    }
+</section>

@@ -1,4 +1,4 @@
-import type { StagedSubmissionCommitOutcomeDto } from '@cultpodcasts/contracts';
+import type { StagedSubmissionCommitOutcomeDto, StagedSubmissionDto } from '@cultpodcasts/contracts';
 
 /**
  * Wire shapes of the staged-submission commands the Add dialog sends and reads (RPP #1211, Api #351 / #352).
@@ -46,3 +46,33 @@ export interface StagedBulkItemOutcome {
 
 /** `POST /staged-submissions/{id}/approve` and `/return` answer the commit outcome shape (`Committed`, `Returned`, ...). */
 export type StagedSupervisorOutcome = StagedSubmissionCommitOutcomeDto;
+
+/**
+ * The submitter's notes and the curator's saved choices on a staged item (website#915, RPP #2253). Written here until
+ * `@cultpodcasts/contracts` carries them on `StagedSubmissionDto`.
+ */
+export interface StagedSubmitterNotes {
+  submissionNote?: string | null;
+  confidence?: 'keep' | 'borderline' | null;
+  note?: string | null;
+  languageCode?: string | null;
+  languageNote?: string | null;
+  nonCanonicalSubjects?: string[] | null;
+  suggestedSearchTerms?: string[] | null;
+  flaggedWrongSubjects?: { subject: string; reason?: string | null }[] | null;
+  subjectSuggestions?: { subject: string; reason?: string | null; matchedTerms?: string[] | null }[] | null;
+}
+
+/** The body of `PUT StagedSubmissions/{id}/choices`: it replaces the whole set, and `{}` clears it. */
+export interface StagedSubmissionChoices {
+  keepAsPodcast?: boolean;
+  addSubjects?: string[];
+  removeSubjects?: string[];
+  searchTerms?: string[];
+  language?: string;
+}
+
+export type StagedItemWithChoices = StagedSubmissionDto & {
+  submitterNotes?: StagedSubmitterNotes | null;
+  choices?: StagedSubmissionChoices | null;
+};

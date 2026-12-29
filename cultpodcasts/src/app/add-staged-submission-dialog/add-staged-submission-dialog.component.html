@@ -120,6 +120,22 @@
         </mat-form-field>
     </section>
 
+    @if (kind() === 'Episode') {
+    @if (staged.submitterNotes || hasSavedChoices()) {
+    <app-staged-submitter-choices [notes]="staged.submitterNotes" [choices]="staged.choices"
+        [disabled]="isSavingChoices() || isSending()" (choicesChange)="saveChoices($event)" />
+    }
+    } @else if (hasSavedChoices()) {
+    <section class="group" id="choices-other-kind">
+        <p class="note">Your saved choices apply only to a podcast episode.</p>
+        <button type="button" matButton="tonal" (click)="saveChoices({})"
+            [disabled]="isSavingChoices() || isSending()">Clear saved choices</button>
+    </section>
+    }
+    @if (choicesError(); as error) {
+    <p class="error" role="alert" id="choices-error">{{ error }}</p>
+    }
+
     @if (hasLanguageHold() && staged.scraped.language?.hold; as hold) {
     <section class="group prompt" aria-labelledby="language-heading" id="language-prompt">
         <h3 id="language-heading">Unsupported language</h3>
