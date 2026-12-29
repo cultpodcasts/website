@@ -13,8 +13,11 @@ import { NewsReportComponent } from './news-report/news-report.component';
 
 const id = '00112233-4455-4677-8899-aabbccddeeff';
 
-async function renderMissingPage(component: Type<unknown>): Promise<HTMLElement> {
-  const params = { slug: 'Synthetic', query: 'synthetic-short-id' };
+async function renderMissingPage(
+  component: Type<unknown>,
+  params: Record<string, string> = { slug: 'Synthetic', query: 'synthetic-short-id' },
+  episodeId = id,
+): Promise<HTMLElement> {
   await TestBed.configureTestingModule({
     imports: [component],
     providers: [
@@ -22,7 +25,7 @@ async function renderMissingPage(component: Type<unknown>): Promise<HTMLElement>
       provideRouter([]),
       { provide: PLATFORM_ID, useValue: 'browser' },
       { provide: ActivatedRoute, useValue: { params: of(params), queryParams: of({}), snapshot: { params } } },
-      { provide: GuidService, useValue: { parseCatalogueShortId: () => ({ id, contentKind: null }), getEpisodeUuid: () => id } },
+      { provide: GuidService, useValue: { parseCatalogueShortId: () => ({ id: episodeId, contentKind: null }), getEpisodeUuid: () => episodeId } },
       { provide: SeoService, useValue: { AddMetaTags: () => undefined } },
       { provide: EpisodeService, useValue: { GetEpisodeDetailsFromApi: async () => undefined, getPlayableById: async () => undefined } },
       { provide: MatDialog, useValue: { open: vi.fn() } },
@@ -37,8 +40,8 @@ async function renderMissingPage(component: Type<unknown>): Promise<HTMLElement>
   return fixture.nativeElement as HTMLElement;
 }
 
-async function renderMissing(component: Type<unknown>): Promise<string> {
-  const page = await renderMissingPage(component);
+async function renderMissing(component: Type<unknown>, params?: Record<string, string>, episodeId?: string): Promise<string> {
+  const page = await renderMissingPage(component, params, episodeId);
   return page.querySelector('.browse-empty h2')?.textContent?.trim() ?? '';
 }
 
@@ -52,6 +55,10 @@ describe('kind-specific not-found text', () => {
     const link = page.querySelector<HTMLAnchorElement>('.browse-empty #cta-button a');
     expect(link?.textContent?.trim()).toBe('Search films');
     expect(link?.getAttribute('href')).toBe('/search/*#kind=Film');
+  });
+
+  it('a film name that opened no film says Film not found', async () => {
+    expect(await renderMissing(FilmPageComponent, { slug: 'Nothing' }, '')).toBe('Film not found.');
   });
 
   it('a missing TV show episode says TV episode not found', async () => {

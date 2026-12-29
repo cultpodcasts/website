@@ -75,6 +75,20 @@ test.describe("catalogue pages with a faked search API", () => {
 		await expect(badge).toContainText("Film");
 	});
 
+	for (const [form, suffix] of [["without", ""], ["with", "/"]]) {
+		test(`a film name ${form} a trailing slash opens the film at its full address`, async ({ page }) => {
+			await page.goto(`/film/${encodeURIComponent("One Off")}${suffix}`);
+			const full = `/film/${encodeURIComponent("One Off")}/${guids.toCatalogueShortId(id, "Film")}`;
+			await expect.poll(() => new URL(page.url()).pathname).toBe(full);
+			await expect(page.getByRole("heading", { name: "One Off" })).toBeVisible();
+		});
+	}
+
+	test("an unknown film name says the film was not found", async ({ page }) => {
+		await page.goto(`/film/${encodeURIComponent("No Such Film")}`);
+		await expect(page.getByRole("heading", { name: "Film not found." })).toBeVisible();
+	});
+
 	test("an old podcast short id for a film leaves for /film/ without saying not found", async ({ page }) => {
 		const legacy = guids.toBase64(id);
 		await page.goto(`/podcast/${encodeURIComponent("Old Show")}/${legacy}`);

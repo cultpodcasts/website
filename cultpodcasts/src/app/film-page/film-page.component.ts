@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
+import { NgTemplateOutlet } from "@angular/common";
 import { MatButtonModule } from "@angular/material/button";
 import { MatDialog } from "@angular/material/dialog";
 import { RouterLink } from "@angular/router";
@@ -22,7 +23,7 @@ import { FilmTrailersComponent } from "../film-trailers/film-trailers.component"
   templateUrl: "./film-page.component.html",
   styleUrl: "./film-page.component.sass",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, MatButtonModule, SiteLoadingComponent, EpisodeLoadingSkeletonComponent, PlayableDetailFilmComponent, FilmTrailersComponent],
+  imports: [NgTemplateOutlet, RouterLink,MatButtonModule, SiteLoadingComponent, EpisodeLoadingSkeletonComponent, PlayableDetailFilmComponent, FilmTrailersComponent],
 })
 export class FilmPageComponent {
   private readonly dialog = inject(MatDialog);
