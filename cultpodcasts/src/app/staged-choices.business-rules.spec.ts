@@ -125,6 +125,17 @@ describe('Staged item: the submitter\'s notes are applied one at a time (website
     expect(host().querySelector('#choices-error')?.textContent).toContain('The item had changed');
   });
 
+  it('shows the reason the server gives for refusing a choice', async () => {
+    await open(item());
+    service.setChoices.mockReturnValue(throwError(() =>
+      new HttpErrorResponse({ status: 400, error: { Message: 'The language is not supported.' } })));
+
+    button('Add subject Flat Earth').click();
+    await settle();
+
+    expect(host().querySelector('#choices-error')?.textContent).toContain('The language is not supported.');
+  });
+
   it('will not add saved choices to anything but a podcast episode', async () => {
     await open(item({ choices: { addSubjects: ['Flat Earth'] } }));
 

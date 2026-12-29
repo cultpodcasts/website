@@ -72,7 +72,9 @@ export function suggestedTerms(terms: string[] | null | undefined): string[] {
 }
 
 export function choicesRefusalMessage(status: number, body: unknown): string {
-  const message = (body as { message?: unknown } | null)?.message;
+  // The route's refusals are written `Message`; `message` covers a body that names it the usual way.
+  const refusal = body as { Message?: unknown; message?: unknown } | null;
+  const message = refusal?.Message ?? refusal?.message;
   switch (status) {
     case 400:
       return typeof message === 'string' && message ? message : 'That choice was refused.';
