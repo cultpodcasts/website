@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AddStagedSubmissionDialogComponent } from './add-staged-submission-dialog/add-staged-submission-dialog.component';
 import { offeredLanguage, suggestedTerms, toggleChoice } from './staged-choices.util';
+import { stagedCommitRefusalMessage } from './staged-submission.util';
 import type { StagedItemWithChoices } from './staged-submission.interface';
 import { StagedSubmissionService } from './staged-submission.service';
 import { SubmitSeriesResolveService } from './submit-series-resolve.service';
@@ -134,6 +135,11 @@ describe('Staged item: the submitter\'s notes are applied one at a time (website
     await settle();
 
     expect(host().querySelector('#choices-error')?.textContent).toContain('The language is not supported.');
+  });
+
+  it.each(['Message', 'message'])('shows the reason an Add or Discard refusal gives as %s', key => {
+    expect(stagedCommitRefusalMessage(400, { [key]: 'A return needs a non-blank reason.' }))
+      .toBe('A return needs a non-blank reason.');
   });
 
   it('will not add saved choices to anything but a podcast episode', async () => {
