@@ -15,6 +15,8 @@ import {
 } from './pending-submissions.util';
 import type {
   StagedBulkItemOutcome,
+  StagedItemWithChoices,
+  StagedSubmissionChoices,
   StagedSupervisorOutcome
 } from './staged-submission.interface';
 
@@ -38,7 +40,7 @@ export class StagedSubmissionService {
 
   /** The item with its ETag (the body's `etag`, which every write sends back as `If-Match`). */
   get(id: string) {
-    return this.http.get<StagedSubmissionDto>(this.url(id), { context: this.context('curate') });
+    return this.http.get<StagedItemWithChoices>(this.url(id), { context: this.context('curate') });
   }
 
   /**
@@ -51,6 +53,18 @@ export class StagedSubmissionService {
       url.searchParams.set('state', state);
     }
     return this.http.get<StagedSubmissionDto[]>(url.toString(), { context: this.context(STAGED_READ_SCOPE) });
+  }
+
+  /**
+   * Command: replaces the curator's saved choices (`{}` clears them). A 202 acknowledgement, so GET the item again for
+   * them and for its new ETag.
+   */
+  setChoices(id: string, etag: string, choices: StagedSubmissionChoices) {
+    return this.http.put<null>(this.url(id, 'choices'), choices, {
+      context: this.context('curate'),
+      headers: { 'If-Match': etag },
+      observe: 'response'
+    });
   }
 
   /** Command: 202 with the commit outcome (`Committed`, `AlreadyCommitted`, `AwaitingSupervisorReview`). */

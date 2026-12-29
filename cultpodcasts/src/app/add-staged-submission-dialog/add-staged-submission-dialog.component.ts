@@ -18,8 +18,12 @@ import { SubmitSeriesResolveService } from '../submit-series-resolve.service';
 import type {
   StagedContentKind,
   StagedIdentityDecision,
-  StagedLanguageDecision
+  StagedItemWithChoices,
+  StagedLanguageDecision,
+  StagedSubmissionChoices
 } from '../staged-submission.interface';
+import { StagedSubmitterChoicesComponent } from '../staged-submitter-choices/staged-submitter-choices.component';
+import { choicesRefusalMessage, hasChoices } from '../staged-choices.util';
 import { StagedSubmissionService } from '../staged-submission.service';
 import {
   addBlockedReason,
@@ -73,7 +77,8 @@ const PARENT_LABELS = { Podcast: 'podcast', TvShow: 'TV show', NewsOrganisation:
     MatInputModule,
     MatProgressSpinnerModule,
     MatRadioModule,
-    ApplePodcastsSvgComponent
+    ApplePodcastsSvgComponent,
+    StagedSubmitterChoicesComponent
   ],
   templateUrl: './add-staged-submission-dialog.component.html',
   styleUrl: './add-staged-submission-dialog.component.sass',
@@ -89,7 +94,10 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
   protected readonly kindOptions = STAGED_KIND_OPTIONS;
   readonly isLoading = signal(true);
   readonly loadError = signal<string | null>(null);
-  readonly item = signal<StagedSubmissionDto | null>(null);
+  readonly item = signal<StagedItemWithChoices | null>(null);
+  readonly isSavingChoices = signal(false);
+  readonly choicesError = signal<string | null>(null);
+  readonly hasSavedChoices = computed(() => hasChoices(this.item()?.choices));
   readonly kind = signal<StagedContentKind>('Episode');
   readonly parent = signal<StagedParentChoice>({ mode: 'none', existingId: null, newName: '' });
   readonly languageDecision = signal<StagedLanguageDecision | undefined>(undefined);
@@ -101,7 +109,7 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
   readonly isProbing = signal(false);
   readonly confirmingDiscard = signal(false);
 
-  private readonly _tabBusy = (bindTabBusy(this.isSending), true);
+  private readonly _tabBusy = (bindTabBusy(computed(() => this.isSending() || this.isSavingChoices())), true);
 
   readonly title = new FormControl('', { nonNullable: true });
   readonly description = new FormControl('', { nonNullable: true });
@@ -144,6 +152,12 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
     const item = this.item();
     if (!item || !this.isPending()) {
       return 'This item is not pending.';
+    }
+    if (this.isSavingChoices()) {
+      return 'Saving your choice.';
+    }
+    if (this.kind() !== 'Episode' && this.hasSavedChoices()) {
+      return 'Clear the saved choices to add this as something other than a podcast episode.';
     }
     return addBlockedReason(item, {
       kind: this.kind(),
@@ -247,6 +261,35 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
   clearExisting(): void {
     this.parent.set({ ...this.parent(), existingId: null, existingName: null });
     this.probeMessage.set(null);
+  }
+
+  /**
+   * Saves the whole set of choices, then GETs the item: the command only acknowledges, and the GET brings the saved
+   * choices and the ETag the next command needs. The edited title and description are left alone.
+   */
+  async saveChoices(choices: StagedSubmissionChoices): Promise<void> {
+    const item = this.item();
+    if (!item?.etag || this.isSavingChoices() || this.isSending()) {
+      return;
+    }
+    this.isSavingChoices.set(true);
+    this.choicesError.set(null);
+    try {
+      await firstValueFrom(this.staged.setChoices(item.id, item.etag, choices));
+    } catch (error) {
+      console.error(error);
+      const status = error instanceof HttpErrorResponse ? error.status : 0;
+      this.choicesError.set(choicesRefusalMessage(status, error instanceof HttpErrorResponse ? error.error : null));
+    }
+    // Read again after a refusal too: a 409 or 412 means the item has moved on.
+    try {
+      this.item.set(await firstValueFrom(this.staged.get(item.id)));
+    } catch (error) {
+      console.error(error);
+      this.choicesError.set('The item could not be read again. Close it and resume to reload.');
+      this.item.set({ ...item, etag: null });
+    }
+    this.isSavingChoices.set(false);
   }
 
   /** Close keeps the item pending: the opener says "Saved as pending: Resume". */

@@ -328,7 +328,9 @@ export function claimedOwnerRefusal(
 /** A curator-readable line for a refused commit. */
 export function stagedCommitRefusalMessage(status: number, body: unknown): string {
   const record = body && typeof body === 'object' ? (body as Record<string, unknown>) : null;
-  const message = typeof record?.['message'] === 'string' ? (record['message'] as string).trim() : '';
+  // Some refusals are written `Message`, others `message`.
+  const reason = record?.['Message'] ?? record?.['message'];
+  const message = typeof reason === 'string' ? reason.trim() : '';
   if (status === 412) {
     return 'This item changed while the dialog was open. Close it and resume to reload.';
   }
