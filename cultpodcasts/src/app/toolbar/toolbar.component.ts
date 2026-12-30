@@ -255,7 +255,7 @@ export class ToolbarComponent {
           return;
         }
         this.snackBar.open(createFilmMessage(result), "Ok", { duration: 10000 });
-        this.router.navigate(filmPageCommands(result.name, result.filmId));
+        this.router.navigate(filmPageCommands(result.name));
       });
   }
 

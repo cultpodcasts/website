@@ -9,7 +9,7 @@ import { catalogueE2eOrigin as appOrigin } from "./catalogue-origin";
  */
 const guids = new GuidService();
 const filmId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-const filmPath = `/film/${encodeURIComponent("One Off")}/${guids.toCatalogueShortId(filmId, "Film")}`;
+const filmPath = `/film/${encodeURIComponent("One Off")}`;
 const screenshotDir = process.env["CATALOGUE_EDIT_SCREENSHOTS"];
 
 const trailers = [
@@ -67,7 +67,7 @@ test.beforeEach(async ({ page }) => {
 		if (route.request().method() === "POST" && url.includes("/search")) {
 			const filter = String(route.request().postDataJSON()?.filter ?? "");
 			// The "More on" queries name the film too (`id ne`), so they are matched first.
-			await json(route, { value: filter.includes("subjects/any") ? related : filter.includes(filmId) ? [film] : [] });
+			await json(route, { value: filter.includes("subjects/any") ? related : filter.includes(filmId) || filter.includes("title eq 'One Off'") ? [film] : [] });
 			return;
 		}
 		await json(route, {});

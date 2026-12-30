@@ -13,6 +13,7 @@ import { pageDetailsFromSearchEpisode, withEpisodeShareImage, withoutRemovedShar
 import { displayCatalogName } from "./display-catalog-name";
 import { episodeIdFromRouteQuery } from "./playable-route";
 import { movedKindRedirect } from "./catalogue-links";
+import { MOVED_KIND_REDIRECT_CACHE_CONTROL } from "./ssr-redirect";
 
 export interface KindEpisodePageState {
   slug: Signal<string>;
@@ -29,6 +30,8 @@ export function connectKindEpisode(options: {
   parentHub: (slug: string, show?: string) => string[] | null;
   seoName: (episode: SearchResult, slug: string) => string;
   contentKind?: string;
+  /** For kinds addressed by name alone (film, website #922): the item an address without a `query` names. */
+  findByName?: (name: string) => Promise<SearchResult | undefined>;
 }): KindEpisodePageState {
   const route = inject(ActivatedRoute);
   const router = inject(Router);
@@ -61,10 +64,11 @@ export function connectKindEpisode(options: {
     show = params["show"] || undefined;
     parentHub.set(options.parentHub(name, show));
     const episodeId = episodeIdFromRouteQuery(guids, params["query"] ?? "");
-    isEpisode.set(episodeId !== "");
+    const byName = !params["query"] && !!name && !!options.findByName;
+    isEpisode.set(episodeId !== "" || byName);
     episode.set(undefined);
     isLoading.set(true);
-    return episodeId;
+    return { episodeId, byName };
   };
 
   readParams(route.snapshot.params);
@@ -76,19 +80,29 @@ export function connectKindEpisode(options: {
     responseInit.status = 301;
     const headers = new Headers(responseInit.headers);
     headers.set("Location", target);
+    headers.set("Cache-Control", MOVED_KIND_REDIRECT_CACHE_CONTROL);
     responseInit.headers = headers;
   }
 
   async function resolvePlayable(episodeId: string): Promise<SearchResult | undefined> {
+    if (!episodeId) {
+      return options.findByName!(slug());
+    }
     const byName = await episodes.GetEpisodeDetailsFromApi(episodeId, slug(), options.contentKind);
     return byName ?? await episodes.getPlayableById(episodeId);
   }
 
+  /** A film has no parent, so its title is its name once, not "name | name". */
+  function detailsFor(found: SearchResult): IPageDetails {
+    const details = pageDetailsFromSearchEpisode(options.seoName(found, slug()), found);
+    return found.contentKind === "Film" ? { ...details, title: found.episodeTitle } : details;
+  }
+
   function start(): void {
     route.params.pipe(takeUntilDestroyed(destroyRef)).subscribe(params => {
-      const episodeId = readParams(params);
+      const { episodeId, byName } = readParams(params);
       let pageDetails: IPageDetails = { title: slug() };
-      if (!episodeId) {
+      if (!episodeId && !byName) {
         seo.AddMetaTags(pageDetails);
         isLoading.set(false);
         isEpisode.set(false);
@@ -99,7 +113,7 @@ export function connectKindEpisode(options: {
         pendingTasks.run(async () => {
           let hadKv = false;
           try {
-            const kv = await episodes.getEpisodeDetailsFromKvViaApi(episodeId, slug(), show);
+            const kv = episodeId ? await episodes.getEpisodeDetailsFromKvViaApi(episodeId, slug(), show) : undefined;
             if (kv) {
               pageDetails = kv;
               hadKv = true;
@@ -115,7 +129,7 @@ export function connectKindEpisode(options: {
           }
           const target = found ? movedKindRedirect(router.url, found, guids) : null;
           if (target && found) {
-            pageDetails = pageDetailsFromSearchEpisode(options.seoName(found, slug()), found);
+            pageDetails = detailsFor(found);
             sendMovedKind(target);
           } else {
             pageDetails = withoutRemovedShareImage(pageDetails, found);
@@ -123,7 +137,7 @@ export function connectKindEpisode(options: {
               pageDetails = hadKv
                 ? withEpisodeShareImage(pageDetails, found)
                 : found
-                  ? pageDetailsFromSearchEpisode(options.seoName(found, slug()), found)
+                  ? detailsFor(found)
                   : pageDetails;
             }
           }
@@ -138,14 +152,14 @@ export function connectKindEpisode(options: {
           const target = found ? movedKindRedirect(router.url, found, guids) : null;
           if (target && found) {
             redirecting = true;
-            pageDetails = pageDetailsFromSearchEpisode(options.seoName(found, slug()), found);
+            pageDetails = detailsFor(found);
             sendMovedKind(target);
             void router.navigateByUrl(target, { replaceUrl: true });
             return;
           }
           episode.set(found);
           if (found) {
-            pageDetails = pageDetailsFromSearchEpisode(options.seoName(found, slug()), found);
+            pageDetails = detailsFor(found);
           }
         })
         .catch(error => console.error(error))

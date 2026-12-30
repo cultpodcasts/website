@@ -77,8 +77,10 @@ describe('FilmPageComponent', () => {
     const guids = new GuidService();
 
     it('renders the shared episode shell and opens the film dialog from its Edit, not the podcast editor', async () => {
-      const shortId = guids.toCatalogueShortId(id, 'Film');
-      const params = { slug: 'One Off', query: shortId };
+      const trailered = filmHit({
+        trailers: ['00:02:11|https://www.youtube.com/watch?v=synthetic01|Synthetic Teaser'],
+      });
+      const params = { slug: 'One Off' };
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
         imports: [FilmPageComponent],
@@ -107,7 +109,7 @@ describe('FilmPageComponent', () => {
               setSubject: () => undefined,
             },
           },
-          { provide: ODataService, useValue: { getEntities: () => of({ entities: [] as SearchResult[] }) } },
+          { provide: ODataService, useValue: { getEntities: () => of({ entities: [trailered] }) } },
           {
             provide: PlayerService,
             useValue: {
@@ -129,9 +131,7 @@ describe('FilmPageComponent', () => {
             provide: EpisodeService,
             useValue: {
               getEpisodeDetailsFromKvViaApi: async () => undefined,
-              GetEpisodeDetailsFromApi: async () => filmHit({
-                trailers: ['00:02:11|https://www.youtube.com/watch?v=synthetic01|Synthetic Teaser'],
-              }),
+              GetEpisodeDetailsFromApi: async () => undefined,
               getPlayableById: async () => undefined,
             },
           },
@@ -142,7 +142,7 @@ describe('FilmPageComponent', () => {
       const router = TestBed.inject(Router);
       Object.defineProperty(router, 'url', {
         configurable: true,
-        get: () => `/film/${encodeURIComponent('One Off')}/${shortId}`,
+        get: () => `/film/${encodeURIComponent('One Off')}`,
       });
       vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 

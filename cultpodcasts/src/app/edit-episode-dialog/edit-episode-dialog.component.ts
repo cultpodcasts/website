@@ -209,7 +209,7 @@ export class EditEpisodeDialogComponent {
         }
         this.finish({ movedToFilm: true, podcastId: this.podcastId });
         this.snackBar.open(result.merged ? "Merged into film" : "Moved to film", "Ok", { duration: 10000 });
-        this.router.navigate(filmPageCommands(result.name, result.filmId));
+        this.router.navigate(filmPageCommands(result.name));
       });
   }
 
@@ -311,7 +311,7 @@ export class EditEpisodeDialogComponent {
         this.finish({ attachedAsTrailer: true, podcastId: this.podcastId });
         this.snackBar.open(attachedAsTrailerMessage(result), "Ok", { duration: 10000 });
         if (result.name && result.filmId) {
-          this.router.navigate(filmPageCommands(result.name, result.filmId));
+          this.router.navigate(filmPageCommands(result.name));
         }
       });
   }

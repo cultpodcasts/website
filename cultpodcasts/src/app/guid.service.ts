@@ -50,7 +50,8 @@ export class GuidService {
     const parent = showName
       ? `${encodeURIComponent(slug)}/${encodeURIComponent(showName)}`
       : encodeURIComponent(slug);
-    return `/${root}/${parent}/${this.toCatalogueShortId(id, resolvedKind)}`;
+    // A film's address is its name alone (website #922).
+    return resolvedKind === "Film" ? `/film/${parent}` : `/${root}/${parent}/${this.toCatalogueShortId(id, resolvedKind)}`;
   }
 
   private toUrlBase64(bytes: number[]): string {

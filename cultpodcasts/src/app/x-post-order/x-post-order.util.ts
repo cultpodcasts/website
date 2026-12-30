@@ -88,7 +88,7 @@ export function queueItemPage(item: XPostQueueItemDto, hit: SearchResult | undef
   }
   switch (item.kind) {
     case 'Film':
-      return filmPageCommands(item.title, item.id);
+      return filmPageCommands(item.title);
     case 'TvShowEpisode':
       return tvShowEpisodePageCommands(item.parentName, item.id);
     case 'NewsReport':

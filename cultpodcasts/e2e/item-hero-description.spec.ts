@@ -40,7 +40,7 @@ const kinds = [
 	{ name: "podcast episode", kind: "Episode", id: "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd", title: "Pilot", parent: "Show",
 		path: (id: string) => `/podcast/${encodeURIComponent("Show")}/${guids.toBase64(id)}` },
 	{ name: "film", kind: "Film", id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", title: "One Off", parent: "One Off",
-		path: (id: string) => `/film/${encodeURIComponent("One Off")}/${guids.toCatalogueShortId(id, "Film")}` },
+		path: () => `/film/${encodeURIComponent("One Off")}` },
 	{ name: "TV episode", kind: "TvShowEpisode", id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", title: "Part", parent: "Nightly",
 		path: (id: string) => `/tv/${encodeURIComponent("Nightly")}/${guids.toCatalogueShortId(id, "TvShowEpisode")}` },
 	{ name: "news report", kind: "NewsReport", id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", title: "Bulletin", parent: "Desk",
@@ -81,7 +81,8 @@ async function fakeSearch(page: Page, item: Kind, description: string, engine: S
 		if (route.request().method() === "POST" && url.includes("/search")) {
 			const filter = String(route.request().postDataJSON()?.filter ?? "");
 			// Related rails ask with `id ne`; only the item's own lookup gets the hit.
-			const own = filter.includes(item.id) && !filter.includes(" ne ");
+			// A film page asks by name (`title eq`), the others by id.
+			const own = (filter.includes(item.id) || filter.includes(`title eq '${item.title}'`)) && !filter.includes(" ne ");
 			await json(route, { value: own ? [doc] : [], "@search.engine": engine });
 			return;
 		}
