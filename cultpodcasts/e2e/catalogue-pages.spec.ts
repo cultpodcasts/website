@@ -63,9 +63,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("catalogue pages with a faked search API", () => {
-	test("a film short id shows the title and no parent", async ({ page }) => {
+	test("an old film link with an id still opens the film, at its name address", async ({ page }) => {
 		const shortId = guids.toCatalogueShortId(id, "Film");
 		await page.goto(`/film/${encodeURIComponent("One Off")}/${shortId}`);
+		await expect.poll(() => new URL(page.url()).pathname).toBe(`/film/${encodeURIComponent("One Off")}`);
 		await expect(page.getByRole("heading", { name: "One Off" })).toBeVisible();
 		await expect(page.locator("a.hero-pill")).toHaveCount(0);
 
@@ -75,10 +76,22 @@ test.describe("catalogue pages with a faked search API", () => {
 		await expect(badge).toContainText("Film");
 	});
 
+	for (const [form, suffix] of [["without", ""], ["with", "/"]]) {
+		test(`a film name ${form} a trailing slash opens the film`, async ({ page }) => {
+			await page.goto(`/film/${encodeURIComponent("One Off")}${suffix}`);
+			await expect(page.getByRole("heading", { name: "One Off" })).toBeVisible();
+		});
+	}
+
+	test("an unknown film name says the film was not found", async ({ page }) => {
+		await page.goto(`/film/${encodeURIComponent("No Such Film")}`);
+		await expect(page.getByRole("heading", { name: "Film not found." })).toBeVisible();
+	});
+
 	test("an old podcast short id for a film leaves for /film/ without saying not found", async ({ page }) => {
 		const legacy = guids.toBase64(id);
 		await page.goto(`/podcast/${encodeURIComponent("Old Show")}/${legacy}`);
-		await expect(page).toHaveURL(new RegExp(`/film/${encodeURIComponent("One Off")}/`));
+		await expect(page).toHaveURL(new RegExp(`/film/${encodeURIComponent("One Off")}$`));
 		await expect(page.getByText("Episode not found")).toHaveCount(0);
 		await expect(page.getByRole("heading", { name: "One Off" })).toBeVisible();
 	});
@@ -417,7 +430,7 @@ test.describe("news report page carousels link with short ids", () => {
 	const relatedTv = "66666666-7777-4888-8999-aaaaaaaaaaaa";
 	const relatedFilm = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
 
-	test("More from the outlet and the subject rail use prefixed short ids, never raw guids", async ({ page }) => {
+	test("More from the outlet and the subject rail use prefixed short ids (films their name), never raw guids", async ({ page }) => {
 		const doc = (docId: string, kind: string, title: string, parent: string) => ({
 			...documentFor(kind, title, parent),
 			id: docId,
@@ -449,7 +462,7 @@ test.describe("news report page carousels link with short ids", () => {
 		const hrefs = await page.locator("a[href]").evaluateAll(as => as.map(a => a.getAttribute("href") ?? ""));
 		expect(hrefs).toContain(`/news/Desk/${guids.toCatalogueShortId(relatedNews, "NewsReport")}`);
 		expect(hrefs).toContain(`/tv/Nightly/${guids.toCatalogueShortId(relatedTv, "TvShowEpisode")}`);
-		expect(hrefs).toContain(`/film/Synthetic%20Film/${guids.toCatalogueShortId(relatedFilm, "Film")}`);
+		expect(hrefs).toContain("/film/Synthetic%20Film");
 		for (const raw of [id, relatedNews, relatedTv, relatedFilm]) {
 			expect(hrefs.filter(h => h.includes(raw))).toEqual([]);
 		}

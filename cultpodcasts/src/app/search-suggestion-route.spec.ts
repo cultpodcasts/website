@@ -40,18 +40,11 @@ describe('search suggestion route and icon', () => {
             .toEqual(['/news', 'Synthetic Desk']);
     });
 
-    it('sends a film to /film/{name}/{shortId} using the Film-prefixed short id', () => {
-        const commands = suggestionCommands(s({ type: 'film', value: 'Synthetic Film', itemId: filmId }));
-        expect(commands).toEqual(['/film', 'Synthetic Film', guids.toCatalogueShortId(filmId, 'Film')]);
-        expect(commands[2]).not.toBe(filmId);
-        expect(guids.parseCatalogueShortId(commands[2])).toEqual({ id: filmId, contentKind: 'Film' });
-    });
-
-    it('falls back to /search/{name} for a film with no id or a malformed id', () => {
-        expect(suggestionCommands(s({ type: 'film', value: 'Synthetic Film' })))
-            .toEqual(['/search', 'Synthetic Film']);
-        expect(suggestionCommands(s({ type: 'film', value: 'Synthetic Film', itemId: 'not-a-guid' })))
-            .toEqual(['/search', 'Synthetic Film']);
+    it('sends a film to its name address, whether or not the row carries an id', () => {
+        for (const itemId of [filmId, undefined, 'not-a-guid']) {
+            expect(suggestionCommands(s({ type: 'film', value: 'Synthetic Film', itemId })))
+                .toEqual(['/film', 'Synthetic Film']);
+        }
     });
 
     it('falls back to /search/{name} for an unknown kind', () => {
