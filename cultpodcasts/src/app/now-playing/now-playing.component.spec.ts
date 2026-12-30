@@ -74,8 +74,7 @@ describe('NowPlayingComponent', () => {
     player.openQueuePanel();
     fixture.detectChanges();
 
-    const short = new GuidService().toCatalogueShortId(filmId, 'Film');
-    expect(showLink()?.getAttribute('href')).toBe(`/film/One%20Off/${short}`);
+    expect(showLink()?.getAttribute('href')).toBe('/film/One%20Off');
     expect(showLink()?.textContent).toContain('One Off');
     expect(fixture.nativeElement.querySelector('.queue-panel__show')?.textContent?.trim()).toBe('One Off');
     const hrefs = Array.from(fixture.nativeElement.querySelectorAll('a[href]') as NodeListOf<HTMLAnchorElement>)

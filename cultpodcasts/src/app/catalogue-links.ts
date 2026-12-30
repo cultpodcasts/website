@@ -52,8 +52,12 @@ export function podcastEpisodeShortIdRedirect(currentPath: string, podcastName: 
   return samePath(currentPath, target) ? null : target;
 }
 
-export function filmPageCommands(title: string, id: string): string[] {
-  return ["/film", title, catalogueShortPageId(id, "Film")];
+/**
+ * A film's normal address is its name (website #922): film names are unique (the API refuses a second film with the
+ * same name, case-insensitively). Old `/film/{name}/{short id}` links still open and redirect here.
+ */
+export function filmPageCommands(title: string): string[] {
+  return ["/film", title];
 }
 
 export function tvShowEpisodePageCommands(show: string, id: string): string[] {
@@ -87,7 +91,7 @@ export function newsShowHubCommands(organisation: string, show: string): string[
 export function cataloguePlayableLink(item: CatalogueItem): string[] | null {
   switch (item.contentKind) {
     case "Film":
-      return filmPageCommands(item.episodeTitle, item.id);
+      return filmPageCommands(item.episodeTitle);
     case "TvShowEpisode":
       return tvShowEpisodePageCommands(item.podcastName, item.id);
     case "NewsReport":
@@ -158,7 +162,7 @@ export function cataloguePlayableCommands(
     case "NewsReport":
       return newsReportPageCommands(parentName, playableId);
     case "Film":
-      return filmPageCommands(parentName, playableId);
+      return filmPageCommands(parentName);
     default:
       return null;
   }
@@ -180,7 +184,7 @@ export function reviewPlayableLink(
   const parent = episode.parentName ?? episode.podcastName ?? "";
   switch (episode.contentKind) {
     case "Film":
-      return filmPageCommands(episode.slug ?? episode.podcastName ?? episode.title, episode.id);
+      return filmPageCommands(episode.slug ?? episode.podcastName ?? episode.title);
     case "TvShowEpisode":
       return tvShowEpisodePageCommands(parent, episode.id);
     case "NewsReport":
@@ -247,7 +251,7 @@ function filmTrailerPage(item: CatalogueItem): string[] | null {
   if (!filmId || !title) {
     return null;
   }
-  return filmPageCommands(title, filmId);
+  return filmPageCommands(title);
 }
 
 /**
@@ -276,7 +280,7 @@ function youTubeAlternateOwnerPage(item: CatalogueItem): string[] | null {
   }
   switch (item.ownerContentKind) {
     case "Film":
-      return filmPageCommands(name, ownerId);
+      return filmPageCommands(name);
     case "TvShowEpisode":
       return tvShowEpisodePageCommands(name, ownerId);
     case "NewsReport":

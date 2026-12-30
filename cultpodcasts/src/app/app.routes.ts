@@ -22,7 +22,6 @@ import { TvShowEpisodeComponent } from './tv-show-episode/tv-show-episode.compon
 import { NewsHubComponent } from './news-hub/news-hub.component';
 import { NewsReportComponent } from './news-report/news-report.component';
 import { redirectMovedKind } from './redirect-moved-kind.guard';
-import { redirectFilmByName } from './film-by-name.guard';
 import { newsDeskItemMatcher, newsShowHubMatcher } from './news-routes';
 import { unsavedChangesGuard } from './x-post-order/x-post-order.guard';
 
@@ -31,9 +30,8 @@ export const routes: Routes = [
   { path: 'search/:query', component: SearchComponent },
   { path: 'podcast/:podcastName', component: PodcastComponent, canActivate: [redirectMovedKind] },
   { path: 'podcast/:podcastName/:query', component: PodcastComponent, canActivate: [redirectMovedKind] },
-  // A trailing slash on `/film/{name}/` can arrive here as an empty `query`, so the guard covers both shapes.
-  { path: 'film/:slug/:query', component: FilmPageComponent, canActivate: [redirectFilmByName] },
-  { path: 'film/:slug', component: FilmPageComponent, canActivate: [redirectFilmByName] },
+  { path: 'film/:slug/:query', component: FilmPageComponent },
+  { path: 'film/:slug', component: FilmPageComponent },
   { path: 'tv/:slug/:query', component: TvShowEpisodeComponent },
   { path: 'tv/:slug', component: TvShowComponent },
   // Nested news routes (RPP #1652). `slug` is always the outlet (organisation). The two 2-segment shapes are

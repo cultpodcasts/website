@@ -27,6 +27,6 @@ export class FilmCardComponent {
   protected readonly kindLabel = contentKindLabel("Film");
   protected get playable(): string[] {
     const item = this.episode();
-    return filmPageCommands(item.episodeTitle, item.id);
+    return filmPageCommands(item.episodeTitle);
   }
 }

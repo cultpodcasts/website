@@ -91,7 +91,7 @@ test.beforeEach(async ({ page }) => {
 				? [searchDoc(reportId, "NewsReport", "Bulletin", "Desk")]
 				: filter.includes("'Nightly'") || filter.includes(episodeId)
 					? [searchDoc(episodeId, "TvShowEpisode", "Part", "Nightly")]
-					: filter.includes(filmId)
+					: filter.includes(filmId) || filter.includes("title eq 'One Off'")
 						? [searchDoc(filmId, "Film", "One Off", "One Off")]
 						: filter.includes(podcastEpisodeId)
 							? [searchDoc(podcastEpisodeId, "Episode", "Pilot", "Show")]
@@ -775,7 +775,7 @@ test.describe("reorder selected subjects and guests", () => {
 
 test.describe("film curator edit", () => {
 	const filmShort = guids.toCatalogueShortId(filmId, "Film");
-	const filmPath = `/film/${encodeURIComponent("One Off")}/${filmShort}`;
+	const filmPath = `/film/${encodeURIComponent("One Off")}`;
 
 	/** Opens the film dialog from the film page menu (Edit Film + Post Film). */
 	async function openFromFilmPage(page: Page) {

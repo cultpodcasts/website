@@ -110,7 +110,7 @@ describe("redirectMovedKind", () => {
     expect(lookedUp).toEqual([id]);
     expect(seriesCalls).toHaveLength(0);
     expect(result).toBeInstanceOf(UrlTree);
-    expect((result as UrlTree).toString()).toBe(`/film/${encodeURIComponent("One Off")}/${guids.toCatalogueShortId(id, "Film")}`);
+    expect((result as UrlTree).toString()).toBe(`/film/${encodeURIComponent("One Off")}`);
     expect(responseInit.headers.get("Location")).toContain("/film/");
     expect(responseInit.status).toBe(301);
   });
@@ -379,7 +379,7 @@ describe("redirectMovedKind", () => {
         hit({ contentKind: "Film", podcastName: "", episodeTitle: "One Off" }),
         `/podcast/Old%20Show/${id}`
       );
-      expect((result as UrlTree).toString()).toBe(`/film/${encodeURIComponent("One Off")}/${guids.toCatalogueShortId(id, "Film")}`);
+      expect((result as UrlTree).toString()).toBe(`/film/${encodeURIComponent("One Off")}`);
     });
 
     it("still moves a GUID URL to the short id when the episode is not found or the lookup fails", async () => {
@@ -464,7 +464,7 @@ describe("redirectMovedKind", () => {
 
     it("keeps parentheses in a moved item's new address (movedKindRedirect, short-id and hub redirects)", async () => {
       const moved = await run(hit({ contentKind: "Film", podcastName: "", episodeTitle: "One (Off)" }), `/podcast/Old%20Show/${shortId}`, server());
-      expect(moved.router.serializeUrl(moved.result as UrlTree)).toBe(`/film/One%20%28Off%29/${guids.toCatalogueShortId(id, "Film")}`);
+      expect(moved.router.serializeUrl(moved.result as UrlTree)).toBe(`/film/One%20%28Off%29`);
       const renamed = await run(hit({ contentKind: "Episode", podcastName: "New (Show)" }), `/podcast/Old%20Show/${shortId}`, server());
       expect(renamed.router.serializeUrl(renamed.result as UrlTree)).toBe(`/podcast/New%20%28Show%29/${shortId}`);
       const guid = await run(undefined, `/podcast/Old%20%28Show%29/${id}`, server(), { podcastName: "Old (Show)" });
@@ -487,7 +487,7 @@ describe("redirectMovedKind", () => {
       const stillThere = await run(hit({ contentKind: "Episode", podcastName: "Old Show" }), `/podcast/Old%20Show/${shortId}`, server(), { shortFetch: short.fn });
       expect(stillThere.result).toBe(true);
       const moved = await run(hit({ contentKind: "Film", podcastName: "", episodeTitle: "One Off" }), `/podcast/Old%20Show/${shortId}`, server(), { shortFetch: short.fn });
-      expect((moved.result as UrlTree).toString()).toBe(`/film/${encodeURIComponent("One Off")}/${guids.toCatalogueShortId(id, "Film")}`);
+      expect((moved.result as UrlTree).toString()).toBe(`/film/${encodeURIComponent("One Off")}`);
       expect(short.urls).toEqual([]);
     });
 
