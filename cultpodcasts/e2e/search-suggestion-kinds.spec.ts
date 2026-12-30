@@ -91,16 +91,15 @@ test.describe("search suggestions show every catalogue kind", () => {
 		await expect(page).toHaveURL(/\/news\/Invented%20Desk$/);
 	});
 
-	test("a film suggestion opens /film/{name}/{shortId}", async ({ page }) => {
+	test("a film suggestion opens /film/{name}", async ({ page }) => {
 		const list = await openSuggestions(page, "invented film");
 		await list.locator('li[data-kind="film"]', { hasText: /^movieInvented Film$/ }).first().dispatchEvent("mousedown");
-		const shortId = guids.toCatalogueShortId(filmId, "Film");
-		await expect(page).toHaveURL(new RegExp(`/film/Invented%20Film/${shortId}$`));
+		await expect(page).toHaveURL(/\/film\/Invented%20Film$/);
 	});
 
-	test("a film suggestion without an id falls back to /search/{name}", async ({ page }) => {
+	test("a film suggestion without an id still opens /film/{name}", async ({ page }) => {
 		const list = await openSuggestions(page, "without id");
 		await list.locator('li[data-kind="film"]').first().dispatchEvent("mousedown");
-		await expect(page).toHaveURL(/\/search\/Invented%20Film%20Without%20Id$/);
+		await expect(page).toHaveURL(/\/film\/Invented%20Film%20Without%20Id$/);
 	});
 });

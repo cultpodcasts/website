@@ -9,11 +9,17 @@
   <app-episode-loading-skeleton />
   }
   } @else {
+  <ng-container [ngTemplateOutlet]="notFound" />
+  }
+} @else {
+  <ng-container [ngTemplateOutlet]="notFound" />
+}
+
+<ng-template #notFound>
   <section class="browse-empty">
     <h2>Film not found.</h2>
     <div id="cta-button">
       <a mat-flat-button color="primary" [routerLink]="['/search', '*']" fragment="kind=Film">Search films</a>
     </div>
   </section>
-  }
-}
+</ng-template>

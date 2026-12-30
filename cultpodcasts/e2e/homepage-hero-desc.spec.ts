@@ -576,7 +576,7 @@ test.describe("homepage hero description", () => {
 	] as const;
 	for (const layout of layouts) {
 		for (const k of kinds) {
-			test(`${layout.name}: a ${k.kind} hero links to ${k.root} with its short id and puts ${k.label} on the series row (HERO-KND-001)`, async ({ page }) => {
+			test(`${layout.name}: a ${k.kind} hero links to ${k.root} (a film by name, others with the short id) and puts ${k.label} on the series row (HERO-KND-001)`, async ({ page }) => {
 				await page.setViewportSize({ width: layout.width, height: layout.height });
 				await fakeApi(page, SHORT_DESC);
 				// Every slide is this kind, so whichever the time bucket features is one.
@@ -598,7 +598,9 @@ test.describe("homepage hero description", () => {
 				await expect(link).toHaveAttribute("href", new RegExp(`^${k.root}/`));
 				const href = (await link.getAttribute("href")) ?? "";
 				const featured = feed.recentEpisodes.find((e) =>
-					href === `${k.root}/${encodeURIComponent(e.podcastName)}/${guids.toCatalogueShortId(e.id, k.kind)}`);
+					href === (k.kind === "Film"
+					? `${k.root}/${encodeURIComponent(e.podcastName)}`
+					: `${k.root}/${encodeURIComponent(e.podcastName)}/${guids.toCatalogueShortId(e.id, k.kind)}`));
 				expect(featured, href).toBeDefined();
 				await expect(page.locator(`a[href^="/podcast/"]`)).toHaveCount(0);
 

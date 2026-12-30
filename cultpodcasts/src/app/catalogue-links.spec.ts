@@ -39,7 +39,7 @@ describe("catalogue links", () => {
 
   it("links a film to /film/ and gives it no parent", () => {
     const film = { ...item, contentKind: "Film", podcastName: "Studio" };
-    expect(cataloguePlayableLink(film)).toEqual(["/film", "One Off", guids.toCatalogueShortId(id, "Film")]);
+    expect(cataloguePlayableLink(film)).toEqual(["/film", "One Off"]);
     expect(catalogueParentLink(film)).toBeNull();
   });
 
@@ -63,7 +63,7 @@ describe("catalogue links", () => {
       episodeTitle: "Synthetic Teaser",
       podcastName: "One Off",
     };
-    const filmPage = ["/film", "One Off", guids.toCatalogueShortId(id, "Film")];
+    const filmPage = ["/film", "One Off"];
     expect(cataloguePlayableLink(trailer)).toEqual(filmPage);
     expect(catalogueParentLink(trailer)).toEqual(filmPage);
   });
@@ -120,7 +120,7 @@ describe("catalogue links", () => {
       episodeTitle: "True Crime Fix",
       podcastName: "One Off",
     };
-    const filmPage = ["/film", "One Off", guids.toCatalogueShortId(id, "Film")];
+    const filmPage = ["/film", "One Off"];
     expect(cataloguePlayableLink(filmAlt)).toEqual(filmPage);
     expect(catalogueParentLink(filmAlt)).toBeNull();
 
@@ -218,7 +218,7 @@ describe("catalogue links", () => {
       { id, contentKind: "Film", episodeTitle: "One Off", podcastName: "" },
       guids
     );
-    expect(target).toBe(`/film/${encodeURIComponent("One Off")}/${guids.toCatalogueShortId(id, "Film")}`);
+    expect(target).toBe(`/film/${encodeURIComponent("One Off")}`);
   });
 
   it("maps TV and news parent kinds to slug hubs and rejects unexpected kinds", () => {
@@ -275,19 +275,18 @@ describe("catalogue links", () => {
   });
 
   describe("short page ids", () => {
-    it("uses the kind-prefixed short id for film, TV, and news pages and never the raw guid", () => {
-      const film = filmPageCommands("One Off", id);
+    it("uses the name alone for films, the kind-prefixed short id for TV and news, and never the raw guid", () => {
+      const film = filmPageCommands("One Off");
       const tv = tvShowEpisodePageCommands("Show", id);
       const news = newsReportPageCommands("Desk", id);
-      expect(film).toEqual(["/film", "One Off", guids.toCatalogueShortId(id, "Film")]);
+      expect(film).toEqual(["/film", "One Off"]);
       expect(tv).toEqual(["/tv", "Show", guids.toCatalogueShortId(id, "TvShowEpisode")]);
       expect(news).toEqual(["/news", "Desk", guids.toCatalogueShortId(id, "NewsReport")]);
-      for (const commands of [film, tv, news]) {
+      for (const commands of [tv, news]) {
         expect(commands[2]).not.toMatch(/^[0-9a-f]{8}-/i);
         expect(commands[2]).not.toBe(id);
         expect(guids.parseCatalogueShortId(commands[2])?.id).toBe(id);
       }
-      expect(guids.parseCatalogueShortId(film[2])?.contentKind).toBe("Film");
       expect(guids.parseCatalogueShortId(tv[2])?.contentKind).toBe("TvShowEpisode");
       expect(guids.parseCatalogueShortId(news[2])?.contentKind).toBe("NewsReport");
     });
@@ -299,7 +298,7 @@ describe("catalogue links", () => {
         if (!commands) {
           throw new Error(`expected a page for ${kind}`);
         }
-        const path = `${commands[0]}/${encodeURIComponent(commands[1])}/${commands[2]}`;
+        const path = [commands[0], ...commands.slice(1).map(encodeURIComponent)].join("/");
         expect(movedKindRedirect(path, episode, guids)).toBeNull();
       }
     });
@@ -374,13 +373,13 @@ describe("catalogue links", () => {
     const origin = "https://example.test";
     const shortner = "https://s.example.test";
 
-    it("shares film, TV, and news as their own page with the prefixed short id", () => {
+    it("shares film, TV, and news as their own page", () => {
       expect(catalogueShareUrl({ ...item, contentKind: "NewsReport", podcastName: "A & B" }, origin, shortner))
         .toBe(`${origin}/news/A%20%26%20B/${guids.toCatalogueShortId(id, "NewsReport")}`);
       expect(catalogueShareUrl({ ...item, contentKind: "TvShowEpisode" }, origin, shortner))
         .toBe(`${origin}/tv/Show/${guids.toCatalogueShortId(id, "TvShowEpisode")}`);
       expect(catalogueShareUrl({ ...item, contentKind: "Film" }, origin, shortner))
-        .toBe(`${origin}/film/One%20Off/${guids.toCatalogueShortId(id, "Film")}`);
+        .toBe(`${origin}/film/One%20Off`);
     });
 
     it("shares a film trailer as the film page, not through the shortener", () => {
@@ -395,7 +394,7 @@ describe("catalogue links", () => {
       if (!url) {
         throw new Error("expected a film page share url");
       }
-      expect(url).toBe(`${origin}/film/One%20Off/${guids.toCatalogueShortId(id, "Film")}`);
+      expect(url).toBe(`${origin}/film/One%20Off`);
       expect(url).not.toContain(":trailer:");
       expect(url.startsWith(shortner)).toBe(false);
     });
@@ -433,7 +432,7 @@ describe("catalogue links", () => {
         podcastName: "One Off",
       };
       const url = catalogueShareUrl(filmAlt, origin, shortner);
-      expect(url).toBe(`${origin}/film/One%20Off/${guids.toCatalogueShortId(id, "Film")}`);
+      expect(url).toBe(`${origin}/film/One%20Off`);
       expect(url).not.toContain(":youtube-alternate:");
       expect(url!.startsWith(shortner)).toBe(false);
 
@@ -467,11 +466,9 @@ describe('cataloguePlayableCommands', () => {
     expect(cataloguePlayableCommands('TvShowEpisode', 'Nightly', id)).toEqual(['/tv', 'Nightly', guids.toCatalogueShortId(id, 'TvShowEpisode')]);
   });
 
-  it('routes a film under its own name with the Film-prefixed short id, never the GUID', () => {
+  it('routes a film under its own name alone', () => {
     const commands = cataloguePlayableCommands('Film', 'One Off', id);
-    expect(commands).toEqual(['/film', 'One Off', guids.toCatalogueShortId(id, 'Film')]);
-    expect(commands![2]).toHaveLength(23);
-    expect(guids.parseCatalogueShortId(commands![2])).toEqual({ id, contentKind: 'Film' });
+    expect(commands).toEqual(['/film', 'One Off']);
     expect(commands).not.toContain(id);
   });
 
@@ -502,17 +499,17 @@ describe('review page row links', () => {
     expect(reviewPlayableLink({ id, title: 'Part', podcastName: 'x', parentName: 'Nightly', contentKind: 'TvShowEpisode' }))
       .toEqual(['/tv', 'Nightly', guids.toCatalogueShortId(id, 'TvShowEpisode')]);
     expect(reviewPlayableLink({ id, title: 'One Off (2020)', slug: 'One Off', contentKind: 'Film' }))
-      .toEqual(['/film', 'One Off', guids.toCatalogueShortId(id, 'Film')]);
+      .toEqual(['/film', 'One Off']);
     expect(reviewParentLink({ podcastName: 'x', parentName: 'Desk', contentKind: 'NewsReport' })).toEqual(['/news', 'Desk']);
   });
 
-  it('uses the kind hub and the short base-64 id for news, TV and film', () => {
+  it('uses the kind hub and the short base-64 id for news and TV, and the name for a film', () => {
     expect(reviewPlayableLink({ id, title: 'Bulletin', podcastName: 'Desk', contentKind: 'NewsReport' }))
       .toEqual(['/news', 'Desk', guids.toCatalogueShortId(id, 'NewsReport')]);
     expect(reviewPlayableLink({ id, title: 'Part', podcastName: 'Nightly', contentKind: 'TvShowEpisode' }))
       .toEqual(['/tv', 'Nightly', guids.toCatalogueShortId(id, 'TvShowEpisode')]);
     expect(reviewPlayableLink({ id, title: 'One Off', contentKind: 'Film' }))
-      .toEqual(['/film', 'One Off', guids.toCatalogueShortId(id, 'Film')]);
+      .toEqual(['/film', 'One Off']);
     expect(reviewParentLink({ podcastName: 'Desk', contentKind: 'NewsReport' })).toEqual(['/news', 'Desk']);
     expect(reviewParentLink({ podcastName: 'Nightly', contentKind: 'TvShowEpisode' })).toEqual(['/tv', 'Nightly']);
     expect(reviewParentLink({ podcastName: 'x', contentKind: 'Film' })).toBeNull();

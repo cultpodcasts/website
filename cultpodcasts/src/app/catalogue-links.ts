@@ -52,8 +52,12 @@ export function podcastEpisodeShortIdRedirect(currentPath: string, podcastName: 
   return samePath(currentPath, target) ? null : target;
 }
 
-export function filmPageCommands(title: string, id: string): string[] {
-  return ["/film", title, catalogueShortPageId(id, "Film")];
+/**
+ * A film's normal address is its name (website #922): film names are unique (the API refuses a second film with the
+ * same name, case-insensitively). Old `/film/{name}/{short id}` links still open and redirect here.
+ */
+export function filmPageCommands(title: string): string[] {
+  return ["/film", title];
 }
 
 export function tvShowEpisodePageCommands(show: string, id: string): string[] {
@@ -87,7 +91,7 @@ export function newsShowHubCommands(organisation: string, show: string): string[
 export function cataloguePlayableLink(item: CatalogueItem): string[] | null {
   switch (item.contentKind) {
     case "Film":
-      return filmPageCommands(item.episodeTitle, item.id);
+      return filmPageCommands(item.episodeTitle);
     case "TvShowEpisode":
       return tvShowEpisodePageCommands(item.podcastName, item.id);
     case "NewsReport":
@@ -158,7 +162,7 @@ export function cataloguePlayableCommands(
     case "NewsReport":
       return newsReportPageCommands(parentName, playableId);
     case "Film":
-      return filmPageCommands(parentName, playableId);
+      return filmPageCommands(parentName);
     default:
       return null;
   }
@@ -180,7 +184,7 @@ export function reviewPlayableLink(
   const parent = episode.parentName ?? episode.podcastName ?? "";
   switch (episode.contentKind) {
     case "Film":
-      return filmPageCommands(episode.slug ?? episode.podcastName ?? episode.title, episode.id);
+      return filmPageCommands(episode.slug ?? episode.podcastName ?? episode.title);
     case "TvShowEpisode":
       return tvShowEpisodePageCommands(parent, episode.id);
     case "NewsReport":
@@ -247,7 +251,7 @@ function filmTrailerPage(item: CatalogueItem): string[] | null {
   if (!filmId || !title) {
     return null;
   }
-  return filmPageCommands(title, filmId);
+  return filmPageCommands(title);
 }
 
 /**
@@ -276,7 +280,7 @@ function youTubeAlternateOwnerPage(item: CatalogueItem): string[] | null {
   }
   switch (item.ownerContentKind) {
     case "Film":
-      return filmPageCommands(name, ownerId);
+      return filmPageCommands(name);
     case "TvShowEpisode":
       return tvShowEpisodePageCommands(name, ownerId);
     case "NewsReport":
@@ -381,7 +385,8 @@ export function movedSeriesHubPath(
 /**
  * A guid stored as Film, TV, or News leaves for that path. An Episode whose search `podcastName` /
  * seriesName no longer matches the URL podcast segment (admin Move to podcast, RPP #1670) 301s to
- * `/podcast/{seriesName}/{sameShortId}`.
+ * `/podcast/{seriesName}/{sameShortId}`. The old address's query (and fragment) goes with it, so tracking
+ * parameters on a shared link survive the 301.
  */
 export function movedKindRedirect(
   currentPath: string,
@@ -401,7 +406,7 @@ export function movedKindRedirect(
     episode.contentKind === "NewsReport" ? episode.newsShowName : null
   );
   if (target) {
-    return samePath(currentPath, target) ? null : routerSafePath(target);
+    return samePath(currentPath, target) ? null : routerSafePath(target) + queryAndFragment(currentPath);
   }
   if (episode.contentKind && episode.contentKind !== "Episode") {
     return null;
@@ -413,7 +418,13 @@ export function movedKindRedirect(
     return null;
   }
   const episodePath = routerSafePath(`/podcast/${encodeURIComponent(episode.podcastName.trim())}/${podcastEpisodeShortPageId(episode.id)}`);
-  return samePath(currentPath, episodePath) ? null : episodePath;
+  return samePath(currentPath, episodePath) ? null : episodePath + queryAndFragment(currentPath);
+}
+
+/** The `?…#…` tail of a path, or "". */
+function queryAndFragment(path: string): string {
+  const at = path.search(/[?#]/);
+  return at < 0 ? "" : path.slice(at);
 }
 
 /**
