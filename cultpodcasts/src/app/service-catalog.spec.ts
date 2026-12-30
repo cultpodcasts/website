@@ -144,6 +144,17 @@ describe("service-catalog", () => {
     expect(descriptor.wideImage).toBe(true);
   });
 
+  it("aliases legacy unknown-host slug kanopycom to Kanopy display metadata", () => {
+    const descriptor = serviceDescriptor("kanopycom");
+    expect(descriptor.key).toBe("kanopy");
+    expect(descriptor.displayName).toBe("Kanopy");
+    expect(descriptor.icon).toBe("kanopy");
+    const links = collectEpisodeServices({
+      services: { kanopycom: { url: "https://www.kanopy.com/en/product/1" } }
+    });
+    expect(links.map((x) => [x.displayName, x.icon])).toEqual([["Kanopy", "kanopy"]]);
+  });
+
   it("registers every catalog icon name in the generated svgIconLiterals map", () => {
     const registered = new Map(svgIconLiterals);
     for (const descriptor of SERVICE_CATALOG) {

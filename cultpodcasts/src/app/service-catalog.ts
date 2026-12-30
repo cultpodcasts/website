@@ -115,7 +115,8 @@ const byKey = new Map<string, CatalogServiceDescriptor>(SERVICE_CATALOG.map((d) 
  * Used by {@link expandSvc} (Watch/`svcUrl`) and {@link serviceDescriptor} (display).
  */
 const LEGACY_SERVICE_KEY_ALIASES: Readonly<Record<string, KnownServiceKey>> = {
-  iviewabcnetau: "abcIview"
+  iviewabcnetau: "abcIview",
+  kanopycom: "kanopy"
 };
 
 function canonicalServiceKey(key: string): string {
