@@ -385,7 +385,8 @@ export function movedSeriesHubPath(
 /**
  * A guid stored as Film, TV, or News leaves for that path. An Episode whose search `podcastName` /
  * seriesName no longer matches the URL podcast segment (admin Move to podcast, RPP #1670) 301s to
- * `/podcast/{seriesName}/{sameShortId}`.
+ * `/podcast/{seriesName}/{sameShortId}`. The old address's query (and fragment) goes with it, so tracking
+ * parameters on a shared link survive the 301.
  */
 export function movedKindRedirect(
   currentPath: string,
@@ -405,7 +406,7 @@ export function movedKindRedirect(
     episode.contentKind === "NewsReport" ? episode.newsShowName : null
   );
   if (target) {
-    return samePath(currentPath, target) ? null : routerSafePath(target);
+    return samePath(currentPath, target) ? null : routerSafePath(target) + queryAndFragment(currentPath);
   }
   if (episode.contentKind && episode.contentKind !== "Episode") {
     return null;
@@ -417,7 +418,13 @@ export function movedKindRedirect(
     return null;
   }
   const episodePath = routerSafePath(`/podcast/${encodeURIComponent(episode.podcastName.trim())}/${podcastEpisodeShortPageId(episode.id)}`);
-  return samePath(currentPath, episodePath) ? null : episodePath;
+  return samePath(currentPath, episodePath) ? null : episodePath + queryAndFragment(currentPath);
+}
+
+/** The `?…#…` tail of a path, or "". */
+function queryAndFragment(path: string): string {
+  const at = path.search(/[?#]/);
+  return at < 0 ? "" : path.slice(at);
 }
 
 /**

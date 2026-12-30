@@ -115,6 +115,21 @@ describe("redirectMovedKind", () => {
     expect(responseInit.status).toBe(301);
   });
 
+  it("keeps the query and caches briefly when an old podcast link moves to a film's name", async () => {
+    const shortId = guids.toBase64(id);
+    const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
+    const { result } = await run(
+      hit({ contentKind: "Film", podcastName: "", episodeTitle: "One Off" }),
+      `/podcast/${encodeURIComponent("Old Show")}/${shortId}?utm_source=x`,
+      responseInit,
+      { query: shortId }
+    );
+    const target = `/film/${encodeURIComponent("One Off")}?utm_source=x`;
+    expect((result as UrlTree).toString()).toBe(target);
+    expect(responseInit.headers.get("Location")).toBe(target);
+    expect(responseInit.headers.get("Cache-Control")).toBe("public, max-age=300");
+  });
+
   it("sends a moved TV episode to /tv/ and leaves an Episode on the podcast route", async () => {
     const shortId = guids.toBase64(id);
     const moved = await run(

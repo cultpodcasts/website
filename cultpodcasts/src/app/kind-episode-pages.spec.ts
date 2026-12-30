@@ -163,6 +163,37 @@ describe('kind episode pages', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Studio');
   });
 
+  it('answers an old film id link with a briefly cached 301 to the name that keeps the query (website #922)', async () => {
+    const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
+    const shortId = guids.toCatalogueShortId(id, 'Film');
+    await render(FilmPageComponent, {
+      path: `/film/One%20Off/${shortId}?utm_source=x&n=1`,
+      params: { slug: 'One Off', query: shortId },
+      episode: hit({ contentKind: 'Film', podcastName: '', episodeTitle: 'One Off' }),
+      platform: 'server',
+      responseInit,
+    });
+
+    expect(responseInit.status).toBe(301);
+    expect(responseInit.headers.get('Location')).toBe('/film/One%20Off?utm_source=x&n=1');
+    expect(responseInit.headers.get('Cache-Control')).toBe('public, max-age=300');
+  });
+
+  it('corrects a film name\'s casing with a briefly cached 301 that keeps the query', async () => {
+    const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
+    await render(FilmPageComponent, {
+      path: '/film/one%20off?utm_source=x',
+      params: { slug: 'one off' },
+      searchHits: [hit({ contentKind: 'Film', podcastName: '', episodeTitle: 'One Off' })],
+      platform: 'server',
+      responseInit,
+    });
+
+    expect(responseInit.status).toBe(301);
+    expect(responseInit.headers.get('Location')).toBe('/film/One%20Off?utm_source=x');
+    expect(responseInit.headers.get('Cache-Control')).toBe('public, max-age=300');
+  });
+
   it('points a TV episode parent at /tv/ and does not flash not found during a move', async () => {
     const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
     const legacy = guids.toBase64(id);

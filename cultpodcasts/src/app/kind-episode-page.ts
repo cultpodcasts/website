@@ -13,6 +13,7 @@ import { pageDetailsFromSearchEpisode, withEpisodeShareImage, withoutRemovedShar
 import { displayCatalogName } from "./display-catalog-name";
 import { episodeIdFromRouteQuery } from "./playable-route";
 import { movedKindRedirect } from "./catalogue-links";
+import { MOVED_KIND_REDIRECT_CACHE_CONTROL } from "./ssr-redirect";
 
 export interface KindEpisodePageState {
   slug: Signal<string>;
@@ -79,6 +80,7 @@ export function connectKindEpisode(options: {
     responseInit.status = 301;
     const headers = new Headers(responseInit.headers);
     headers.set("Location", target);
+    headers.set("Cache-Control", MOVED_KIND_REDIRECT_CACHE_CONTROL);
     responseInit.headers = headers;
   }
 
