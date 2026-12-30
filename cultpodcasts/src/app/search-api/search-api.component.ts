@@ -27,6 +27,7 @@ import { displayCatalogName } from '../display-catalog-name';
 import { contentKindLabel } from '../content-kind-label';
 import { isUnknownContentKindField, isUnknownSearchFieldError, nextLegacyNameLatch, normalizePlayableHit, playableSeriesField, rewritePlayableSeriesField, subjectsAnySearchIn } from '../playable-search-hit';
 import { PlayerService } from '../player.service';
+import { kindChipsFilter, withNewsShowTvKind } from '../tv-kind-facet';
 import { KIND_PARAM, SHOW_PARAM, SUBJECT_PARAM, keepOffered, writeUrlFragment, FragmentHistory, readParamList, parseFilterFragment, buildFilterFragment, routeStateKey } from '../browse-filter-params';
 
 interface RestoredFilters {
@@ -232,7 +233,9 @@ export class SearchApiComponent {
         orderby: sort
       }).pipe(
         switchMap(data => (updatesShows ? this.withoutFilmShows(data.facets, filter) : of(data.facets))
-          .pipe(map(facets => ({ data, facets })))),
+          .pipe(
+            switchMap(facets => this.withTvChip(facets, filter)),
+            map(facets => ({ data, facets })))),
         takeUntil(this.superseded),
         takeUntilDestroyed(this.destroyRef)
       ).subscribe({
@@ -408,9 +411,7 @@ export class SearchApiComponent {
 
   private setKinds(next: string[]): void {
     this.kinds.set(next);
-    this.kindsFilter = next.length === 0
-      ? ''
-      : `search.in(contentKind, '${next.map((k) => k.replaceAll("'", "''")).join('£')}', '£')`;
+    this.kindsFilter = kindChipsFilter(next);
   }
 
   private updateFacets(
@@ -558,6 +559,13 @@ export class SearchApiComponent {
     }
     return showFacetWithoutFilms(this.oDataService, this.query(), filter, field)
       .pipe(map(shows => shows ? withShowFacet(facets, field, shows) : facets));
+  }
+
+  /** #924: offer TV when only news-show episodes match. A selected kind keeps the chips it already has. */
+  private withTvChip(facets: SearchResultsFacets, filter: string): Observable<SearchResultsFacets> {
+    return this.contentKindMode === "include" && !this.kindsFilter
+      ? withNewsShowTvKind(this.oDataService, this.query(), filter, facets)
+      : of(facets);
   }
 
   /** Kind filter uses contentKind. Leave it off while that field is being dropped. */

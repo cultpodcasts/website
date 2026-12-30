@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, map, of, switchMap, takeUntil } from 'rxjs';
+import { kindChipsFilter, withNewsShowTvKind } from '../tv-kind-facet';
 import { SearchResult } from '../search-result.interface';
 import { isUnknownContentKindField, isUnknownSearchFieldError, nextLegacyNameLatch, normalizePlayableHit, playableSeriesField, rewritePlayableSeriesField } from '../playable-search-hit';
 import { ActivatedRoute, Params, Router } from '@angular/router';
@@ -340,7 +341,14 @@ export class SubjectApiComponent {
           top: 0,
           facets: this.subjectFacets(),
           orderby: sort
-        }).pipe(takeUntil(this.superseded), takeUntilDestroyed(this.destroyRef)).subscribe({
+        }).pipe(
+          // #924: offer TV when only news-show episodes match.
+          switchMap(data => (this.contentKindMode === "include"
+            ? withNewsShowTvKind(this.oDataService, this.query(), baseFilter, data.facets)
+            : of(data.facets)).pipe(map(facets => ({ ...data, facets })))),
+          takeUntil(this.superseded),
+          takeUntilDestroyed(this.destroyRef)
+        ).subscribe({
           next: facetData => this.withFilmlessShows(facetData.facets, baseFilter, facets => {
             // Omit before pending shows are applied. Tidying `#kind=` here would
             // replace the fragment while `#show=` is still pending and drop it.
@@ -821,7 +829,7 @@ export class SubjectApiComponent {
     this.kinds.set(next);
     this.kindsFilter = next.length === 0
       ? ""
-      : ` and search.in(contentKind, '${next.map((kind) => kind.replaceAll("'", "''")).join("£")}', '£')`;
+      : ` and ${kindChipsFilter(next)}`;
   }
 
   /**

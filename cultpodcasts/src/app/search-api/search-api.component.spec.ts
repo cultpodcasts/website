@@ -530,4 +530,37 @@ describe('SearchApiComponent', () => {
         .toBeTruthy();
     });
   });
+
+  describe('TV includes news-show episodes (website#924)', () => {
+    const newsShows = "contentKind eq 'NewsReport' and newsShowId ne null";
+    const tvChoice = `(search.in(contentKind, 'TvShowEpisode', '£') or (${newsShows}))`;
+
+    function chips(): string[] {
+      const row = (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Filter by kind"]');
+      return [...(row?.querySelectorAll('.browse-pill') ?? [])].map((chip) => chip.textContent!.trim());
+    }
+
+    beforeEach(() => {
+      page = searchPage([{ value: 'Episode', count: 4 }, { value: 'NewsReport', count: 2 }]);
+      facetPage = { ...searchPage(), metadata: new Map<string, number>([['count', 2]]) };
+    });
+
+    it('shows the TV chip when only news-show episodes match, and searches them when it is chosen', () => {
+      fixture.detectChanges();
+
+      expect(chips()).toEqual(['All', 'Podcast', 'News', 'TV']);
+      expect(facetCalls.at(-1)?.filter).toBe(newsShows);
+
+      fixture.componentInstance.toggleKind('TvShowEpisode');
+
+      expect(calls.at(-1)?.filter).toBe(tvChoice);
+    });
+
+    it('applies TV from a shared URL when only news-show episodes match', () => {
+      fragment$.next('kind=TvShowEpisode');
+      fixture.detectChanges();
+
+      expect(calls.at(-1)?.filter).toBe(tvChoice);
+    });
+  });
 });
