@@ -27,6 +27,7 @@ import { displayCatalogName } from '../display-catalog-name';
 import { contentKindLabel } from '../content-kind-label';
 import { isUnknownContentKindField, isUnknownSearchFieldError, nextLegacyNameLatch, normalizePlayableHit, playableSeriesField, rewritePlayableSeriesField, subjectsAnySearchIn } from '../playable-search-hit';
 import { PlayerService } from '../player.service';
+import { NEWS_SHOW_FACET, kindChipsFilter, withNewsShowTvKind } from '../tv-kind-facet';
 import { KIND_PARAM, SHOW_PARAM, SUBJECT_PARAM, keepOffered, writeUrlFragment, FragmentHistory, readParamList, parseFilterFragment, buildFilterFragment, routeStateKey } from '../browse-filter-params';
 
 interface RestoredFilters {
@@ -232,7 +233,8 @@ export class SearchApiComponent {
         orderby: sort
       }).pipe(
         switchMap(data => (updatesShows ? this.withoutFilmShows(data.facets, filter) : of(data.facets))
-          .pipe(map(facets => ({ data, facets })))),
+          // #924: offer TV when only news-show episodes match.
+          .pipe(map(facets => ({ data, facets: withNewsShowTvKind(facets) })))),
         takeUntil(this.superseded),
         takeUntilDestroyed(this.destroyRef)
       ).subscribe({
@@ -408,9 +410,7 @@ export class SearchApiComponent {
 
   private setKinds(next: string[]): void {
     this.kinds.set(next);
-    this.kindsFilter = next.length === 0
-      ? ''
-      : `search.in(contentKind, '${next.map((k) => k.replaceAll("'", "''")).join('£')}', '£')`;
+    this.kindsFilter = kindChipsFilter(next);
   }
 
   private updateFacets(
@@ -525,7 +525,7 @@ export class SearchApiComponent {
       "subjects,count:1000,sort:count",
     ];
     if (this.contentKindMode === "include") {
-      facets.push("contentKind,count:10");
+      facets.push("contentKind,count:10", NEWS_SHOW_FACET);
     }
     return facets;
   }
