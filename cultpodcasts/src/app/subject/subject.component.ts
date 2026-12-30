@@ -3,13 +3,14 @@ import { ActivatedRoute } from '@angular/router';
 import { SeoService } from '../seo.service';
 import { SubjectApiComponent } from '../subject-api/subject-api.component';
 import { SiteLoadingComponent } from '../site-loading/site-loading.component';
+import { LoadErrorComponent } from '../load-recovery/load-error.component';
 
 @Component({
   selector: 'app-subject',
   templateUrl: './subject.component.html',
   styleUrls: ['./subject.component.sass'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SubjectApiComponent, SiteLoadingComponent]
+  imports: [LoadErrorComponent, SubjectApiComponent, SiteLoadingComponent]
 })
 
 export class SubjectComponent {

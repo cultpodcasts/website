@@ -1,5 +1,6 @@
 import { ApplicationConfig, provideZonelessChangeDetection, importProvidersFrom } from '@angular/core';
-import { provideRouter, UrlSerializer, withInMemoryScrolling } from '@angular/router';
+import { provideRouter, UrlSerializer, withInMemoryScrolling, withNavigationErrorHandler } from '@angular/router';
+import { recoverFromNavigationError } from './load-recovery/recover-from-navigation-error';
 import { LiteralPathUrlSerializer } from './literal-path-url-serializer';
 import { routes } from './app.routes';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -47,7 +48,8 @@ export const appConfig: ApplicationConfig = {
     { provide: MAT_DIALOG_DEFAULT_OPTIONS, useValue: { autoFocus: 'first-tabbable' } },
     provideHttpClient(withFetch(), withInterceptors([authInterceptor]), withInterceptorsFromDi()),
     provideZonelessChangeDetection(),
-    provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
+    provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
+      withNavigationErrorHandler(recoverFromNavigationError)),
     { provide: UrlSerializer, useClass: LiteralPathUrlSerializer },
     provideClientHydration(withNoIncrementalHydration()),
     provideServiceWorker('service-worker.js', {

@@ -15,9 +15,15 @@
 		"/episodes/*",
 		"/unauthorised",
 		"/sitemap.xml",
-		"/sitemap-hubs-*"
+		"/sitemap-hubs-*",
+		"/chunk-*",
+		"/main-*",
+		"/polyfills-*",
+		"/scripts-*",
+		"/styles-*"
 	],
 	"exclude": [
+		"/.well-known/*",
 		"/content/privacy-policy",
 		"/content/privacy-policy/",
 		"/content/privacy-policy/index.html",

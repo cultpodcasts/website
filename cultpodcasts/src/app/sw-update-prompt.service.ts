@@ -112,9 +112,9 @@ export class SwUpdatePromptService {
 
   /**
    * Activates the waiting version, then reloads into it. A failed activation, or one that takes longer than
-   * {@link SW_UPDATE_ACTIVATE_TIMEOUT_MS}, still reloads.
+   * {@link SW_UPDATE_ACTIVATE_TIMEOUT_MS}, still reloads. `beforeReload` is asked last; false keeps the page.
    */
-  async applyUpdate(): Promise<void> {
+  async applyUpdate(beforeReload?: () => boolean): Promise<void> {
     const view = this.document.defaultView;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<'timeout'>(resolve => {
@@ -129,6 +129,9 @@ export class SwUpdatePromptService {
       console.error('Service worker update activation failed; reloading anyway.', e);
     } finally {
       (view ?? globalThis).clearTimeout(timer);
+    }
+    if (beforeReload && !beforeReload()) {
+      return;
     }
     this.reload();
   }
