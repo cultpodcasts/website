@@ -22,7 +22,7 @@ describe("GuidService catalogue short ids", () => {
     const legacy = guids.toBase64(id);
     expect(guids.parseCatalogueShortId(legacy)).toEqual({ id, contentKind: null });
     expect(guids.movedPlayablePath("current-slug", id, "Film")).toBe(
-      `/film/current-slug/${guids.toCatalogueShortId(id, "Film")}`
+      "/film/current-slug"
     );
     expect(guids.movedPlayablePath("current-slug", id, "Episode")).toBeNull();
   });

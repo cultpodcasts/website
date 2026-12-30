@@ -413,7 +413,7 @@ describe('withHeroLinks', () => {
 
   it('passes a film path and no parent into the hero slide', () => {
     const [slide] = withHeroLinks([{ ...base, contentKind: 'Film', podcastName: 'Studio', episodeTitle: 'One Off' }]);
-    expect(slide.playableLink).toEqual(['/film', 'One Off', 'ep-1']);
+    expect(slide.playableLink).toEqual(['/film', 'One Off']);
     expect(slide.parentLink).toBeNull();
   });
 
@@ -425,7 +425,7 @@ describe('withHeroLinks', () => {
     expect(news.parentLink).toEqual(['/news', 'Desk']);
   });
 
-  it('links a GUID news report, TV episode and film to their own routes with kind-prefixed short ids, never /podcast', () => {
+  it('links a GUID news report and TV episode with kind-prefixed short ids and a film by name, never /podcast', () => {
     // Synthetic GUID, same shape the /homepage feed sends for every kind.
     const guid = '00000000-0000-4000-8000-000000000001';
     const shortIds = new GuidService();
@@ -439,9 +439,9 @@ describe('withHeroLinks', () => {
     expect(news.parentLink).toEqual(['/news', 'Synthetic Desk']);
     expect(tv.playableLink).toEqual(['/tv', 'Synthetic Show', shortIds.toCatalogueShortId(guid, 'TvShowEpisode')]);
     expect(tv.parentLink).toEqual(['/tv', 'Synthetic Show']);
-    expect(film.playableLink).toEqual(['/film', 'Synthetic Film', shortIds.toCatalogueShortId(guid, 'Film')]);
+    expect(film.playableLink).toEqual(['/film', 'Synthetic Film']);
     expect(film.parentLink).toBeNull();
-    for (const slide of [news, tv, film]) {
+    for (const slide of [news, tv]) {
       expect(slide.playableLink[0]).not.toBe('/podcast');
       // The prefixed short id is 23 chars; the podcast one is 22.
       expect(slide.playableLink[2]).toHaveLength(23);
@@ -466,7 +466,7 @@ describe('withHeroLinks', () => {
       podcastName: 'One Off',
       episodeTitle: 'Synthetic Teaser',
     }]);
-    expect(slide.playableLink).toEqual(['/film', 'One Off', 'ep-1']);
-    expect(slide.parentLink).toEqual(['/film', 'One Off', 'ep-1']);
+    expect(slide.playableLink).toEqual(['/film', 'One Off']);
+    expect(slide.parentLink).toEqual(['/film', 'One Off']);
   });
 });

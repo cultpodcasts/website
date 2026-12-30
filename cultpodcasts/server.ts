@@ -86,7 +86,7 @@ async function workerFetchHandler(request: Request, env: Env) {
 	const redirectHeaders = new Headers(responseInit.headers);
 	const location = redirectHeaders.get("Location");
 	if (location) {
-		return ssrRedirectResponse(new URL(location, url), responseInit.status ?? 301, redirectHeaders.get("Cache-Control"));
+		return ssrRedirectResponse(location, url, responseInit.status ?? 301, redirectHeaders.get("Cache-Control"));
 	}
 
 	console.log("rendered SSR");

@@ -64,9 +64,9 @@ describe('renamedSeriesRedirect', () => {
     expect(kv.keys).toEqual(['news/Old Desk']);
   });
 
-  it('ignores /film/, /news and other prefixes without a KV read', async () => {
+  it('ignores /news and other prefixes without a KV read', async () => {
     const kv = store({ 'news/Desk': 'Other', 'film/Desk': 'Other', 'tv/Desk': 'Other' });
-    for (const path of ['/film/Desk', '/news/', '/news', '/subject/Desk']) {
+    for (const path of ['/film/', '/film', '/news/', '/news', '/subject/Desk']) {
       expect(await renamedSeriesRedirect(new URL(origin + path), kv)).toBeNull();
     }
     expect(kv.keys).toEqual([]);
@@ -277,11 +277,11 @@ describe('renamedSeriesRedirect: a renamed organisation keeps the rest of the pa
     expect(target?.pathname).toBe('/news/New%20Org/Some%20Show');
   });
 
-  it('does not change podcast, tv or film behaviour', async () => {
+  it('does not change podcast or tv behaviour, and a film reads only its own key', async () => {
     const kv = store({ 'Old Show': 'New Show', 'tv/Old': 'New', 'news/Old': 'x', 'film/Old': 'y' });
     expect((await renamedSeriesRedirect(new URL(`${origin}/podcast/Old%20Show/e1`), kv))?.pathname).toBe('/podcast/New%20Show/e1');
     expect((await renamedSeriesRedirect(new URL(`${origin}/tv/Old`), kv))?.pathname).toBe('/tv/New');
     expect(await renamedSeriesRedirect(new URL(`${origin}/tv/Old/e1`), kv)).toBeNull();
-    expect(await renamedSeriesRedirect(new URL(`${origin}/film/Old/e1`), kv)).toBeNull();
+    expect((await renamedSeriesRedirect(new URL(`${origin}/film/Old/e1`), kv))?.pathname).toBe('/film/y');
   });
 });

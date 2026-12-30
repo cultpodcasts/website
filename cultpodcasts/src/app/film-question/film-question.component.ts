@@ -146,7 +146,7 @@ export class FilmQuestionComponent extends FilmQuestionBase {
         }
         this.hide();
         this.injector.get(MatSnackBar).open(result.merged ? 'Merged into film' : 'Moved to film', 'Ok', { duration: 10000 });
-        void this.router.navigate(filmPageCommands(result.name, result.filmId));
+        void this.router.navigate(filmPageCommands(result.name));
       });
   }
 }

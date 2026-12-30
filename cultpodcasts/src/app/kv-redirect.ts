@@ -7,6 +7,8 @@ export interface RedirectLookup {
 }
 
 const podcastPrefix = "/podcast/";
+/** A film path: /film/{name}, with an optional id (old links) and optional trailing slash. */
+const filmPath = /^\/film\/([^/]+)(?:\/[^/]*)?\/?$/;
 /** Exact TV hub path: /tv/{name}, optional trailing slash. Not /tv/{name}/{id}, not /film/. */
 const tvHubPath = /^\/tv\/([^/]+)\/?$/;
 /** Any news path under an organisation: /news/{org} plus an optional rest (`/{show}`, `/{show}/{id}`, `/{id}`, ...). */
@@ -33,6 +35,7 @@ const guids = new GuidService();
  * 301 target for a renamed series, or null.
  * - /podcast/{old}[/…] uses KV key `{old}` and keeps the rest of the path (unchanged behaviour).
  * - /tv/{old} uses KV key `tv/{old}`, written by the admin rename (RPP #1053).
+ * - /film/{old}[/{id}] uses KV key `film/{old}` and goes to /film/{new}, so a renamed film keeps its old address.
  * - /news/{old}[/rest] uses KV key `news/{old}` and keeps the rest of the path; a show segment also reads
  *   `newsshow/{old}` (RPP #1414): see {@link renamedNewsRedirect}.
  * - A TV show that became a NewsShow (Panorama, #1616 / #1652) has KV key `tv/{old}` with value `news/{org}/{show}`:
@@ -56,6 +59,19 @@ export async function renamedSeriesRedirect(url: URL, redirects: RedirectLookup)
     }
     const targetPath = podcastPrefix + encodeURIComponent(newPodcastName) + url.pathname.substring(podcast.length + podcastPrefix.length);
     const target = new URL(targetPath, new URL("/", url));
+    target.search = url.search;
+    return target;
+  }
+
+  const film = filmPath.exec(url.pathname);
+  if (film) {
+    const name = decodeName(film[1]);
+    const segment = name ? usableRename(name, await safeGet(redirects, `film/${name}`)) : null;
+    if (segment === null) {
+      return null;
+    }
+    // The id of an old link is dropped: the new name is the film's address.
+    const target = new URL(`/film/${segment}`, new URL("/", url));
     target.search = url.search;
     return target;
   }
