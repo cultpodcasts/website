@@ -13,13 +13,13 @@ function assets(files: Record<string, string>) {
   };
 }
 
-const files = { '/main-A.js': 'application/javascript', '/assets/a.woff2': 'font/woff2' };
+const files = { '/main-A.js': 'application/javascript', '/styles-A.css': 'text/css' };
 const ask = (path: string, headers?: Record<string, string>) =>
   serveStaticAsset(new Request(`https://cultpodcasts.com${path}`, { headers }), assets(files));
 
-describe('business rule: a missing static file is a 404 that nothing caches, never the app page', () => {
-  it('answers 404 with no-store for a missing script, stylesheet or asset', async () => {
-    for (const path of ['/chunk-DOESNOTEXIST1.js', '/styles-OLD.css', '/assets/gone.svg', '/a.mjs', '/favicon.ico']) {
+describe('business rule: a missing script or stylesheet is a 404 that nothing caches, never the app page', () => {
+  it('answers 404 with no-store for a missing script or stylesheet of the build', async () => {
+    for (const path of ['/chunk-DOESNOTEXIST1.js', '/main-OLD.js', '/styles-OLD.css', '/polyfills-OLD.js']) {
       const response = (await ask(path))!;
       expect([path, response.status, response.headers.get('Cache-Control')]).toEqual([path, 404, 'no-store']);
       expect(response.headers.get('Content-Type')).toContain('text/plain');
@@ -39,8 +39,8 @@ describe('business rule: a missing static file is a 404 that nothing caches, nev
     expect((await ask('/chunk-GONE.js', { 'If-None-Match': '"app-page"' }))!.status).toBe(404);
   });
 
-  it('leaves app routes alone', async () => {
-    for (const path of ['/', '/search/node.js', '/podcast/Some%20Show', '/discovery-review/abc', '/content/terms-and-conditions']) {
+  it('leaves app routes and other static files alone', async () => {
+    for (const path of ['/', '/search/node.js', '/podcast/Some%20Show', '/discovery-review/abc', '/.well-known/assetlinks.json', '/manifest.webmanifest']) {
       expect(await ask(path), path).toBeNull();
     }
   });

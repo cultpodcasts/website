@@ -10,7 +10,9 @@ export function recoverFromNavigationError(event: NavigationError): void {
   }
   const recovery = inject(ChunkLoadRecoveryService);
   const snackBar = inject(MatSnackBar);
-  if (!recovery.tryAutoReload(event.url, event.error)) {
+  const offerReload = () =>
     snackBar.open('That page failed to load.', 'Reload').onAction().subscribe(() => void recovery.reload(event.url, event.error));
+  if (!recovery.tryAutoReload(event.url, event.error, offerReload)) {
+    offerReload();
   }
 }

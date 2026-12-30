@@ -1,3 +1,4 @@
+import { PlatformLocation, BrowserPlatformLocation } from '@angular/common';
 import { DeferBlockState, TestBed } from '@angular/core/testing';
 import { Component, PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
 import { ActivatedRoute, Router, provideRouter, withNavigationErrorHandler } from '@angular/router';
@@ -8,7 +9,7 @@ import { SearchApiComponent } from '../search-api/search-api.component';
 import { SearchComponent } from '../search/search.component';
 import { SeoService } from '../seo.service';
 import { SwUpdatePromptService } from '../sw-update-prompt.service';
-import { CHUNK_RELOAD_KEY } from './chunk-load-recovery.service';
+import { CHUNK_RELOAD_KEY, isChunkLoadError } from './chunk-load-recovery.service';
 import { LoadErrorComponent } from './load-error.component';
 import { recoverFromNavigationError } from './recover-from-navigation-error';
 
@@ -21,17 +22,32 @@ class BlankSearchComponent { }
 describe('business rule: a part of the app that fails to load is recovered, not left as a dead end', () => {
   let applyUpdate: ReturnType<typeof vi.fn>;
   let fetchFile: ReturnType<typeof vi.fn>;
+  let reloadedAt: string[];
+  let whileRefreshing: () => void;
   const realFetch = window.fetch;
-  afterEach(() => { window.fetch = realFetch; });
+  const realUrl = location.href;
+  afterEach(() => {
+    window.fetch = realFetch;
+    history.replaceState(null, '', realUrl);
+  });
   let openDialogs: unknown[];
   let snackAction: Subject<void>;
   let snackOpen: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     sessionStorage.removeItem(CHUNK_RELOAD_KEY);
-    fetchFile = vi.fn().mockResolvedValue(new Response(''));
+    reloadedAt = [];
+    whileRefreshing = () => undefined;
+    fetchFile = vi.fn().mockImplementation(async () => {
+      whileRefreshing();
+      return new Response('');
+    });
     window.fetch = fetchFile as unknown as typeof fetch;
-    applyUpdate = vi.fn().mockResolvedValue(undefined);
+    applyUpdate = vi.fn().mockImplementation(async (beforeReload?: () => boolean) => {
+      if (!beforeReload || beforeReload()) {
+        reloadedAt.push(location.pathname);
+      }
+    });
     openDialogs = [];
     snackAction = new Subject<void>();
     snackOpen = vi.fn().mockReturnValue({ onAction: () => snackAction });
@@ -45,6 +61,8 @@ describe('business rule: a part of the app that fails to load is recovered, not 
           { path: '', component: BlankComponent }
         ], withNavigationErrorHandler(recoverFromNavigationError)),
         { provide: PLATFORM_ID, useValue: 'browser' },
+        // The router must write to the same history as the service, as it does in a browser.
+        { provide: PlatformLocation, useClass: BrowserPlatformLocation },
         { provide: SwUpdatePromptService, useValue: { applyUpdate } },
         { provide: MatDialog, useValue: { get openDialogs() { return openDialogs; } } },
         { provide: MatSnackBar, useValue: { open: snackOpen } }
@@ -93,6 +111,30 @@ describe('business rule: a part of the app that fails to load is recovered, not 
     expect(page.querySelector('button')!.textContent).toContain('Reload');
   });
 
+  it('keeps the page when a dialog opens while the reload is being prepared', async () => {
+    const script = document.createElement('link');
+    script.rel = 'modulepreload';
+    script.href = `${location.origin}/chunk-B.js`;
+    document.head.appendChild(script);
+    whileRefreshing = () => { openDialogs = [{}]; };
+    const page = await show();
+    await vi.waitFor(() => expect(page.querySelector('button')).not.toBeNull());
+    expect(reloadedAt).toEqual([]);
+    script.remove();
+  });
+
+  it('recognises a lazy part that did not arrive, in each browser\'s words', () => {
+    for (const message of [
+      'Failed to fetch dynamically imported module: https://x/chunk-A.js',
+      'error loading dynamically imported module: https://x/chunk-A.js',
+      'Importing a module script failed.',
+      '\'text/html\' is not a valid JavaScript MIME type.'
+    ]) {
+      expect(isChunkLoadError(new TypeError(message)), message).toBe(true);
+    }
+    expect(isChunkLoadError(new TypeError('x is not a function'))).toBe(false);
+  });
+
   it('offers only a small Reload button in a compact place', async () => {
     openDialogs = [{}];
     const page = await show(true);
@@ -104,7 +146,7 @@ describe('business rule: a part of the app that fails to load is recovered, not 
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/lazy').catch(() => undefined);
     await vi.waitFor(() => expect(applyUpdate).toHaveBeenCalledTimes(1));
-    expect(location.pathname).toBe('/lazy');
+    expect(reloadedAt).toEqual(['/lazy']);
     // The failed file is refetched past the browser cache before the reload: a plain reload would reuse it.
     expect(fetchFile).toHaveBeenCalledWith(`${location.origin}/chunk-A.js`, { cache: 'reload' });
     expect(snackOpen).not.toHaveBeenCalled();

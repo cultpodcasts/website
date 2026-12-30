@@ -1,5 +1,5 @@
 /**
- * A file that does not exist must be a 404 that no cache keeps.
+ * A script or stylesheet that does not exist must be a 404 that no cache keeps.
  *
  * Without this, Pages answers any unknown path with the single-page app's HTML, status 200. A script asked for while
  * it was absent (during a release) was then cached as a page for hours, and reloading did not clear it.
@@ -10,12 +10,15 @@ export interface StaticAssets {
   fetch(request: Request): Promise<Response>;
 }
 
-/** Files under `/assets/` and files at the root with a static extension. App routes never match. */
-const STATIC_PATH = /^\/(?:assets\/.+|[^/]+\.(?:m?js|css|map|json|webmanifest|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf))$/i;
+/**
+ * The build's hashed scripts and styles, the files whose absence breaks a page. Must stay in step with
+ * `_routes.json`: every path routed here costs a Function request, so other static files are not routed.
+ */
+const BUILD_FILE = /^\/(?:chunk|main|polyfills|scripts|styles)-[^/]*\.(?:m?js|css)$/;
 
-/** The response for a static file path, or null when the path is not one (carry on to the app). */
+/** The response for a build file path, or null when the path is not one (carry on to the app). */
 export async function serveStaticAsset(request: Request, assets: StaticAssets): Promise<Response | null> {
-  if (!STATIC_PATH.test(new URL(request.url).pathname)) {
+  if (!BUILD_FILE.test(new URL(request.url).pathname)) {
     return null;
   }
   const response = await assets.fetch(request);

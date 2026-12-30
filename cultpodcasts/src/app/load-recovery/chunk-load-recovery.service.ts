@@ -13,7 +13,7 @@ export const CHUNK_REFRESH_TIMEOUT_MS = 8000;
 const APP_FILE = /https?:\/\/[^\s"'?#]+\.(?:m?js|css)/g;
 
 /** The messages Chromium, Safari, Firefox and bundlers give when a lazy part of the app cannot be fetched. */
-const CHUNK_ERROR = /ChunkLoadError|Loading chunk [\w-]+ failed|dynamically imported module|Importing a module script failed/i;
+const CHUNK_ERROR = /ChunkLoadError|Loading chunk [\w-]+ failed|dynamically imported module|Importing a module script failed|is not a valid JavaScript MIME type/i;
 
 export function isChunkLoadError(error: unknown): boolean {
   return !!error && CHUNK_ERROR.test(`${(error as Error).name} ${(error as Error).message ?? error}`);
@@ -31,8 +31,11 @@ export class ChunkLoadRecoveryService {
   private readonly dialog = inject(MatDialog);
   private readonly swPrompt = inject(SwUpdatePromptService);
 
-  /** True when an automatic reload has been started. `url` is where to land (a route that failed to open). */
-  tryAutoReload(url?: string, error?: unknown): boolean {
+  /**
+   * True when an automatic reload has been started. `url` is where to land (a route that failed to open).
+   * `onHeld` runs instead of the reload when a dialog was opened while it was being prepared.
+   */
+  tryAutoReload(url?: string, error?: unknown, onHeld?: () => void): boolean {
     const view = isPlatformBrowser(this.platformId) ? this.document.defaultView : null;
     if (!view || view.navigator.onLine === false || this.dialog.openDialogs.length > 0) {
       return false;
@@ -47,20 +50,32 @@ export class ChunkLoadRecoveryService {
       // Without storage a loop could not be detected.
       return false;
     }
-    void this.reload(url, error);
+    void this.reload(url, error, () => {
+      if (this.dialog.openDialogs.length === 0) {
+        return true;
+      }
+      onHeld?.();
+      return false;
+    });
     return true;
   }
 
   /** Refetches the app's files, activates a waiting build if any, then reloads. */
-  async reload(url?: string, error?: unknown): Promise<void> {
+  async reload(url?: string, error?: unknown, mayReload: () => boolean = () => true): Promise<void> {
     const view = this.document.defaultView;
     if (view) {
-      if (url) {
-        view.history.replaceState(null, '', url);
-      }
       await this.refreshCachedFiles(view, error);
     }
-    await this.swPrompt.applyUpdate();
+    await this.swPrompt.applyUpdate(() => {
+      if (!mayReload()) {
+        return false;
+      }
+      // Set last: the router puts the previous address back as soon as a failed navigation's handler returns.
+      if (url) {
+        view?.history.replaceState(null, '', url);
+      }
+      return true;
+    });
   }
 
   /**

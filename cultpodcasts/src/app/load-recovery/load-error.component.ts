@@ -34,7 +34,7 @@ export class LoadErrorComponent implements OnInit {
   protected readonly reloading = signal(false);
 
   ngOnInit(): void {
-    this.reloading.set(this.recovery.tryAutoReload());
+    this.reloading.set(this.recovery.tryAutoReload(undefined, undefined, () => this.reloading.set(false)));
   }
 
   protected reload(): void {
