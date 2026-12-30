@@ -372,8 +372,22 @@ const assetEntries = assetIcons.map(([name, file]) => {
   return `  [${JSON.stringify(name)}, ${JSON.stringify(svg)}], // pragma: allowlist secret`;
 });
 
+/**
+ * Tiles with a white mark on black or near-black: without an edge they vanish into the dark page
+ * (website#929). The ring is inside the 24×24 box, so sizes and layout do not change.
+ */
+const RINGED_TILES = new Set(['apple-tv-plus', 'canal-plus', 'kanopy', 'hbo-max', 'abc-listen', 'fawesome']);
+
+function withRing(name, svg) {
+  if (!RINGED_TILES.has(name)) return svg;
+  return svg.replace(
+    /<\/svg>$/,
+    '<rect x="0.5" y="0.5" width="23" height="23" rx="4.9" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="1"/></svg>',
+  );
+}
+
 const streamingEntries = Object.entries(streamingIconSvgs).map(
-  ([name, svg]) => `  [${JSON.stringify(name)}, ${JSON.stringify(svg)}],`,
+  ([name, svg]) => `  [${JSON.stringify(name)}, ${JSON.stringify(withRing(name, svg))}],`,
 );
 
 const entries = [...assetEntries, ...streamingEntries].join('\n');
