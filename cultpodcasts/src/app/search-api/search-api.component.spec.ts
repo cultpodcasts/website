@@ -212,7 +212,7 @@ describe('SearchApiComponent', () => {
     await fixture.whenStable();
 
     expect(calls).toHaveLength(2);
-    expect(calls[0].facets).toHaveLength(3);
+    expect(calls[0].facets).toHaveLength(4);
     expect(calls[1].facets).toEqual([]);
     expect(chips()).toEqual(before);
   });
@@ -528,6 +528,41 @@ describe('SearchApiComponent', () => {
       expect(notices).toHaveLength(1);
       expect(element.querySelector('.browse-grid')!.compareDocumentPosition(notices[0]) & Node.DOCUMENT_POSITION_FOLLOWING)
         .toBeTruthy();
+    });
+  });
+
+  describe('TV includes news-show episodes (website#924)', () => {
+    const newsShows = "contentKind eq 'NewsReport' and newsShowId ne null";
+    const tvChoice = `(search.in(contentKind, 'TvShowEpisode', '£') or (${newsShows}))`;
+
+    function chips(): string[] {
+      const row = (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Filter by kind"]');
+      return [...(row?.querySelectorAll('.browse-pill') ?? [])].map((chip) => chip.textContent!.trim());
+    }
+
+    beforeEach(() => {
+      page = searchPage([{ value: 'Episode', count: 4 }, { value: 'NewsReport', count: 2 }]);
+      (page.facets as { newsShowId?: unknown }).newsShowId = [{ value: 'show-id', count: 2 }];
+    });
+
+    it('shows the TV chip when only news-show episodes match, and searches them when it is chosen', () => {
+      fixture.detectChanges();
+
+      expect(chips()).toEqual(['All', 'Podcast', 'News', 'TV']);
+      expect(calls).toHaveLength(1);
+      expect(facetsOf(calls[0])).toContain('newsShowId,count:1');
+      expect(facetCalls).toHaveLength(0);
+
+      fixture.componentInstance.toggleKind('TvShowEpisode');
+
+      expect(calls.at(-1)?.filter).toBe(tvChoice);
+    });
+
+    it('applies TV from a shared URL when only news-show episodes match', () => {
+      fragment$.next('kind=TvShowEpisode');
+      fixture.detectChanges();
+
+      expect(calls.at(-1)?.filter).toBe(tvChoice);
     });
   });
 });
