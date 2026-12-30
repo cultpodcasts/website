@@ -31,6 +31,7 @@ export const routes: Routes = [
   { path: 'podcast/:podcastName', component: PodcastComponent, canActivate: [redirectMovedKind] },
   { path: 'podcast/:podcastName/:query', component: PodcastComponent, canActivate: [redirectMovedKind] },
   { path: 'film/:slug/:query', component: FilmPageComponent },
+  { path: 'film/:slug', component: FilmPageComponent },
   { path: 'tv/:slug/:query', component: TvShowEpisodeComponent },
   { path: 'tv/:slug', component: TvShowComponent },
   // Nested news routes (RPP #1652). `slug` is always the outlet (organisation). The two 2-segment shapes are

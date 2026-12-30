@@ -48,9 +48,9 @@ describe('catalogue card hrefs', () => {
     expect(links.some(h => h.includes(id))).toBe(false);
   });
 
-  it('links a film card with its prefixed short id', async () => {
+  it('links a film card with its name address', async () => {
     const links = await hrefs(item('Film', '', 'One Off'));
-    expect(links).toContain(`/film/One%20Off/${guids.toCatalogueShortId(id, 'Film')}`);
+    expect(links).toContain('/film/One%20Off');
     expect(links.some(h => h.includes(id))).toBe(false);
   });
 

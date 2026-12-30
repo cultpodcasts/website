@@ -203,7 +203,7 @@ describe('EditEpisodeDialogComponent curator moves', () => {
       expect(open).toHaveBeenCalledWith(MoveEpisodeToFilmDialogComponent, expect.anything());
       expect(dialogRef.close).toHaveBeenCalledWith({ movedToFilm: true, podcastId });
       expect(snackBarOpen).toHaveBeenCalledWith('Moved to film', 'Ok', { duration: 10000 });
-      expect(navigate).toHaveBeenCalledWith(filmPageCommands('Synthetic Film', filmId));
+      expect(navigate).toHaveBeenCalledWith(filmPageCommands('Synthetic Film'));
     });
 
     it.each([undefined, { moved: false }, { moved: true, filmId }])('does nothing without a moved film id and name (%o)', result => {
@@ -266,7 +266,7 @@ describe('EditEpisodeDialogComponent curator moves', () => {
       expect(open).toHaveBeenCalledWith(AttachTrailerDialogComponent, expect.anything());
       expect(dialogRef.close).toHaveBeenCalledWith({ attachedAsTrailer: true, podcastId });
       expect(snackBarOpen).toHaveBeenCalledWith('Attached as trailer', 'Ok', { duration: 10000 });
-      expect(navigate).toHaveBeenCalledWith(filmPageCommands('Synthetic Film', filmId));
+      expect(navigate).toHaveBeenCalledWith(filmPageCommands('Synthetic Film'));
     });
 
     it('closes without navigating when the response has no film name', () => {
@@ -293,7 +293,7 @@ describe('EditEpisodeDialogComponent curator moves', () => {
       expect(snackBarOpen).toHaveBeenCalledWith(attachedAsTrailerMessage({ attached: true, filmCreated: true }), 'Ok', { duration: 10000 });
       expect(attachedAsTrailerMessage({ attached: true, filmCreated: true }))
         .toBe('Film created and episode attached as its trailer. Add its release date and video in Edit film.');
-      expect(navigate).toHaveBeenCalledWith(filmPageCommands('Faderhuset', filmId));
+      expect(navigate).toHaveBeenCalledWith(filmPageCommands('Faderhuset'));
     });
 
     it('does nothing when the dialog is cancelled', () => {

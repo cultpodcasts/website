@@ -1,5 +1,5 @@
 import { CatalogueParentKind } from './catalogue-parent-kind.enum';
-import { catalogueParentHubCommands, filmPageCommands, isGuid } from './catalogue-links';
+import { catalogueParentHubCommands, filmPageCommands } from './catalogue-links';
 import { Suggestion } from './search-suggestions.interface';
 
 /** Material icon ligature per suggestion kind. Unknown kinds use the search icon. */
@@ -41,8 +41,7 @@ export function suggestionKindLabel(type: string): string {
 /**
  * Router commands for a picked suggestion.
  * Podcast → /podcast/{name}; subject → /subject/{name}; TV → /tv/{name};
- * news → /news/{name}; film → /film/{name}/{Film-prefixed short id} via filmPageCommands
- * (never the raw guid). Unknown kinds, or a film without a guid id, fall back to /search/{name}.
+ * news → /news/{name}; film → /film/{name} via filmPageCommands. Unknown kinds fall back to /search/{name}.
  */
 export function suggestionCommands(suggestion: Suggestion): string[] {
   switch (suggestion.type) {
@@ -57,8 +56,8 @@ export function suggestionCommands(suggestion: Suggestion): string[] {
       return catalogueParentHubCommands(CatalogueParentKind.NewsOrganisation, suggestion.value)
         ?? searchCommands(suggestion);
     case 'film':
-      if (isGuid(suggestion.itemId) && suggestion.value) {
-        return filmPageCommands(suggestion.value, suggestion.itemId);
+      if (suggestion.value) {
+        return filmPageCommands(suggestion.value);
       }
       return searchCommands(suggestion);
     default:
