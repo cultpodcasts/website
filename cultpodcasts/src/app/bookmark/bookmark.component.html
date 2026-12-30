@@ -1,5 +1,5 @@
 @defer {
 <app-bookmark-api [episodeId]="episodeId()" [hasMenu]="hasMenu()" [overlay]="overlay()" />
 } @error {
-  <span></span>
+  <app-load-error message="This button failed to load." [compact]="true" />
 }

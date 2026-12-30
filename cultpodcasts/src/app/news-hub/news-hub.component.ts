@@ -9,9 +9,11 @@ import { NewsHubListComponent } from "./news-hub-list.component";
  * show name never resolves on its own. {@link NewsHubListComponent} looks the show up inside the organisation.
  * SEO asks Api `/pagedetails/news/{outlet}` for the organisation, `/pagedetails/news/{outlet}/{show}` for a show.
  */
+import { LoadErrorComponent } from '../load-recovery/load-error.component';
+
 @Component({
   selector: "app-news-hub",
-  imports: [NewsHubListComponent, SiteLoadingComponent],
+  imports: [LoadErrorComponent, NewsHubListComponent, SiteLoadingComponent],
   templateUrl: "./news-hub.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
