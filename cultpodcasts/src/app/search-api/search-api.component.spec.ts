@@ -212,7 +212,7 @@ describe('SearchApiComponent', () => {
     await fixture.whenStable();
 
     expect(calls).toHaveLength(2);
-    expect(calls[0].facets).toHaveLength(3);
+    expect(calls[0].facets).toHaveLength(4);
     expect(calls[1].facets).toEqual([]);
     expect(chips()).toEqual(before);
   });
@@ -542,14 +542,16 @@ describe('SearchApiComponent', () => {
 
     beforeEach(() => {
       page = searchPage([{ value: 'Episode', count: 4 }, { value: 'NewsReport', count: 2 }]);
-      facetPage = { ...searchPage(), metadata: new Map<string, number>([['count', 2]]) };
+      (page.facets as { newsShowId?: unknown }).newsShowId = [{ value: 'show-id', count: 2 }];
     });
 
     it('shows the TV chip when only news-show episodes match, and searches them when it is chosen', () => {
       fixture.detectChanges();
 
       expect(chips()).toEqual(['All', 'Podcast', 'News', 'TV']);
-      expect(facetCalls.at(-1)?.filter).toBe(newsShows);
+      expect(calls).toHaveLength(1);
+      expect(facetsOf(calls[0])).toContain('newsShowId,count:1');
+      expect(facetCalls).toHaveLength(0);
 
       fixture.componentInstance.toggleKind('TvShowEpisode');
 

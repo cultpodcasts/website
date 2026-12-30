@@ -1,8 +1,4 @@
-import { Observable, catchError, map, of } from 'rxjs';
-import { environment } from '../environments/environment';
 import { CataloguePlayableKind } from './catalogue-playable-kind.enum';
-import { ODataService } from './odata.service';
-import { SearchResult } from './search-result.interface';
 import { SearchResultsFacets } from './search-results-facets.interface';
 
 /**
@@ -24,41 +20,19 @@ export function kindChipsFilter(kinds: string[]): string {
   return kinds.includes(TV_KIND) ? `(${chosen} or (${NEWS_SHOW_EPISODE_FILTER}))` : chosen;
 }
 
+/** Ask for this with the kind facet: any bucket means news-show episodes match. */
+export const NEWS_SHOW_FACET = 'newsShowId,count:1';
+
 /**
- * The kind facet counts `contentKind` alone, so it has no TV bucket when only news-show episodes match. When there
- * are news reports but no TV bucket, count the news-show episodes for `search` and `filter` and add the TV bucket if
- * there are any. Emits the facets unchanged otherwise, including when that count fails.
+ * The kind facet counts `contentKind` alone, so it has no TV bucket when only news-show episodes match. Adds the
+ * TV bucket when the `newsShowId` facet of the same response has a bucket; its count is not the TV total, and
+ * the chips show none.
  */
-export function withNewsShowTvKind(
-  odata: ODataService,
-  search: string | null,
-  filter: string | null | undefined,
-  facets: SearchResultsFacets
-): Observable<SearchResultsFacets> {
+export function withNewsShowTvKind(facets: SearchResultsFacets): SearchResultsFacets {
   const kinds = facets.contentKind ?? [];
-  const has = (kind: string) => kinds.some((facet) => facet.value === kind && facet.count > 0);
-  if (!has(NEWS_KIND) || has(TV_KIND)) {
-    return of(facets);
+  const show = facets.newsShowId?.[0];
+  if (!show || kinds.some((facet) => facet.value === TV_KIND && facet.count > 0)) {
+    return facets;
   }
-  return odata.getEntitiesWithFacets<SearchResult>(
-    new URL('/search', environment.api).toString(),
-    {
-      search,
-      filter: filter ? `${filter} and ${NEWS_SHOW_EPISODE_FILTER}` : NEWS_SHOW_EPISODE_FILTER,
-      searchMode: 'any',
-      queryType: 'simple',
-      count: true,
-      skip: 0,
-      top: 0,
-      facets: [],
-      orderby: ''
-    }).pipe(
-      map((data) => {
-        const count: number = data.metadata.get('count') ?? 0;
-        return count > 0 ? { ...facets, contentKind: [...kinds, { value: TV_KIND, count }] } : facets;
-      }),
-      catchError((e) => {
-        console.error(e);
-        return of(facets);
-      }));
+  return { ...facets, contentKind: [...kinds, { value: TV_KIND, count: show.count }] };
 }

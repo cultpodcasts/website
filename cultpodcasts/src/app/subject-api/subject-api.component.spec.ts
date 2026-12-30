@@ -781,15 +781,14 @@ describe('SubjectApiComponent', () => {
     const tvChoice = `(search.in(contentKind, 'TvShowEpisode', '£') or (${newsShows}))`;
 
     beforeEach(() => {
-      respond = (request) => {
-        if (request.top === 0 && (request.filter ?? '').endsWith(newsShows)) {
-          return of({ ...searchPage(), metadata: new Map<string, number>([['count', 2]]) });
-        }
-        return of({
-          ...searchPage(),
-          facets: { ...searchPage().facets, contentKind: [{ value: 'Episode', count: 4 }, { value: 'NewsReport', count: 2 }] },
-        });
-      };
+      respond = () => of({
+        ...searchPage(),
+        facets: {
+          ...searchPage().facets,
+          contentKind: [{ value: 'Episode', count: 4 }, { value: 'NewsReport', count: 2 }],
+          newsShowId: [{ value: 'show-id', count: 2 }],
+        },
+      });
     });
 
     function resultFilter(): string {
@@ -805,6 +804,9 @@ describe('SubjectApiComponent', () => {
       fixture.detectChanges();
 
       expect(chips()).toEqual(['All', 'Podcast', 'News', 'TV']);
+      expect(textOf(calls[0])).toContain('newsShowId,count:1');
+      // The facet search and the results search: nothing extra to find the TV chip.
+      expect(calls).toHaveLength(2);
 
       fixture.componentInstance['toggleKind']('TvShowEpisode');
 

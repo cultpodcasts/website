@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Subject, map, of, switchMap, takeUntil } from 'rxjs';
-import { kindChipsFilter, withNewsShowTvKind } from '../tv-kind-facet';
+import { Subject, takeUntil } from 'rxjs';
+import { NEWS_SHOW_FACET, kindChipsFilter, withNewsShowTvKind } from '../tv-kind-facet';
 import { SearchResult } from '../search-result.interface';
 import { isUnknownContentKindField, isUnknownSearchFieldError, nextLegacyNameLatch, normalizePlayableHit, playableSeriesField, rewritePlayableSeriesField } from '../playable-search-hit';
 import { ActivatedRoute, Params, Router } from '@angular/router';
@@ -341,15 +341,9 @@ export class SubjectApiComponent {
           top: 0,
           facets: this.subjectFacets(),
           orderby: sort
-        }).pipe(
+        }).pipe(takeUntil(this.superseded), takeUntilDestroyed(this.destroyRef)).subscribe({
           // #924: offer TV when only news-show episodes match.
-          switchMap(data => (this.contentKindMode === "include"
-            ? withNewsShowTvKind(this.oDataService, this.query(), baseFilter, data.facets)
-            : of(data.facets)).pipe(map(facets => ({ ...data, facets })))),
-          takeUntil(this.superseded),
-          takeUntilDestroyed(this.destroyRef)
-        ).subscribe({
-          next: facetData => this.withFilmlessShows(facetData.facets, baseFilter, facets => {
+          next: facetData => this.withFilmlessShows(withNewsShowTvKind(facetData.facets), baseFilter, facets => {
             // Omit before pending shows are applied. Tidying `#kind=` here would
             // replace the fragment while `#show=` is still pending and drop it.
             this.finishContentKindProbe(false);
@@ -770,7 +764,7 @@ export class SubjectApiComponent {
       "lang,count:50,sort:count"
     ];
     if (this.contentKindMode === "include") {
-      facets.push("contentKind,count:10");
+      facets.push("contentKind,count:10", NEWS_SHOW_FACET);
     }
     return facets;
   }
