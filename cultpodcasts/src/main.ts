@@ -10,5 +10,8 @@ polyfillCountryFlagEmojis(
   '/assets/TwemojiCountryFlags.woff2'
 );
 
+// Keeps the names of the app files loaded, for recovery from a failed load (the default buffer is 250).
+performance.setResourceTimingBufferSize?.(2000);
+
 bootstrapApplication(AppComponent, appConfig)
     .catch(err => console.error(err));

@@ -14,13 +14,14 @@ import { SiteLoadingComponent } from '../site-loading/site-loading.component';
 import { EpisodeLoadingSkeletonComponent } from '../episode-loading-skeleton/episode-loading-skeleton.component';
 import { pageDetailsFromSearchEpisode, withEpisodeShareImage, withoutRemovedShareImage } from '../episode-seo';
 import { episodeIdFromRouteQuery } from '../playable-route';
+import { LoadErrorComponent } from '../load-recovery/load-error.component';
 
 @Component({
   selector: 'app-podcast',
   templateUrl: './podcast.component.html',
   styleUrls: ['./podcast.component.sass'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [LoadErrorComponent,
     PodcastApiComponent,
     PodcastEpisodeComponent,
     SiteLoadingComponent,

@@ -3,7 +3,5 @@
 } @placeholder {
   <app-site-loading [active]="true" label="Loading TV show" />
 } @error {
-  <section class="browse-empty">
-    <h2>Failed to load this TV show.</h2>
-  </section>
+  <app-load-error message="Failed to load this TV show." />
 }

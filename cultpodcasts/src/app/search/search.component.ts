@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { SeoService } from '../seo.service';
 import { SearchApiComponent } from '../search-api/search-api.component';
 import { SiteLoadingComponent } from '../site-loading/site-loading.component';
+import { LoadErrorComponent } from '../load-recovery/load-error.component';
 
 const queryParam: string = "query";
 
@@ -11,7 +12,7 @@ const queryParam: string = "query";
   templateUrl: './search.component.html',
   styleUrls: ['./search.component.sass'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SearchApiComponent, SiteLoadingComponent]
+  imports: [LoadErrorComponent, SearchApiComponent, SiteLoadingComponent]
 })
 export class SearchComponent {
   private route = inject(ActivatedRoute);
