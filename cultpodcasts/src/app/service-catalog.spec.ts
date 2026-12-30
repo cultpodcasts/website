@@ -6,6 +6,7 @@ import {
   DEFAULT_UI_SERVICE_KEYS,
   isKnownServiceKey,
   isStreamingServiceKey,
+  linkOnlyStreamingKeys,
   SERVICE_CATALOG,
   expandSvc,
   resolveServiceKey,
@@ -120,12 +121,38 @@ describe("service-catalog", () => {
     expect(resolveServiceKey(new URL("https://notmax.com/watch"))).toBe("notmaxcom");
   });
 
+  it("knows Kanopy as a link-only service that is not submit-eligible", () => {
+    expect(linkOnlyStreamingKeys).toEqual(["kanopy"]);
+    expect(isKnownServiceKey("kanopy")).toBe(true);
+    expect(isStreamingServiceKey("kanopy")).toBe(false);
+    expect(SERVICE_CATALOG.at(-1)).toEqual({ key: "kanopy", displayName: "Kanopy", icon: "kanopy", wideImage: true });
+  });
+
+  it("resolves kanopy.com and its subdomains to Kanopy, not a look-alike host", () => {
+    expect(resolveServiceKey(new URL("https://www.kanopy.com/en/product/123"))).toBe("kanopy");
+    expect(resolveServiceKey(new URL("https://kanopy.com/en/product/123"))).toBe("kanopy");
+    expect(resolveServiceKey(new URL("https://example.kanopy.com/en/video/123"))).toBe("kanopy");
+    expect(resolveServiceKey(new URL("https://evilkanopy.com/en/product/123"))).not.toBe("kanopy");
+    expect(serviceLabelForUrl("https://www.kanopy.com/en/product/123")).toBe("Kanopy");
+  });
+
   it("aliases legacy unknown-host slug iviewabcnetau to ABC iview display metadata", () => {
     const descriptor = serviceDescriptor("iviewabcnetau");
     expect(descriptor.key).toBe("abcIview");
     expect(descriptor.displayName).toBe("ABC iview");
     expect(descriptor.icon).toBe("abc-iview");
     expect(descriptor.wideImage).toBe(true);
+  });
+
+  it("aliases legacy unknown-host slug kanopycom to Kanopy display metadata", () => {
+    const descriptor = serviceDescriptor("kanopycom");
+    expect(descriptor.key).toBe("kanopy");
+    expect(descriptor.displayName).toBe("Kanopy");
+    expect(descriptor.icon).toBe("kanopy");
+    const links = collectEpisodeServices({
+      services: { kanopycom: { url: "https://www.kanopy.com/en/product/1" } }
+    });
+    expect(links.map((x) => [x.displayName, x.icon])).toEqual([["Kanopy", "kanopy"]]);
   });
 
   it("registers every catalog icon name in the generated svgIconLiterals map", () => {

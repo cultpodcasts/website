@@ -34,10 +34,21 @@ export const retiredStreamingDisplayKeys = ["hulu"] as const;
 export type RetiredStreamingDisplayKey = (typeof retiredStreamingDisplayKeys)[number];
 
 /**
- * Wire keys the SPA knows by name: podcast trio + submit-eligible streaming + retired display.
+ * Link-only streaming keys: recognised and displayed, with no submit / prepare path, so they are not in
+ * {@link streamingServiceKeys} (which must match the submit contract). RedditPodcastPoster#2274.
+ */
+export const linkOnlyStreamingKeys = ["kanopy"] as const;
+export type LinkOnlyStreamingKey = (typeof linkOnlyStreamingKeys)[number];
+
+/**
+ * Wire keys the SPA knows by name: podcast trio + submit-eligible streaming + retired display + link-only.
  * Unknown-host slugs from {@link resolveServiceKey} stay plain `string`.
  */
-export type KnownServiceKey = DefaultUiServiceKey | StreamingServiceKey | RetiredStreamingDisplayKey;
+export type KnownServiceKey =
+  | DefaultUiServiceKey
+  | StreamingServiceKey
+  | RetiredStreamingDisplayKey
+  | LinkOnlyStreamingKey;
 
 /** Catalog row — key is always a known podcast or streaming wire value. */
 export type CatalogServiceDescriptor = ServiceDescriptor & { key: KnownServiceKey };
@@ -45,6 +56,7 @@ export type CatalogServiceDescriptor = ServiceDescriptor & { key: KnownServiceKe
 const DEFAULT_UI_SET = new Set<string>(DEFAULT_UI_SERVICE_KEYS);
 const STREAMING_KEY_SET = new Set<string>(streamingServiceKeys);
 const RETIRED_DISPLAY_SET = new Set<string>(retiredStreamingDisplayKeys);
+const LINK_ONLY_SET = new Set<string>(linkOnlyStreamingKeys);
 
 export type { StreamingServiceKey };
 
@@ -53,7 +65,10 @@ export function isStreamingServiceKey(key: string): key is StreamingServiceKey {
 }
 
 export function isKnownServiceKey(key: string): key is KnownServiceKey {
-  return DEFAULT_UI_SET.has(key) || STREAMING_KEY_SET.has(key) || RETIRED_DISPLAY_SET.has(key);
+  return DEFAULT_UI_SET.has(key)
+    || STREAMING_KEY_SET.has(key)
+    || RETIRED_DISPLAY_SET.has(key)
+    || LINK_ONLY_SET.has(key);
 }
 
 /** Mirrors RPP ServiceCatalog JSON keys, icon names, and display order. */
@@ -89,7 +104,8 @@ export const SERVICE_CATALOG: CatalogServiceDescriptor[] = [
   { key: "canalPlus", displayName: "Canal+", icon: "canal-plus", wideImage: true },
   { key: "abcIview", displayName: "ABC iview", icon: "abc-iview", wideImage: true },
   { key: "cbcGem", displayName: "CBC Gem", icon: "cbc-gem", wideImage: true },
-  { key: "abcListen", displayName: "ABC listen", icon: "abc-listen", wideImage: false }
+  { key: "abcListen", displayName: "ABC listen", icon: "abc-listen", wideImage: false },
+  { key: "kanopy", displayName: "Kanopy", icon: "kanopy", wideImage: true }
 ];
 
 const byKey = new Map<string, CatalogServiceDescriptor>(SERVICE_CATALOG.map((d) => [d.key, d]));
@@ -99,7 +115,8 @@ const byKey = new Map<string, CatalogServiceDescriptor>(SERVICE_CATALOG.map((d) 
  * Used by {@link expandSvc} (Watch/`svcUrl`) and {@link serviceDescriptor} (display).
  */
 const LEGACY_SERVICE_KEY_ALIASES: Readonly<Record<string, KnownServiceKey>> = {
-  iviewabcnetau: "abcIview"
+  iviewabcnetau: "abcIview",
+  kanopycom: "kanopy"
 };
 
 function canonicalServiceKey(key: string): string {
@@ -234,6 +251,9 @@ export function resolveServiceKey(url: URL): KnownServiceKey | string | undefine
   }
   if (host === "gem.cbc.ca" || host.endsWith(".gem.cbc.ca")) {
     return "cbcGem";
+  }
+  if (host === "kanopy.com" || host.endsWith(".kanopy.com")) {
+    return "kanopy";
   }
   return host.replace(/[^a-z0-9]/g, "") || undefined;
 }
