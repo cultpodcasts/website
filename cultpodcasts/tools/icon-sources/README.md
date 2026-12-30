@@ -29,6 +29,7 @@ flowchart LR
 | `abc-iview-logo.svg` | `ABCIviewLogo` masthead SVG on `https://iview.abc.net.au/`, as served. `abcIviewIcon()` lays the lissajous (paths 7–8) over the `iview` wordmark (paths 0–6) in white on the `#2FB7B6` teal of the live apple-touch icon (`/images/touchicon.png`), using the named `ABC_IVIEW_LAYOUT` transforms |
 | `cbc-gem-logo.svg` | Header logo SVG (`<a aria-label="Home">`, viewBox `0 0 292 72`) on `https://gem.cbc.ca/`, as served. `cbcGemIcon()` draws the gem (path 0) in white, centred at 58.8% of the tile, on the `#E60505` red of the live app icon (`/android-chrome-512x512.png`), using `CBC_GEM_LAYOUT` |
 | `abc-iview-logo.svg` (again) | `abcListenIcon()` draws the ABC symbol only (paths 7–8), white on a near-black tile, for ABC listen (`ABC_LISTEN_LAYOUT`) |
+| `kanopy-wordmark-white.svg` | Official Kanopy white wordmark, as downloaded. `kanopyIcon()` draws only the K (path 0) in white, 15.5 px tall, on a black tile (`KANOPY_LAYOUT`): the whole wordmark is unreadable at tile size |
 
 Sources whose viewBox is already `0 0 24 24` (HBO Max) are clipped in a `<g>`;
 other viewBoxes keep a nested `<svg>` so slice mapping stays correct.

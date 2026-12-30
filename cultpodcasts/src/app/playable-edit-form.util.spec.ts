@@ -468,6 +468,34 @@ describe('playable edit form', () => {
       expect(form.valid).toBe(false);
     });
 
+    it('edits a film link stored under kanopy in place', () => {
+      const url = 'https://www.kanopy.com/en/product/1';
+      const next = 'https://www.kanopy.com/en/product/2';
+      const previous = film({ services: { kanopy: { url } } });
+      const form = buildPlayableEditForm(previous, 'film');
+      expect(filmChanges(previous, form.getRawValue())).toEqual({});
+      form.controls.links!.at(0).controls.url.setValue(next);
+      expect(form.valid).toBe(true);
+      expect(filmChanges(previous, form.getRawValue()).services).toEqual({ kanopy: { url: next } });
+    });
+
+    it('moves a link stored under kanopycom to kanopy only when its URL text changes', () => {
+      const url = 'https://www.kanopy.com/en/product/1';
+      const image = 'https://images.example/synthetic.jpg';
+      const previous = film({ services: { kanopycom: { url, image } } });
+      const form = buildPlayableEditForm(previous, 'film');
+      const links = form.controls.links!;
+      // Re-adding the same text keeps the stored key.
+      links.removeAt(0);
+      links.push(newPlayableLinkGroup(url, image));
+      expect(filmChanges(previous, form.getRawValue())).toEqual({});
+      links.at(0).controls.url.setValue(`${url}/`);
+      expect(filmChanges(previous, form.getRawValue()).services).toEqual({
+        kanopy: { url: `${url}/`, image },
+        kanopycom: { url: '', image: '' }
+      });
+    });
+
     it('keeps an existing link the client cannot classify valid, so an old link never blocks a save', () => {
       const odd = 'https://synthetic-unknown-service.example/watch/1';
       const previous = film({ services: { legacyKey: { url: odd } } });
