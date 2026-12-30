@@ -6,6 +6,7 @@ export interface SearchResultsFacets {
     subjects?: SearchResultFacet[];
     lang?: SearchResultFacet[];
     contentKind?: SearchResultFacet[];
+    newsShowId?: SearchResultFacet[];
 }
 
 
