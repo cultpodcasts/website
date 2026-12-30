@@ -123,7 +123,7 @@ function roundPathData(d) {
 /** Path `d` strings of an icon-sources SVG, in document order. */
 function readSvgPathData(file) {
   const { inner } = readSvgInner(file);
-  return [...inner.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
+  return [...inner.matchAll(/<path\b[^>]*\bd=(["'])([^"']+)\1/g)].map((m) => m[2]);
 }
 
 /** iview teal sampled from the live apple-touch icon (/images/touchicon.png). */
@@ -204,6 +204,27 @@ function cbcGemIcon() {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">` +
     `<rect width="24" height="24" rx="5.4" fill="${CBC_GEM_RED}"/>` +
     `<path fill="#fff" transform="matrix(${scale} 0 0 ${scale} ${translate} ${translate})" d="${d}"/>` +
+    `</svg>`
+  );
+}
+
+/**
+ * Where the K (path 0 of the Kanopy wordmark, viewBox 0 0 1600 448.45) lands on the 24×24 tile. Its bbox is
+ * x 0–256.62, y 0–354.28 (centre 128.31, 177.14). It is drawn 15.5 tall around (12, 12):
+ *   scale      = 15.5 / 354.28
+ *   translate  = 12 - centre × scale
+ * Values are rounded (scale 4dp, translate 2dp). The whole 3.6:1 wordmark would be about 6 px tall on the tile.
+ */
+const KANOPY_LAYOUT = { path: 0, scale: 0.0438, translateX: 6.38, translateY: 4.24 };
+
+function kanopyIcon() {
+  const { path: index, scale, translateX, translateY } = KANOPY_LAYOUT;
+  // Path data only: the source's <style> class would leak document-wide from an inlined icon.
+  const d = readSvgPathData('kanopy-wordmark-white.svg')[index];
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">` +
+    `<rect width="24" height="24" rx="5.4" fill="#000"/>` +
+    `<path fill="#fff" transform="matrix(${scale} 0 0 ${scale} ${translateX} ${translateY})" d="${d}"/>` +
     `</svg>`
   );
 }
@@ -328,6 +349,8 @@ const streamingIconSvgs = {
   'cbc-gem': cbcGemIcon(),
   // ABC listen: the ABC symbol only (Jon, 27 Dec 2026), from the same checked-in ABC iview logo.
   'abc-listen': abcListenIcon(),
+  // Kanopy: the K of the official white wordmark on a black tile. See kanopyIcon().
+  kanopy: kanopyIcon(),
   // IMDb — official 2016 wordmark (yellow #f6c700 badge) letterboxed on the same yellow.
   // Source: official IMDb logo geometry, inlined from the 2016 wordmark (viewBox 0 0 575 289.83).
   imdb: boxedOfficialSvgMeet('imdb-logo-2016.svg', 'cp-imdb-clip', { bg: '#f6c700', pad: 2 }),
