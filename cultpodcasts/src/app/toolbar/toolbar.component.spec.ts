@@ -120,7 +120,7 @@ describe('ToolbarComponent New film from TMDB/IMDb', () => {
     expect(snackOpen).toHaveBeenCalledWith(
       'Film created. To attach a trailer, open the episode, choose Attach as trailer and pick this film.',
       'Ok', { duration: 10000 });
-    expect(navigate).toHaveBeenCalledWith(filmPageCommands('Synthetic Film', filmId));
+    expect(navigate).toHaveBeenCalledWith(filmPageCommands('Synthetic Film'));
     expect(navigate.mock.calls[0][0][0]).toBe('/film');
   });
 
@@ -131,7 +131,7 @@ describe('ToolbarComponent New film from TMDB/IMDb', () => {
     fixture.componentInstance.openCreateFilm();
 
     expect(snackOpen).toHaveBeenCalledWith('This film already exists. Opened it.', 'Ok', { duration: 10000 });
-    expect(navigate).toHaveBeenCalledWith(filmPageCommands('Synthetic Film', filmId));
+    expect(navigate).toHaveBeenCalledWith(filmPageCommands('Synthetic Film'));
   });
 
   it('warns that a created film is not in search yet and still opens the film hub', async () => {
@@ -147,7 +147,7 @@ describe('ToolbarComponent New film from TMDB/IMDb', () => {
     expect(snackOpen).toHaveBeenCalledWith(
       expect.stringContaining('not in search yet'),
       'Ok', { duration: 10000 });
-    expect(navigate).toHaveBeenCalledWith(filmPageCommands('Synthetic Film', filmId));
+    expect(navigate).toHaveBeenCalledWith(filmPageCommands('Synthetic Film'));
   });
 
   it('does nothing when a created close omits the film name', async () => {

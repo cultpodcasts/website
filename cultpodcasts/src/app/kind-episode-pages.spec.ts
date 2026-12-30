@@ -42,6 +42,7 @@ describe('kind episode pages', () => {
       params: Record<string, string>;
       episode?: SearchResult;
       idHit?: SearchResult;
+      searchHits?: SearchResult[];
       platform?: string;
       responseInit?: { status?: number; headers: Headers };
     }
@@ -83,7 +84,7 @@ describe('kind episode pages', () => {
             setSubject: () => undefined,
           },
         },
-        { provide: ODataService, useValue: { getEntities: () => of({ entities: [] as SearchResult[] }) } },
+        { provide: ODataService, useValue: { getEntities: () => of({ entities: options.searchHits ?? ([] as SearchResult[]) }) } },
         {
           provide: PlayerService,
           useValue: {
@@ -143,24 +144,54 @@ describe('kind episode pages', () => {
     });
 
     expect(lookedUp).toEqual([{ episodeId: id, name: 'Old Show', kind: 'Film' }]);
-    expect(String(nav.mock.calls[0][0])).toBe(`/film/${encodeURIComponent('One Off')}/${guids.toCatalogueShortId(id, 'Film')}`);
+    expect(String(nav.mock.calls[0][0])).toBe(`/film/${encodeURIComponent('One Off')}`);
     expect(fixture.nativeElement.querySelector('[aria-label="Loading episode"]')).toBeTruthy();
     expect(fixture.nativeElement.textContent).not.toContain('Film not found');
     expect(fixture.nativeElement.querySelector('a.hero-pill')).toBeNull();
   });
 
-  it('shows a film with no parent line once the path already matches', async () => {
-    const shortId = guids.toCatalogueShortId(id, 'Film');
+  it('shows a film at its name address, found through search, with no parent line', async () => {
     const { fixture, nav } = await render(FilmPageComponent, {
-      path: `/film/${encodeURIComponent('One Off')}/${shortId}`,
-      params: { slug: 'One Off', query: shortId },
-      episode: hit({ contentKind: 'Film', podcastName: 'Studio', episodeTitle: 'One Off' }),
+      path: `/film/${encodeURIComponent('One Off')}`,
+      params: { slug: 'One Off' },
+      searchHits: [hit({ contentKind: 'Film', podcastName: 'Studio', episodeTitle: 'One Off' })],
     });
 
     expect(nav).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('One Off');
     expect(fixture.nativeElement.querySelector('a.hero-pill')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Studio');
+  });
+
+  it('answers an old film id link with a briefly cached 301 to the name that keeps the query (website #922)', async () => {
+    const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
+    const shortId = guids.toCatalogueShortId(id, 'Film');
+    await render(FilmPageComponent, {
+      path: `/film/One%20Off/${shortId}?utm_source=x&n=1`,
+      params: { slug: 'One Off', query: shortId },
+      episode: hit({ contentKind: 'Film', podcastName: '', episodeTitle: 'One Off' }),
+      platform: 'server',
+      responseInit,
+    });
+
+    expect(responseInit.status).toBe(301);
+    expect(responseInit.headers.get('Location')).toBe('/film/One%20Off?utm_source=x&n=1');
+    expect(responseInit.headers.get('Cache-Control')).toBe('public, max-age=300');
+  });
+
+  it('corrects a film name\'s casing with a briefly cached 301 that keeps the query', async () => {
+    const responseInit: { status?: number; headers: Headers } = { headers: new Headers() };
+    await render(FilmPageComponent, {
+      path: '/film/one%20off?utm_source=x',
+      params: { slug: 'one off' },
+      searchHits: [hit({ contentKind: 'Film', podcastName: '', episodeTitle: 'One Off' })],
+      platform: 'server',
+      responseInit,
+    });
+
+    expect(responseInit.status).toBe(301);
+    expect(responseInit.headers.get('Location')).toBe('/film/One%20Off?utm_source=x');
+    expect(responseInit.headers.get('Cache-Control')).toBe('public, max-age=300');
   });
 
   it('points a TV episode parent at /tv/ and does not flash not found during a move', async () => {
@@ -198,7 +229,7 @@ describe('kind episode pages', () => {
     });
 
     expect(lookedUp).toEqual([{ episodeId: id, name: 'One Off', kind: 'Film' }]);
-    expect(String(nav.mock.calls[0][0])).toBe(`/film/${encodeURIComponent('One Off')}/${guids.toCatalogueShortId(id, 'Film')}`);
+    expect(String(nav.mock.calls[0][0])).toBe(`/film/${encodeURIComponent('One Off')}`);
     expect(fixture.nativeElement.querySelector('[aria-label="Loading episode"]')).toBeTruthy();
     expect(fixture.nativeElement.textContent).not.toContain('Film not found');
     expect(fixture.nativeElement.querySelector('a.hero-pill')).toBeNull();

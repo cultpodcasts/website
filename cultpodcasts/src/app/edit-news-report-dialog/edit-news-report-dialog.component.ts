@@ -212,7 +212,7 @@ export class EditNewsReportDialogComponent extends PlayableEditDialogBase<NewsRe
         }
         this.dialogRef.close({ moved: true, parentName: this.parentName() });
         announceNewsReportMove(this.snackBar, this.curation, 'Moved to film', result.emptiedNewsOrganisationId, this.parentName());
-        void this.router.navigate(filmPageCommands(result.name, result.filmId));
+        void this.router.navigate(filmPageCommands(result.name));
       });
   }
 }

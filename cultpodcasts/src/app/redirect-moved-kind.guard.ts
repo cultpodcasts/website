@@ -10,6 +10,7 @@ import { ODataService } from "./odata.service";
 import { environment } from "./../environments/environment";
 import { ATTACHED_EPISODE_REDIRECT_CACHE_CONTROL, ShortLinkFetch, attachedEpisodeRedirectPath } from "./attached-episode-redirect";
 import { SearchResult } from "./search-result.interface";
+import { MOVED_KIND_REDIRECT_CACHE_CONTROL } from "./ssr-redirect";
 import { isUnknownSeriesNameField, normalizePlayableHit, transferredSeriesHubFilter } from "./playable-search-hit";
 
 /** Reads the shortener without following its redirect. Overridden in tests; the global `fetch` in the worker. */
@@ -41,10 +42,12 @@ export const redirectMovedKind: CanActivateFn = async (route, state) => {
   const name = route.paramMap.get("podcastName") ?? "";
   let target: string | null = null;
   let episodeGone = false;
+  let moved = false;
   try {
     if (episodeId) {
       const found = await playableTarget(episodes, guids, state.url, episodeId, name);
       target = found.target;
+      moved = !!target;
       episodeGone = !found.found;
     } else {
       target = await seriesTarget(oData, state.url, name);
@@ -66,6 +69,9 @@ export const redirectMovedKind: CanActivateFn = async (route, state) => {
     responseInit.status = 301;
     const headers = new Headers(responseInit.headers);
     headers.set("Location", target);
+    if (moved) {
+      headers.set("Cache-Control", MOVED_KIND_REDIRECT_CACHE_CONTROL);
+    }
     responseInit.headers = headers;
   }
   return router.parseUrl(target);
