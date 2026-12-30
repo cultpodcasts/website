@@ -85,3 +85,4 @@ Prime Video (blue + `prime` / `video` + smile), TVNZ+ gradient plus, Play RTS
 (`RTS` on `#AF001E`), and Fawesome triangles live in
 `generate-svg-icon-literals.mjs`.
 
+Tiles with a white mark on black or near-black get a thin light ring so they stay visible on the dark page (`RINGED_TILES` in `../generate-svg-icon-literals.mjs`, website#929). Add a new dark tile to that set.
