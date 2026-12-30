@@ -6,6 +6,7 @@ import {
   DEFAULT_UI_SERVICE_KEYS,
   isKnownServiceKey,
   isStreamingServiceKey,
+  linkOnlyStreamingKeys,
   SERVICE_CATALOG,
   expandSvc,
   resolveServiceKey,
@@ -118,6 +119,21 @@ describe("service-catalog", () => {
     expect(resolveServiceKey(new URL("https://gem.cbc.ca/example-slug?autoplay=1"))).toBe("cbcGem");
     expect(resolveServiceKey(new URL("https://evilgem.cbc.ca/example-slug"))).not.toBe("cbcGem");
     expect(resolveServiceKey(new URL("https://notmax.com/watch"))).toBe("notmaxcom");
+  });
+
+  it("knows Kanopy as a link-only service that is not submit-eligible", () => {
+    expect(linkOnlyStreamingKeys).toEqual(["kanopy"]);
+    expect(isKnownServiceKey("kanopy")).toBe(true);
+    expect(isStreamingServiceKey("kanopy")).toBe(false);
+    expect(SERVICE_CATALOG.at(-1)).toEqual({ key: "kanopy", displayName: "Kanopy", icon: "kanopy", wideImage: true });
+  });
+
+  it("resolves kanopy.com and its subdomains to Kanopy, not a look-alike host", () => {
+    expect(resolveServiceKey(new URL("https://www.kanopy.com/en/product/123"))).toBe("kanopy");
+    expect(resolveServiceKey(new URL("https://kanopy.com/en/product/123"))).toBe("kanopy");
+    expect(resolveServiceKey(new URL("https://example.kanopy.com/en/video/123"))).toBe("kanopy");
+    expect(resolveServiceKey(new URL("https://evilkanopy.com/en/product/123"))).not.toBe("kanopy");
+    expect(serviceLabelForUrl("https://www.kanopy.com/en/product/123")).toBe("Kanopy");
   });
 
   it("aliases legacy unknown-host slug iviewabcnetau to ABC iview display metadata", () => {
