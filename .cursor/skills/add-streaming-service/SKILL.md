@@ -27,6 +27,7 @@ Api owns the contract TS source: `Api/tests/fixtures/streaming-submit-contract.t
    - `SERVICE_CATALOG` row (`key` must be a `StreamingServiceKey` / `KnownServiceKey`)
    - `resolveServiceKey` host branch (return the wire key literal)
    - Keep catalog streaming keys ≡ `streamingServiceKeys` (spec enforces set equality)
+   - Exception: a link-only service (recognised and displayed, no submit path, e.g. Kanopy) goes in `linkOnlyStreamingKeys`, not in `streamingServiceKeys` or the contract copy, and needs no URL matcher (step 3)
 3. `cultpodcasts/src/app/podcast-url-matcher.ts` — series + episode regex (streaming kind).
 4. Icon: prefer `cultpodcasts/tools/icon-sources/paths.json` path data for the `icon` slug when an SI/path glyph exists; otherwise an inline wordmark/SVG in `cultpodcasts/tools/generate-svg-icon-literals.mjs` is allowed (e.g. France TV text tile). Regenerate literals when the icon pipeline requires it.
 5. Update `service-catalog.spec.ts` / matcher specs.
