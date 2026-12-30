@@ -3,7 +3,5 @@
 } @placeholder {
   <app-site-loading [active]="true" label="Loading news hub" />
 } @error {
-  <section class="browse-empty">
-    <h2>Failed to load this news hub.</h2>
-  </section>
+  <app-load-error message="Failed to load this news hub." />
 }

@@ -20,8 +20,6 @@
   } @placeholder {
     <app-site-loading [active]="true" label="Loading podcast" />
   } @error {
-    <section class="browse-empty">
-      <h2>Failed to load this podcast.</h2>
-    </section>
+    <app-load-error message="Failed to load this podcast." />
   }
 }

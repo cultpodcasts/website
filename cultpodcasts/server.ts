@@ -6,6 +6,7 @@ import { isAuthClientOnlyPath } from "./src/app/auth-client-only-path";
 import { renamedSeriesRedirect } from "./src/app/kv-redirect";
 import { ssrRedirectResponse } from "./src/app/ssr-redirect";
 import { serveSitemap, SitemapEnv } from "./src/app/sitemap-r2";
+import { serveStaticAsset } from "./src/app/static-asset-miss";
 
 interface Env {
 	ASSETS: { fetch: typeof fetch };
@@ -43,6 +44,11 @@ async function workerFetchHandler(request: Request, env: Env) {
 	const sitemap = await serveSitemap(request, sitemapEnv(env));
 	if (sitemap) {
 		return sitemap;
+	}
+
+	const asset = await serveStaticAsset(request, env.ASSETS);
+	if (asset) {
+		return asset;
 	}
 
 	console.log("render SSR", url.href);

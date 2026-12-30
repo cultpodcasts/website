@@ -248,7 +248,9 @@ describe('Pages routing config', () => {
     for (const path of ['/', '/podcast/*', '/news/*', '/tv/*', '/search/*', '/episodes/*', '/unauthorised']) {
       expect(routes.include).toContain(path);
     }
-    expect(routes.exclude).toHaveLength(9);
+    // The nine prerendered legal pages, and the site-verification files (website#935).
+    expect(routes.exclude).toContain('/.well-known/*');
+    expect(routes.exclude).toHaveLength(10);
   });
 
   it('SITEMAP-STATIC-FALLBACK-KEPT: the static sitemap.xml asset stays shipped and robots.txt still references /sitemap.xml', () => {
