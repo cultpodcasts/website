@@ -85,7 +85,8 @@ export class DiscoverySubmitComponent {
       const endpoint = new URL("/discovery-curation", environment.api).toString();
       this.isSending.set(true);
       let languageDecisions: Record<string, UnsupportedLanguageAnswer> | undefined;
-      // A film picked in the queue is a kind decision made up front (RPP #2058), so the server does not ask it again.
+      // A film picked in the queue, or "Keep as podcast", is a kind decision made up front (RPP #2058, website#941),
+      // so the server does not ask it again.
       let kindDecisions: Record<string, 'select' | 'continue'> | undefined;
       let selectedKindKeys: Record<string, string> | undefined;
       const films = Object.entries(data.filmIds ?? {}).filter(([resultId]) => data.resultIds.includes(resultId));
@@ -93,7 +94,11 @@ export class DiscoverySubmitComponent {
         kindDecisions = Object.fromEntries(films.map(([resultId]) => [resultId, 'select' as const]));
         selectedKindKeys = Object.fromEntries(films.map(([resultId, filmId]) => [resultId, `catalogue:film:${filmId}`]));
       }
-      const filmFields = kindDecisions ? { kindDecisions, selectedKindKeys } : {};
+      const kept = (data.keptIds ?? []).filter(resultId => data.resultIds.includes(resultId));
+      if (kept.length > 0) {
+        kindDecisions = { ...kindDecisions, ...Object.fromEntries(kept.map(resultId => [resultId, 'continue' as const])) };
+      }
+      const filmFields = kindDecisions ? { kindDecisions, ...(selectedKindKeys ? { selectedKindKeys } : {}) } : {};
       let identityDecisions: Record<string, 'select' | 'continue'> | undefined;
       let selectedIdentityKeys: Record<string, string> | undefined;
       var resp = await firstValueFrom<HttpResponse<SubmitDiscoveryResponse | DiscoverySubmissionHeld>>(

@@ -50,6 +50,7 @@ export class FilmQuestionComponent extends FilmQuestionBase {
   private askedId: string | null = null;
 
   readonly canCreate = true;
+  readonly canKeep = false;
 
   constructor() {
     super();
@@ -103,7 +104,7 @@ export class FilmQuestionComponent extends FilmQuestionBase {
     };
   }
 
-  chosen(): { name: string } | null {
+  chosen(): { name?: string; keepAsPodcast?: boolean } | null {
     return null;
   }
 

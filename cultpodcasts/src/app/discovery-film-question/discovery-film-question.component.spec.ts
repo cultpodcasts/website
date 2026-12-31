@@ -86,13 +86,36 @@ describe('DiscoveryFilmQuestionComponent (website#887)', () => {
     expect(getDiscoveryFilmCandidates).not.toHaveBeenCalled();
   });
 
+  it('offers "Keep as podcast" and hands the answer to the page, writing nothing itself (website#941)', async () => {
+    await create();
+    let kept = 0;
+    fixture.componentInstance.kept.subscribe(() => kept++);
+    button('Keep as podcast').click();
+    expect(kept).toBe(1);
+    expect(picked).toEqual([]);
+  });
+
+  it('shows "Keep as podcast" as waiting for Save, with Undo, in place of the results (website#941)', async () => {
+    await create();
+    const undone = vi.fn();
+    fixture.componentInstance.undone.subscribe(undone);
+    fixture.componentRef.setInput('choice', { keepAsPodcast: true, wasSelected: false });
+    await settle();
+    expect(element().querySelector('[role=status]')!.textContent!.replace(/\s+/g, ' ').trim())
+      .toBe('Will be kept as a podcast when you Save. Only your Save includes this choice.');
+    expect(button('Keep as podcast')).toBeUndefined();
+    expect(button('Add to this film')).toBeUndefined();
+    button('Undo').click();
+    expect(undone).toHaveBeenCalled();
+  });
+
   it('shows the pick as waiting for Save, with Undo, in place of the results', async () => {
     await create();
     const undone = vi.fn();
     fixture.componentInstance.undone.subscribe(undone);
     fixture.componentRef.setInput('choice', { id: 'film-1', name: 'Manic', wasSelected: false });
     await settle();
-    expect(element().textContent).toContain('Will be added to “Manic” when you Save. Only your Save includes this choice.');
+    expect(element().textContent!.replace(/\s+/g, ' ')).toContain('Will be added to “Manic” when you Save. Only your Save includes this choice.');
     expect(button('Hide for now')).toBeUndefined();
     expect(button('Add to this film')).toBeUndefined();
     button('Undo').click();

@@ -78,6 +78,29 @@ describe('DiscoverySubmitComponent supervised submits', () => {
     await done;
   });
 
+  it('sends "Keep as podcast" as the continue kind choice, only for results being saved (website#941)', async () => {
+    const { component } = create();
+    const done = component.submit({ documentIds: ['d1'], resultIds: ['r1'], keptIds: ['r1', 'gone'] });
+    const req = await vi.waitFor(() => http.expectOne(new URL('/discovery-curation', environment.api).toString()));
+    expect(req.request.body).toEqual({ ids: ['d1'], resultIds: ['r1'], kindDecisions: { r1: 'continue' } });
+    req.flush({ submissionId: 's1', status: 'Pending' }, { status: 202, statusText: 'Accepted' });
+    await done;
+  });
+
+  it('sends a film pick and "Keep as podcast" from the same save together (website#941)', async () => {
+    const { component } = create();
+    const done = component.submit({ documentIds: ['d1'], resultIds: ['r1', 'r2'], filmIds: { r1: 'film-1' }, keptIds: ['r2'] });
+    const req = await vi.waitFor(() => http.expectOne(new URL('/discovery-curation', environment.api).toString()));
+    expect(req.request.body).toEqual({
+      ids: ['d1'],
+      resultIds: ['r1', 'r2'],
+      kindDecisions: { r1: 'select', r2: 'continue' },
+      selectedKindKeys: { r1: 'catalogue:film:film-1' }
+    });
+    req.flush({ submissionId: 's1', status: 'Pending' }, { status: 202, statusText: 'Accepted' });
+    await done;
+  });
+
   it('shows the Api message of a 400 on a suggestion rule', async () => {
     const component = await submit(req => req.flush(
       { message: 'subject must be 200 characters or fewer' }, { status: 400, statusText: 'Bad Request' }));
