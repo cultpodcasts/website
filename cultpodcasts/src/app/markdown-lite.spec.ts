@@ -29,6 +29,12 @@ describe('markdownToHtml (RPP #2214)', () => {
     }
   });
 
+  it('business rule: a description that is not a string is shown as its text, never thrown on', () => {
+    // Seen in production: a description starting with a web address arrived as a URL object and broke the render pass.
+    const address = new URL('https://example.com/support') as unknown as string;
+    expect(markdownToHtml(address)).toBe('https://example.com/support');
+  });
+
   it('passes missing text through', () => {
     expect(markdownToHtml(undefined)).toBeUndefined();
     expect(markdownToHtml('')).toBe('');
