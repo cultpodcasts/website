@@ -7,8 +7,12 @@
     }
   </div>
 
-  @if (chosen(); as film) {
-  <p class="film-question__chosen" role="status">Will be added to “{{ film.name }}” when you Save. Only your Save includes this choice.</p>
+  @if (chosen(); as choice) {
+  <p class="film-question__chosen" role="status">
+    @if (choice.keepAsPodcast) { Will be kept as a podcast when you Save. }
+    @else { Will be added to “{{ choice.name }}” when you Save. }
+    Only your Save includes this choice.
+  </p>
   <button type="button" matButton="outlined" class="film-question__undo" (click)="undo()">Undo</button>
   } @else {
   @if (about(); as item) {
@@ -70,6 +74,9 @@
 
   @if (canCreate) {
   <button type="button" matButton="outlined" class="film-question__create" (click)="move()">Create a new film</button>
+  }
+  @if (canKeep) {
+  <button type="button" matButton="outlined" class="film-question__keep" (click)="keep()">Keep as podcast</button>
   }
   }
 </section>

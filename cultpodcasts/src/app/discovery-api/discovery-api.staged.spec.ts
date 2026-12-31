@@ -232,6 +232,30 @@ describe('DiscoveryApiComponent subject suggestions', () => {
     expect(submit).toHaveBeenCalledWith({ documentIds: ['doc-1'], resultIds: [id], filmIds: { [id]: 'film-1' } });
   });
 
+  it('"Keep as podcast" selects the card and goes with Save; unselecting the card or Undo drops it (website#941)', async () => {
+    const { component, submit, close } = await setup(['Curator']);
+    component.selectedIds.set([]);
+
+    component.keepAsPodcast(id);
+    TestBed.tick();
+    expect(component.selectedIds()).toEqual([id]);
+    expect(component.filmChoices()[id]).toEqual({ keepAsPodcast: true, wasSelected: false });
+
+    component.undoFilm(id);
+    TestBed.tick();
+    expect(component.selectedIds()).toEqual([]);
+    expect(component.filmChoices()).toEqual({});
+
+    component.keepAsPodcast(id);
+    component.handleEvent({ id: id, selected: false });
+    TestBed.tick();
+    expect(component.filmChoices()).toEqual({});
+
+    component.keepAsPodcast(id);
+    await close({ heldSubmissionId: 's1' });
+    expect(submit).toHaveBeenCalledWith({ documentIds: ['doc-1'], resultIds: [id], keptIds: [id] });
+  });
+
   it('a full curator never sends suggestions', async () => {
     const { submit, close } = await setup(['Curator']);
     await close({});

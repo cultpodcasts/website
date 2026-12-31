@@ -3,7 +3,8 @@ import { catalogueE2eOrigin as appOrigin } from "./catalogue-origin";
 
 /**
  * "Is this a film?" on the Discovery page (website #887, RPP #2058): real route, faked API, synthetic data only.
- * Nothing is sent until Save, which carries the picked film as a `select` for that result.
+ * Nothing is sent until Save, which carries the picked film as a `select` for that result, or "Keep as podcast"
+ * (website #941) as a `continue`.
  */
 const RESULT = "22222222-2222-4222-8222-222222222222";
 const DOCUMENT = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
@@ -89,6 +90,19 @@ test.describe("discovery film panel", () => {
 			ids: [DOCUMENT], resultIds: [RESULT],
 			kindDecisions: { [RESULT]: "select" }, selectedKindKeys: { [RESULT]: `catalogue:film:${FILM}` }
 		});
+	});
+
+	test("Keep as podcast is sent with Save as the continue choice", async ({ page }) => {
+		const sink = await fakeApi(page, true);
+		await page.goto("/discovery");
+		await page.getByRole("button", { name: "Keep as podcast" }).click();
+		await expect(page.getByText("Will be kept as a podcast when you Save. Only your Save includes this choice.")).toBeVisible();
+		await expect(page.locator("discovery-item mat-card.selected")).toHaveCount(1);
+		expect(sink.saves).toEqual([]);
+
+		await page.getByRole("button", { name: /^Save/ }).click();
+		await expect.poll(() => sink.saves.length).toBe(1);
+		expect(sink.saves[0]).toEqual({ ids: [DOCUMENT], resultIds: [RESULT], kindDecisions: { [RESULT]: "continue" } });
 	});
 
 	test("while the route answers 404 the card is as before", async ({ page }) => {
