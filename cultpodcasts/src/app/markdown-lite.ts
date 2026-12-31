@@ -23,10 +23,12 @@ function emphasise(text: string): string {
     .replace(ITALIC, '$1<em>$2</em>');
 }
 
-export function markdownToHtml(text: string | null | undefined): string | null | undefined {
-  if (!text) {
-    return text;
+export function markdownToHtml(value: string | null | undefined): string | null | undefined {
+  if (!value) {
+    return value;
   }
+  // The type is only a promise about API data. A throw here aborts change detection for the rest of the page.
+  const text = String(value);
   const kept: string[] = [];
   const masked = text.replace(PROTECTED, part => {
     const link = MARKDOWN_LINK.exec(part);

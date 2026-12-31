@@ -7,6 +7,8 @@ import { map } from 'rxjs/operators';
 export class JsonUrlInterceptor implements HttpInterceptor {
 
   private _urlFormat = /^https?\:\/\/.*$/;
+  /** Keys that hold writing, not an address: a description or comment that starts with a web address stays text. */
+  private _freeTextKey = /(description|name|title|comment|note|reason)s?$/i;
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
     return next.handle(req).pipe(map((val: HttpEvent<any>) => {
@@ -34,7 +36,8 @@ export class JsonUrlInterceptor implements HttpInterceptor {
     } return false;
   }
 
-  convert(body: any) {
+  /** `arrayKey` is the key an array sits under: its elements are judged by it, not by their index. */
+  convert(body: any, arrayKey?: string) {
     if (body === null || body === undefined) {
       return body;
     }
@@ -43,10 +46,11 @@ export class JsonUrlInterceptor implements HttpInterceptor {
     }
     for (const key of Object.keys(body)) {
       const value = body[key];
-      if (this.isUrl(value)) {
+      const fieldKey = Array.isArray(body) ? arrayKey ?? key : key;
+      if (!this._freeTextKey.test(fieldKey) && this.isUrl(value)) {
         body[key] = new URL(value);
       } else if (typeof value === 'object') {
-        this.convert(value);
+        this.convert(value, fieldKey);
       }
     }
   }
