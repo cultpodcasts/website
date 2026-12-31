@@ -45,6 +45,18 @@ it('shows markdown in descriptions as formatting, and following its link is not 
     expect(picks).toEqual([]);
   });
 
+  it('business rule: a description that is not a string still renders the card', async () => {
+    const address = new URL('https://example.com/support') as unknown as string;
+    fixture.componentRef.setInput('result', result({
+      episodeDescription: address, showDescription: address, matchingPodcasts: null
+    }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const card = fixture.nativeElement as HTMLElement;
+    expect(card.querySelector('.showDescription')!.textContent).toContain('https://example.com/support');
+    expect(card.querySelector('.resultdescription')!.textContent).toContain('https://example.com/support');
+  });
+
   function result(overrides: Partial<DiscoveryResult>): DiscoveryResult {
     return {
       id: 'b6f1c2d4-0000-4000-8000-000000000001',
