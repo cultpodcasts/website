@@ -1,7 +1,8 @@
-import { test, expect, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { buildHeroLayoutDocument } from "./hero-layout/build-harness";
 import { heroLayoutCases, type HeroLayoutCaseId } from "./hero-layout/fixtures";
 import { expectExpandedKeepsTop, expectSameWrap, heroDescWrap, heroExpandGeometry, stripTopPainters } from "./hero-expand-geometry";
+import { plainScrollbarWidth, test } from "./overlay-scrollbars";
 
 async function openCase(page: Page, caseId: HeroLayoutCaseId): Promise<void> {
   const c = heroLayoutCases.find((x) => x.id === caseId);
@@ -193,8 +194,8 @@ test.describe("hero expanded description (HERO-DSC-002..005)", () => {
 // HERO-DSC-006 (Jon, 27 Oct 2026: expanding re-wrapped the text): the text column is the same
 // width collapsed and expanded (within 0.5px) and the visible lines break at the same characters,
 // at every width (1280 stacked, 1281 the first wide one), medium and long notes, with classic
-// scrollbars (this file's launch option) and overlay ones (a browser with Playwright's default
-// args, which hides scrollbars: no gutter, like macOS / mobile).
+// scrollbars (this file's launch option) and overlay ones (the overlay browser: hidden,
+// like macOS / mobile).
 const wrapViewports = [
   { name: "desktop-1024", width: 1024, height: 700 },
   { name: "desktop-1280", width: 1280, height: 800 },
@@ -213,13 +214,15 @@ test.describe("hero expanded description keeps the text wrap (HERO-DSC-006)", ()
         const label = `${vp.name}, ${caseId}, ${scrollbars} scrollbars`;
         test(`HERO-DSC-006 ${label}: same text column width and visible line breaks collapsed and expanded`, async ({
           page: classicPage,
-          playwright,
+          overlayBrowser,
         }) => {
-          const overlay = scrollbars === "overlay" ? await playwright.chromium.launch() : null;
+          const overlay = scrollbars === "overlay" ? await (await overlayBrowser()).newContext() : null;
           try {
             const page = overlay ? await overlay.newPage() : classicPage;
             await page.setViewportSize({ width: vp.width, height: vp.height });
             await openCase(page, caseId);
+            if (overlay) expect(await plainScrollbarWidth(page), `${label}: scrollbars hidden`).toBe(0);
+            else expect(await plainScrollbarWidth(page), `${label}: scrollbars shown`).toBeGreaterThan(0);
             const toggle = page.locator(".billboard__desc-toggle");
             await expect(toggle).toHaveAttribute("aria-expanded", "false");
             const collapsed = await heroDescWrap(page);

@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { catalogueE2eOrigin as appOrigin } from "./catalogue-origin";
 import { expectExpandedKeepsTop, expectSameWrap, heroDescWrap, heroExpandGeometry, stripTopPainters } from "./hero-expand-geometry";
+import { plainScrollbarWidth, test } from "./overlay-scrollbars";
 
 /**
  * Homepage hero, expanded description on the real app (ng serve, faked /homepage) with classic
@@ -313,20 +314,21 @@ test.describe("homepage hero: card top kept at the layout edges, every frame and
 // box changes layout" — on 1e1d44d only the expanded box reserved the scrollbar gutter and the 16px
 // right padding, so its text column was narrower and lines re-wrapped (at 1024 line 2 lost "the").
 // Checked at every width, medium and long notes, with classic scrollbars (this file's default) and
-// overlay ones (headless Chromium's hidden scrollbars: no gutter, like macOS / mobile).
+// overlay ones (the overlay browser: hidden, like macOS / mobile).
 for (const scrollbars of ["classic", "overlay"] as const) {
 	test.describe(`homepage hero: expanding keeps the text wrap, ${scrollbars} scrollbars (HERO-DSC-006)`, () => {
 		for (const vp of [...viewports, ...edgeViewports]) for (const notes of ["medium", "long"] as const) {
 			const label = `${vp.name}, ${notes} notes, ${scrollbars} scrollbars`;
-			test(`${label}: same text column width and the same visible line breaks collapsed and expanded`, async ({ page: classicPage, playwright }) => {
-				// Overlay: a browser with Playwright's default args (hidden scrollbars); launch
-				// options cannot vary per describe group.
-				const overlay = scrollbars === "overlay" ? await playwright.chromium.launch() : null;
-				const page = overlay ? await (await overlay.newContext({ baseURL: appOrigin })).newPage() : classicPage;
+			test(`${label}: same text column width and the same visible line breaks collapsed and expanded`, async ({ page: classicPage, overlayBrowser }) => {
+				// Overlay: a second browser; launch options cannot vary per describe group.
+				const overlay = scrollbars === "overlay" ? await (await overlayBrowser()).newContext({ baseURL: appOrigin }) : null;
+				const page = overlay ? await overlay.newPage() : classicPage;
 				try {
 				await page.setViewportSize({ width: vp.width, height: vp.height });
 				await fakeApi(page, notes === "medium" ? MEDIUM_URL_DESC : LONG_URL_DESC);
 				await openHero(page);
+				if (overlay) expect(await plainScrollbarWidth(page), `${label}: scrollbars hidden`).toBe(0);
+				else expect(await plainScrollbarWidth(page), `${label}: scrollbars shown`).toBeGreaterThan(0);
 				await page.evaluate(() => document.fonts.ready.then(() => undefined));
 				const collapsed = await heroDescWrap(page);
 				expect(collapsed.starts.length, `${label}: notes overflow the clamp`).toBeGreaterThan(collapsed.visible);
