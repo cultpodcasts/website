@@ -5,6 +5,8 @@ export interface DiscoverySubmit {
   subjectSuggestions?: DiscoverySubjectSuggestionInput[];
   /** Result id to the existing film the curator picked for it (RPP #2058). */
   filmIds?: Record<string, string>;
+  /** Results the curator answered "Keep as podcast" for (website#941). */
+  keptIds?: string[];
 }
 
 export interface DiscoverySubjectSuggestionInput {

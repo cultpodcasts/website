@@ -43,12 +43,15 @@ export abstract class FilmQuestionBase {
   /** Whether the panel is on the page at all. */
   abstract visible(): boolean;
   abstract about(): FilmQuestionSubject | null;
-  /** The film picked but not yet saved, where the host saves later. */
-  abstract chosen(): { name: string } | null;
+  /** The answer given but not yet saved, where the host saves later. */
+  abstract chosen(): { name?: string; keepAsPodcast?: boolean } | null;
   abstract readonly canCreate: boolean;
+  /** Whether "Keep as podcast" can be answered here. */
+  abstract readonly canKeep: boolean;
   abstract hide(): void;
   /** A press on a film, or without one on "Create a new film". */
   abstract move(film?: FilmCandidateDto): void;
+  keep(): void {}
   undo(): void {}
 
   /** The item's own title: searched for by the server when nothing else is typed. */

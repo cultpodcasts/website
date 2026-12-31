@@ -110,7 +110,7 @@
       <div card-footer>
         @defer (on viewport) {
         <app-discovery-film-question [result]="result" [choice]="filmChoices()[result.id]"
-          (picked)="chooseFilm(result.id, $event)" (undone)="undoFilm(result.id)"
+          (picked)="chooseFilm(result.id, $event)" (kept)="keepAsPodcast(result.id)" (undone)="undoFilm(result.id)"
           [dismissed]="hiddenFilmQuestions().has(result.id)" (dismiss)="hideFilmQuestion(result.id)" />
         } @placeholder {
         <div></div>
