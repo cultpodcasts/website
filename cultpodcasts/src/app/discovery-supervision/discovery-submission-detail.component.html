@@ -161,6 +161,7 @@
         }
       </div>
       <discovery-item [result]="row.result" [selectedIds]="finalIds()" (changeState)="toggle($event)"
+        (removePodcast)="removePodcast($event)"
         [selectedEvent]="editable() ? unlockedEvent : lockedEvent"
         [suggestionsRemovable]="editable()" [removingSuggestionIds]="removingSuggestionIds()"
         (removeSuggestion)="removeSuggestion(row.result.id, $event)"></discovery-item>
