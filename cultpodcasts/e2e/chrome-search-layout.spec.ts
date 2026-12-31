@@ -36,6 +36,16 @@ async function hit(page: Page): Promise<HitReport> {
   return page.evaluate(() => (window as unknown as { __chromeSearchHit: () => HitReport }).__chromeSearchHit());
 }
 
+/** Scroll, sync and hit-test in one round trip: a sweep makes too many to send them one by one. */
+async function hitAt(page: Page, scrollY: number): Promise<HitReport> {
+  return page.evaluate((sy) => {
+    const w = window as unknown as { __chromeSearchSync: () => void; __chromeSearchHit: () => HitReport };
+    window.scrollTo(0, sy);
+    w.__chromeSearchSync();
+    return w.__chromeSearchHit();
+  }, scrollY);
+}
+
 test.describe("home chrome search overlay (CHROME-HIT-001)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -53,9 +63,7 @@ test.describe("home chrome search overlay (CHROME-HIT-001)", () => {
     const failures: HitReport[] = [];
     let prevTop = rest.top;
     for (let y = 0; y <= 240; y += 4) {
-      await page.evaluate((sy) => window.scrollTo(0, sy), y);
-      await page.evaluate(() => (window as unknown as { __chromeSearchSync: () => void }).__chromeSearchSync());
-      const report = await hit(page);
+      const report = await hitAt(page, y);
       const jump = report.top - prevTop;
       // 4px scroll steps: top should ease up or hold — not teleport into the bar.
       if (!report.ok || report.width > 700 || jump > 3 || jump < -10) {
