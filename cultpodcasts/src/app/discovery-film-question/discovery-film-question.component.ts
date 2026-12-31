@@ -11,7 +11,7 @@ import { FilmQuestionBase, FilmQuestionSubject } from '../film-question/film-que
 /**
  * "Is this a film?" on a discovery result (RedditPodcastPoster#2058). Shown only when the server says the result is
  * on a film podcast; anything else, a failure included, shows nothing. A press hands the film to the queue, which
- * attaches it when the curator saves; nothing is written from here. The card above already shows the result.
+ * attaches it when the curator saves; "Keep as podcast" is handed over the same way (website#941). Nothing is written from here. The card above already shows the result.
  */
 @Component({
   selector: 'app-discovery-film-question',
@@ -24,12 +24,14 @@ export class DiscoveryFilmQuestionComponent extends FilmQuestionBase implements 
   readonly result = input.required<DiscoveryResult>();
   readonly choice = input<DiscoveryFilmChoice | null | undefined>(null);
   readonly picked = output<FilmCandidateDto>();
+  readonly kept = output<void>();
   readonly undone = output<void>();
   /** Held by the page, so a card that is rebuilt (a filter change) stays hidden. */
   readonly dismissed = input(false);
   readonly dismiss = output<void>();
 
   readonly canCreate = false;
+  readonly canKeep = true;
   private readonly curation = inject(CurationSubmitService);
   private readonly carriesFilms = signal(false);
 
@@ -61,6 +63,10 @@ export class DiscoveryFilmQuestionComponent extends FilmQuestionBase implements 
     if (film) {
       this.picked.emit(film);
     }
+  }
+
+  override keep(): void {
+    this.kept.emit();
   }
 
   override undo(): void {

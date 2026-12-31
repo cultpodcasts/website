@@ -81,7 +81,7 @@ export class DiscoveryApiComponent implements AfterViewInit {
   selectedIds = signal<string[]>([]);
   /** Results whose film question the curator hid; until the page is reloaded. */
   readonly hiddenFilmQuestions = signal<ReadonlySet<string>>(new Set());
-  /** Films picked per result, attached when the queue is saved (RPP #2058). */
+  /** "Is this a film?" answers per result, sent when the queue is saved (RPP #2058, website#941). */
   readonly filmChoices = signal<Record<string, DiscoveryFilmChoice>>({});
   /** Channels banned in this visit. A later load, including Hidden, is filtered with the same identity. */
   private readonly bannedChannels = signal<BannedChannel[]>([]);
@@ -141,7 +141,7 @@ export class DiscoveryApiComponent implements AfterViewInit {
       toggleCuratorSnapClass(false);
       this.session.disconnect();
     });
-    // A pick belongs to a selected card: unselecting it (here or in a shared session) drops the pick.
+    // An answer belongs to a selected card: unselecting it (here or in a shared session) drops the answer.
     effect(() => {
       const selected = this.selectedIds();
       untracked(() => this.filmChoices.update(choices => {
@@ -358,7 +358,9 @@ export class DiscoveryApiComponent implements AfterViewInit {
     const subjectSuggestions = this.isSupervisedCurator()
       ? this.suggestionDrafts.payload(this.suggestibleResultIds())
       : [];
-    const filmIds = Object.fromEntries(Object.entries(this.filmChoices()).map(([id, film]) => [id, film.id]));
+    const choices = Object.entries(this.filmChoices());
+    const filmIds = Object.fromEntries(choices.flatMap(([id, choice]) => choice.keepAsPodcast ? [] : [[id, choice.id]]));
+    const keptIds = choices.filter(([, choice]) => choice.keepAsPodcast).map(([id]) => id);
     const dialog = this.dialog
       .open<DiscoverySubmitComponent, any, SubmitDiscoveryState>(DiscoverySubmitComponent, { disableClose: true, autoFocus: true });
     dialog
@@ -493,6 +495,7 @@ export class DiscoveryApiComponent implements AfterViewInit {
       documentIds: this.documentIds(),
       resultIds: submittedResultIds,
       ...(Object.keys(filmIds).length > 0 ? { filmIds } : {}),
+      ...(keptIds.length > 0 ? { keptIds } : {}),
       ...(subjectSuggestions.length ? { subjectSuggestions } : {})
     });
   }
@@ -557,11 +560,23 @@ export class DiscoveryApiComponent implements AfterViewInit {
 
   /** "Add to this film": selects the card, so Save submits it with that film. Nothing is written yet. */
   chooseFilm(resultId: string, film: FilmCandidateDto) {
+    const wasSelected = this.selectForAnswer(resultId);
+    this.filmChoices.update(choices => ({ ...choices, [resultId]: { id: film.id, name: film.name, wasSelected } }));
+  }
+
+  /** "Keep as podcast": selects the card, so Save submits it with that answer. Nothing is written yet. */
+  keepAsPodcast(resultId: string) {
+    const wasSelected = this.selectForAnswer(resultId);
+    this.filmChoices.update(choices => ({ ...choices, [resultId]: { keepAsPodcast: true, wasSelected } }));
+  }
+
+  /** Selects the card being answered about; returns whether it already was. */
+  private selectForAnswer(resultId: string): boolean {
     const wasSelected = this.selectedIds().includes(resultId);
     if (!wasSelected) {
       this.handleEvent({ id: resultId, selected: true });
     }
-    this.filmChoices.update(choices => ({ ...choices, [resultId]: { id: film.id, name: film.name, wasSelected } }));
+    return wasSelected;
   }
 
   undoFilm(resultId: string) {
