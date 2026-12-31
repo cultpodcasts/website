@@ -19,4 +19,18 @@ describe('business rule: free text in an API response stays text, even when it s
     expect(result.imageUrl).toBeInstanceOf(URL);
     expect(result.urls.youtube).toBeInstanceOf(URL);
   });
+
+  it('leaves string-array titles alone, and still converts address fields inside arrays', () => {
+    const address = 'https://example.com/x';
+    const body = {
+      alternativeTitles: [address],
+      images: [address],
+      results: [{ alternativeTitles: [address], urls: { youtube: address } }]
+    };
+    new JsonUrlInterceptor().convert(body);
+    expect(body.alternativeTitles).toEqual([address]);
+    expect(body.results[0].alternativeTitles).toEqual([address]);
+    expect(body.images[0]).toBeInstanceOf(URL);
+    expect(body.results[0].urls.youtube).toBeInstanceOf(URL);
+  });
 });
