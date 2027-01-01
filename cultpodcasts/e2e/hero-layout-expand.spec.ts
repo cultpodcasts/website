@@ -194,7 +194,7 @@ test.describe("hero expanded description (HERO-DSC-002..005)", () => {
 // HERO-DSC-006 (Jon, 27 Oct 2026: expanding re-wrapped the text): the text column is the same
 // width collapsed and expanded (within 0.5px) and the visible lines break at the same characters,
 // at every width (1280 stacked, 1281 the first wide one), medium and long notes, with classic
-// scrollbars (this file's launch option) and overlay ones (the overlay browser: hidden,
+// scrollbars (this file's launch option) and overlay ones (the overlay browser: no gutter,
 // like macOS / mobile).
 const wrapViewports = [
   { name: "desktop-1024", width: 1024, height: 700 },
@@ -225,14 +225,17 @@ test.describe("hero expanded description keeps the text wrap (HERO-DSC-006)", ()
             else expect(await plainScrollbarWidth(page), `${label}: scrollbars shown`).toBeGreaterThan(0);
             const toggle = page.locator(".billboard__desc-toggle");
             await expect(toggle).toHaveAttribute("aria-expanded", "false");
+            const gutter = () => page.locator(".billboard__desc").evaluate((d) => d.offsetWidth - d.clientWidth);
+            if (overlay) expect(await gutter(), `${label}: no gutter collapsed`).toBe(0);
             const collapsed = await heroDescWrap(page);
             expect(collapsed.starts.length, `${label}: notes overflow the clamp`).toBeGreaterThan(collapsed.visible);
             await toggle.click();
             await expect(toggle).toHaveAttribute("aria-expanded", "true");
+            if (overlay) expect(await gutter(), `${label}: no gutter expanded`).toBe(0);
             const expanded = await heroDescWrap(page);
             expectSameWrap(collapsed, expanded, label);
             if (scrollbars === "classic" && caseId === "very-long-desc-with-urls") {
-              const sbW = await page.locator(".billboard__desc").evaluate((d) => d.offsetWidth - d.clientWidth);
+              const sbW = await gutter();
               expect(sbW, `${label}: classic scrollbar shown`).toBeGreaterThan(0);
             }
             await toggle.click();

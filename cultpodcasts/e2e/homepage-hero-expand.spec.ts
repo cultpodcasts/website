@@ -12,7 +12,7 @@ import { plainScrollbarWidth, test } from "./overlay-scrollbars";
  * - HERO-DSC-003: the text keeps a gap from the scrollbar, long unbroken URLs wrap (nothing
  *   scrolls sideways, not the description and not the page), and the chevron never covers text.
  * - HERO-DSC-006: expanding never re-wraps the text (same column width, same line breaks), with
- *   classic and with overlay (hidden) scrollbars.
+ *   classic and with overlay (no gutter) scrollbars.
  * Made-up shows, titles and show notes only (example.test hosts).
  * Set HERO_SCREENS_DIR to save screenshots. The harness twin is e2e/hero-layout-expand.spec.ts.
  */
@@ -91,7 +91,8 @@ const desc = (page: Page) => page.locator(".billboard__desc");
  */
 async function openHero(page: Page): Promise<void> {
 	await page.goto("/");
-	await expect(page.locator("button.billboard__desc-toggle")).toBeVisible();
+	// First paint waits for the app to load, which can pass the default 5s on a busy machine.
+	await expect(page.locator("button.billboard__desc-toggle")).toBeVisible({ timeout: 20_000 });
 	await expect(page.locator(".catalogue")).toBeVisible();
 	await expect(page.locator(".billboard")).toHaveClass(/has-art-aspect/);
 }
@@ -314,7 +315,7 @@ test.describe("homepage hero: card top kept at the layout edges, every frame and
 // box changes layout" — on 1e1d44d only the expanded box reserved the scrollbar gutter and the 16px
 // right padding, so its text column was narrower and lines re-wrapped (at 1024 line 2 lost "the").
 // Checked at every width, medium and long notes, with classic scrollbars (this file's default) and
-// overlay ones (the overlay browser: hidden, like macOS / mobile).
+// overlay ones (the overlay browser: no gutter, like macOS / mobile).
 for (const scrollbars of ["classic", "overlay"] as const) {
 	test.describe(`homepage hero: expanding keeps the text wrap, ${scrollbars} scrollbars (HERO-DSC-006)`, () => {
 		for (const vp of [...viewports, ...edgeViewports]) for (const notes of ["medium", "long"] as const) {
@@ -330,10 +331,13 @@ for (const scrollbars of ["classic", "overlay"] as const) {
 				if (overlay) expect(await plainScrollbarWidth(page), `${label}: scrollbars hidden`).toBe(0);
 				else expect(await plainScrollbarWidth(page), `${label}: scrollbars shown`).toBeGreaterThan(0);
 				await page.evaluate(() => document.fonts.ready.then(() => undefined));
+				const gutter = () => desc(page).evaluate((d) => d.offsetWidth - d.clientWidth);
+				if (overlay) expect(await gutter(), `${label}: no gutter collapsed`).toBe(0);
 				const collapsed = await heroDescWrap(page);
 				expect(collapsed.starts.length, `${label}: notes overflow the clamp`).toBeGreaterThan(collapsed.visible);
 				await toggle(page).click();
 				await expect(desc(page)).toHaveClass(/is-expanded/);
+				if (overlay) expect(await gutter(), `${label}: no gutter expanded`).toBe(0);
 				const expanded = await heroDescWrap(page);
 				expectSameWrap(collapsed, expanded, label);
 				// The fix keeps the gap from the scrollbar: a classic one is really there when it scrolls.
