@@ -368,16 +368,24 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     this.abandonIds.update(ids => checked ? [...new Set([...ids, resultId])] : ids.filter(x => x !== resultId));
   }
 
-  /** PUT review; returns the new etag. */
+  /** PUT review; returns the new etag, also kept on `detail` with what was saved in case no re-read follows. */
   private async saveReviewInternal(d: DiscoverySubmissionDetail): Promise<string> {
-    const resp = await firstValueFrom(this.service.saveReview(d.id, {
-      etag: d.etag,
+    const saved = {
       reportComment: this.reportComment().trim(),
       itemComments: mapToComments(this.itemComments()),
       acceptedResultIds: this.finalIds()
-    }));
+    };
+    const resp = await firstValueFrom(this.service.saveReview(d.id, { etag: d.etag, ...saved }));
+    const etag = resp.etag ?? d.etag;
+    this.detail.update(x => x && {
+      ...x,
+      etag,
+      supervisorAcceptedResultIds: saved.acceptedResultIds,
+      reportComment: saved.reportComment,
+      itemComments: saved.itemComments
+    });
     this.dirty.set(false);
-    return resp.etag ?? d.etag;
+    return etag;
   }
 
   /**
@@ -455,18 +463,20 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
         this.snackBar.open(describePodcastRemovalError(e), 'Ok', { duration: 10000 });
         return;
       }
-      try {
-        await this.untickRemoved(d, card);
-      } catch (e) {
-        this.error.set(`The podcast was removed, but the review was not saved. ${describeSubmissionError(e)}`);
-      }
+      await this.untickRemoved(d, card);
     } finally {
       this.busy.set(false);
     }
   }
 
   private async untickRemoved(d: DiscoverySubmissionDetail, card: DiscoveryResult): Promise<void> {
-    const fresh = await firstValueFrom(this.service.get(d.id));
+    let fresh: DiscoverySubmissionDetail;
+    try {
+      fresh = await firstValueFrom(this.service.get(d.id));
+    } catch (e) {
+      this.untickUnread(card, e);
+      return;
+    }
     const conflict = this.rebind(d, fresh);
     const results = fresh.reports.flatMap(r => r.results);
     const removed = removedPodcasts(card, results.find(r => r.id === card.id));
@@ -481,9 +491,31 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     }
     this.finalIds.update(ids => ids.filter(id => !theirs.has(id)));
     this.dirty.set(true);
-    await this.saveReviewInternal(shown);
+    try {
+      await this.saveReviewInternal(shown);
+    } catch (e) {
+      this.error.set(`The podcast was removed, but the review was not saved. ${describeSubmissionError(e)}`);
+      return;
+    }
     this.snackBar.open(`${name} removed. ${unticked.length} pick(s) unticked and saved.`, 'Ok', { duration: 8000 });
-    this.rebind(shown, await firstValueFrom(this.service.get(d.id)));
+    try {
+      this.rebind(shown, await firstValueFrom(this.service.get(d.id)));
+    } catch (e) {
+      this.error.set(`The podcast was removed and the review saved, but the page could not be refreshed. Reload the page. ${describeSubmissionError(e)}`);
+    }
+  }
+
+  /** The removal went through but the re-read failed, so only the card it came from is known to be the podcast's. */
+  private untickUnread(card: DiscoveryResult, error: unknown): void {
+    const ticked = this.editable() && this.finalIds().includes(card.id);
+    if (ticked) {
+      this.finalIds.update(ids => ids.filter(id => id !== card.id));
+      this.dirty.set(true);
+    }
+    const next = ticked
+      ? 'This card has been unticked but that is not saved yet, and other picks of the podcast may still be ticked: save the draft, then reload the page.'
+      : 'Picks of that podcast may still be ticked: save any changes, then reload the page.';
+    this.error.set(`The podcast was removed, but the submission could not be re-read. ${next} ${describeSubmissionError(error)}`);
   }
 
   async saveDraft(): Promise<void> {

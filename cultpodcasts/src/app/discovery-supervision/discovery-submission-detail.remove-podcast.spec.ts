@@ -55,6 +55,7 @@ describe('DiscoverySubmissionDetailComponent: Remove podcast', () => {
   let get: ReturnType<typeof vi.fn>;
   let saveReview: ReturnType<typeof vi.fn>;
   let snackOpen: ReturnType<typeof vi.fn>;
+  let confirmed: boolean;
 
   const banUrl = new URL(`/discovery-curation/${A}/ban`, environment.api).toString();
   const el = () => fixture.nativeElement as HTMLElement;
@@ -68,6 +69,7 @@ describe('DiscoverySubmissionDetailComponent: Remove podcast', () => {
     get = vi.fn().mockReturnValueOnce(of(detail(false))).mockReturnValue(of(detail(true)));
     saveReview = vi.fn().mockReturnValue(of({ submissionId: 's1', status: 'Pending', etag: 'e2' }));
     snackOpen = vi.fn();
+    confirmed = true;
     await TestBed.configureTestingModule({
       imports: [DiscoverySubmissionDetailComponent],
       providers: [
@@ -82,7 +84,7 @@ describe('DiscoverySubmissionDetailComponent: Remove podcast', () => {
           provide: AuthServiceWrapper,
           useValue: { roles: new BehaviorSubject(['Supervisor']), authService: { getAccessTokenSilently: () => of('token') } }
         },
-        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of({ result: true }) }) } },
+        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of({ result: confirmed }) }) } },
         { provide: MatSnackBar, useValue: { open: snackOpen } }
       ]
     }).compileComponents();
@@ -92,7 +94,7 @@ describe('DiscoverySubmissionDetailComponent: Remove podcast', () => {
     await settle();
   });
 
-  /** Card menu "Remove podcast", confirmed with Yes. */
+  /** Card menu "Remove podcast", answered as `confirmed` says (Yes by default). */
   async function removeFromFirstCard(): Promise<void> {
     (el().querySelector(`.review-item[data-result-id="${A}"] button.ban-channel`) as HTMLButtonElement).click();
     await settle();
@@ -126,6 +128,86 @@ describe('DiscoverySubmissionDetailComponent: Remove podcast', () => {
     expect(el().querySelector('.supervision-error')?.textContent).toContain(message);
     expect(saveReview).not.toHaveBeenCalled();
     expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  const errorText = () => el().querySelector('.supervision-error')?.textContent ?? '';
+  const applyText = () => el().querySelector('button.apply')?.textContent;
+
+  async function saveDraft(): Promise<void> {
+    await fixture.componentInstance.saveDraft();
+    await settle();
+  }
+
+  it('sends no ban when the confirmation is answered No', async () => {
+    confirmed = false;
+    await removeFromFirstCard();
+
+    http.expectNone(banUrl);
+    expect(saveReview).not.toHaveBeenCalled();
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(applyText()).toContain('Apply 3');
+  });
+
+  it('keeps unsaved picks and comments on screen and saves them with the removal', async () => {
+    const component = fixture.componentInstance;
+    component.toggle({ id: C, selected: false });
+    component.setReportComment('Check the dates');
+    component.setItemComment(C, 'Not this one');
+    await settle();
+    // What the server holds after the save.
+    saveReview.mockImplementation(() => {
+      get.mockReturnValue(of(detail(true, {
+        etag: 'e2', supervisorAcceptedResultIds: [], reportComment: 'Check the dates',
+        itemComments: [{ resultId: C, comment: 'Not this one' }]
+      })));
+      return of({ submissionId: 's1', status: 'Pending', etag: 'e2' });
+    });
+
+    await removeFromFirstCard();
+    await answer(202);
+
+    expect(saveReview.mock.calls[0][1]).toEqual({
+      etag: 'e1', acceptedResultIds: [], reportComment: 'Check the dates',
+      itemComments: [{ resultId: C, comment: 'Not this one' }]
+    });
+    expect(applyText()).toContain('Apply 0');
+    expect((el().querySelector('.report-comment textarea') as HTMLTextAreaElement).value).toBe('Check the dates');
+    expect((el().querySelector('.review-item__comment textarea') as HTMLTextAreaElement).value).toBe('Not this one');
+  });
+
+  it('leaves a card ticked when its visible podcast only shares the removed name', async () => {
+    const twin = 'aaaaaaaa-0000-4000-8000-000000000004';
+    const withTwin = detail(true, { submitterAcceptedResultIds: [A, B, C, twin] });
+    withTwin.reports[0].results.push(result(twin, northwind(true)));
+    get.mockReturnValue(of(withTwin));
+
+    await removeFromFirstCard();
+    await answer(202);
+
+    expect(saveReview.mock.calls[0][1].acceptedResultIds).toEqual([C, twin]);
+  });
+
+  it('unticks the card and says so when the submission cannot be re-read after the ban', async () => {
+    get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    await removeFromFirstCard();
+    await answer(202);
+
+    expect(errorText()).toContain('The podcast was removed, but the submission could not be re-read');
+    expect(errorText()).toContain('This card has been unticked but that is not saved yet');
+    expect(applyText()).toContain('Apply 2');
+    expect(saveReview).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed refresh, not a failed save, and saves again with the new etag', async () => {
+    get.mockReturnValueOnce(of(detail(true))).mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    await removeFromFirstCard();
+    await answer(202);
+
+    expect(errorText()).toContain('removed and the review saved, but the page could not be refreshed');
+    expect(errorText()).not.toContain('not saved');
+
+    await saveDraft();
+    expect(saveReview.mock.calls[1][1]).toMatchObject({ etag: 'e2', acceptedResultIds: [C] });
   });
 
   it('says the review was not saved when the save is refused, and keeps the cards unticked', async () => {
