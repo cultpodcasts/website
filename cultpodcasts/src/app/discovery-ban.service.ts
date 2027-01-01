@@ -1,4 +1,4 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../environments/environment';
@@ -32,15 +32,7 @@ export class DiscoveryBanService {
    */
   async ban(resultId: string, includeHidden = false): Promise<DiscoveryBanRead> {
     const headers = await this.headers();
-    const banUrl = new URL(`/discovery-curation/${encodeURIComponent(resultId)}/ban`, environment.api);
-    const acknowledged = await firstValueFrom(this.http.post(banUrl.toString(), null, {
-      headers,
-      observe: 'response',
-      responseType: 'text'
-    }));
-    if (acknowledged.status !== 202) {
-      throw new Error('Remove was not acknowledged.');
-    }
+    this.requireAcknowledged(await firstValueFrom(this.command(resultId, headers)));
 
     const discoveryUrl = new URL('/discovery-curation', environment.api);
     if (includeHidden) {
@@ -64,6 +56,27 @@ export class DiscoveryBanService {
       }
     }
     throw new Error('Podcast was not removed.');
+  }
+
+  /** The ban command alone, for a caller that reads its own model afterwards. Resolves on the empty 202. */
+  async send(resultId: string): Promise<void> {
+    const headers = await this.headers();
+    this.requireAcknowledged(await firstValueFrom(this.command(resultId, headers)));
+  }
+
+  private command(resultId: string, headers: HttpHeaders) {
+    const banUrl = new URL(`/discovery-curation/${encodeURIComponent(resultId)}/ban`, environment.api);
+    return this.http.post(banUrl.toString(), null, {
+      headers,
+      observe: 'response',
+      responseType: 'text'
+    });
+  }
+
+  private requireAcknowledged(response: HttpResponse<string>): void {
+    if (response.status !== 202) {
+      throw new Error('Remove was not acknowledged.');
+    }
   }
 
   private async headers(): Promise<HttpHeaders> {
