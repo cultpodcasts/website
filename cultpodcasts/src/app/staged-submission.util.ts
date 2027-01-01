@@ -281,9 +281,15 @@ export function addBlockedReason(
   return null;
 }
 
-/** The only extra request header a staged submit sends; the Worker forwards it only when it is exactly `1`. */
-export function stagedSubmitHeaders(): Record<string, string> {
-  return { [SUBMIT_STAGING_HEADER]: '1' };
+/**
+ * The only extra request header a staged submit sends; the Worker forwards it only when it is exactly `1`. An admin or
+ * full curator sends none, so their submit adds at once (#958). A supervised curator or a Submitter opts in, though the
+ * server stages them whatever the header says (RPP #1864). Roles not yet known send none: the server decides.
+ */
+export function stagedSubmitHeaders(roles: readonly string[]): Record<string, string> {
+  const staged = roles.includes('SupervisedCurator')
+    || (roles.includes('Submitter') && !roles.includes('Curator') && !roles.includes('Admin'));
+  return staged ? { [SUBMIT_STAGING_HEADER]: '1' } : {};
 }
 
 /** True for the `{ staged: { id, kind, confidence } }` acknowledgement, never for the pre-staging success body. */

@@ -324,12 +324,23 @@ describe('Add is blocked until the dialog can commit', () => {
 });
 
 describe('submit staging wire (Api cases 8-13)', () => {
+  it.each([
+    [['Curator'], false],
+    [['Admin'], false],
+    [['Curator', 'Admin', 'Submitter'], false],
+    [['Curator', 'SupervisedCurator'], true],
+    [['Submitter'], true],
+    [[], false]
+  ])('an admin or full curator adds at once; only a supervised curator or a Submitter opts in to staging (%j)', (roles, staged) => {
+    expect(SUBMIT_STAGING_HEADER in stagedSubmitHeaders(roles)).toBe(staged);
+  });
+
   it('sends exactly X-Submit-Staging: 1, the header the Worker forwards (cases 8, 9, 12, 13)', () => {
     const header = submitUrlStagedCases[0].http[0].requestHeaders;
     expect(header).toEqual({ [SUBMIT_STAGING_HEADER]: '1' });
     for (const staged of submitUrlStagedCases.filter(c => c.http.some(h => h.method === 'POST'))) {
       for (const step of staged.http.filter(h => h.method === 'POST')) {
-        expect(step.requestHeaders).toEqual(stagedSubmitHeaders());
+        expect(step.requestHeaders).toEqual(stagedSubmitHeaders(['SupervisedCurator']));
       }
     }
   });

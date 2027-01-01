@@ -20,7 +20,7 @@ import {
 } from '../submit-url-contract';
 import { SendPodcastComponent } from './send-podcast.component';
 
-/** Staged submissions S13 (website #756): the submit opts in with X-Submit-Staging and reads a { staged } outcome. */
+/** Staged submissions S13 (website #756, #958): who opts in with X-Submit-Staging, and reading a { staged } outcome. */
 describe('SendPodcastComponent staged submit', () => {
   let http: HttpTestingController;
   let dialogRef: { close: ReturnType<typeof vi.fn> };
@@ -65,12 +65,31 @@ describe('SendPodcastComponent staged submit', () => {
 
   afterEach(() => localStorage.removeItem('hasLoggedIn'));
 
-  it('sends X-Submit-Staging: 1 with the bearer token and hands a Curator the staged item', async () => {
-    const component = configure(['Curator'], true);
+  it.each([['Curator'], ['Admin']])('sends no staging header for a %s, so the submit adds at once (#958)', async role => {
+    const component = configure([role], true);
+    const done = component.submit(share);
+    const request = await vi.waitFor(() => http.expectOne(submitUrl));
+    expect(request.request.headers.has(SUBMIT_STAGING_HEADER)).toBe(false);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer token');
+    request.flush(azureSubmitCreated(submitUrlIds.pageId), { headers: { 'X-Origin': 'true' } });
+    await done;
+    expect(component.submitted).toBe(true);
+  });
+
+  it('sends X-Submit-Staging: 1 for a supervised curator', async () => {
+    const component = configure(['Curator', 'SupervisedCurator'], true);
     const done = component.submit(share);
     const request = await vi.waitFor(() => http.expectOne(submitUrl));
     expect(request.request.headers.get(SUBMIT_STAGING_HEADER)).toBe('1');
-    expect(request.request.headers.get('Authorization')).toBe('Bearer token');
+    request.flush(azureSubmitStaged(stagedIds.stagedId));
+    await done;
+    expect(component.submitted).toBe(false);
+  });
+
+  it('hands a Curator the staged item when the server stages it', async () => {
+    const component = configure(['Curator'], true);
+    const done = component.submit(share);
+    const request = await vi.waitFor(() => http.expectOne(submitUrl));
     const acknowledgement = azureSubmitStaged(stagedIds.stagedId, 'Episode', 'Medium');
     request.flush(acknowledgement);
     await done;
