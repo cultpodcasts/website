@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { catalogueE2eOrigin as appOrigin } from "./catalogue-origin";
 import { expectExpandedKeepsTop, expectSameWrap, heroDescWrap, heroExpandGeometry, stripTopPainters } from "./hero-expand-geometry";
-import { plainScrollbarWidth, test } from "./overlay-scrollbars";
+import { dropStableGutter, plainScrollbarWidth, test } from "./overlay-scrollbars";
 
 /**
  * Homepage hero, expanded description on the real app (ng serve, faked /homepage) with classic
@@ -328,6 +328,7 @@ for (const scrollbars of ["classic", "overlay"] as const) {
 				await page.setViewportSize({ width: vp.width, height: vp.height });
 				await fakeApi(page, notes === "medium" ? MEDIUM_URL_DESC : LONG_URL_DESC);
 				await openHero(page);
+				if (overlay) await dropStableGutter(page);
 				if (overlay) expect(await plainScrollbarWidth(page), `${label}: scrollbars hidden`).toBe(0);
 				else expect(await plainScrollbarWidth(page), `${label}: scrollbars shown`).toBeGreaterThan(0);
 				await page.evaluate(() => document.fonts.ready.then(() => undefined));

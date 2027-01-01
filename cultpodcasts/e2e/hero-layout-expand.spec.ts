@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { buildHeroLayoutDocument } from "./hero-layout/build-harness";
 import { heroLayoutCases, type HeroLayoutCaseId } from "./hero-layout/fixtures";
 import { expectExpandedKeepsTop, expectSameWrap, heroDescWrap, heroExpandGeometry, stripTopPainters } from "./hero-expand-geometry";
-import { plainScrollbarWidth, test } from "./overlay-scrollbars";
+import { dropStableGutter, plainScrollbarWidth, test } from "./overlay-scrollbars";
 
 async function openCase(page: Page, caseId: HeroLayoutCaseId): Promise<void> {
   const c = heroLayoutCases.find((x) => x.id === caseId);
@@ -221,6 +221,7 @@ test.describe("hero expanded description keeps the text wrap (HERO-DSC-006)", ()
             const page = overlay ? await overlay.newPage() : classicPage;
             await page.setViewportSize({ width: vp.width, height: vp.height });
             await openCase(page, caseId);
+            if (overlay) await dropStableGutter(page);
             if (overlay) expect(await plainScrollbarWidth(page), `${label}: scrollbars hidden`).toBe(0);
             else expect(await plainScrollbarWidth(page), `${label}: scrollbars shown`).toBeGreaterThan(0);
             const toggle = page.locator(".billboard__desc-toggle");
