@@ -8,6 +8,9 @@
   @if (error(); as message) {
   <p role="alert" class="supervision-error">{{message}}</p>
   }
+  @if (autosaveError(); as message) {
+  <p role="alert" class="supervision-error autosave-error">{{message}}</p>
+  }
 
   @if (detail(); as d) {
   <header class="submission-header">

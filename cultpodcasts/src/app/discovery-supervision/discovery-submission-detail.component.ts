@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, InjectionToken, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { bindTabBusy } from '../bind-tab-busy';
 import { DatePipe, isPlatformBrowser } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
@@ -77,6 +78,9 @@ export interface ReviewRow {
   chip: ReturnType<typeof itemChip>;
 }
 
+/** Picks and comments are saved this long after the last change (#937). */
+export const REVIEW_AUTOSAVE_DELAY_MS = 1_000;
+
 /** The fields a saved review changes, in a comparable form. */
 function reviewKey(d: DiscoverySubmissionDetail): string {
   return JSON.stringify([
@@ -102,7 +106,11 @@ function reviewKey(d: DiscoverySubmissionDetail): string {
   templateUrl: './discovery-submission-detail.component.html',
   styleUrl: './discovery-supervision.sass',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { ngSkipHydration: 'true' }
+  host: {
+    ngSkipHydration: 'true',
+    '(window:beforeunload)': 'warnUnsaved($event)',
+    '(document:visibilitychange)': 'saveWhenHidden()'
+  }
 })
 export class DiscoverySubmissionDetailComponent implements OnInit {
   private readonly service = inject(DiscoverySubmissionsService);
@@ -115,7 +123,10 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   private destroyed = false;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => { this.destroyed = true; });
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.autosaveNow();
+    });
     bindTabBusy(this.tabIndeterminate);
   }
 
@@ -133,6 +144,11 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   protected readonly reportComment = signal('');
   protected readonly itemComments = signal<Record<string, string>>({});
   protected readonly dirty = signal(false);
+  protected readonly autosaveError = signal<string | null>(null);
+  private autosaveTimer: ReturnType<typeof setTimeout> | undefined;
+  private autosaving: Promise<void> | null = null;
+  /** Set when someone else has saved a review: saving by itself would overwrite theirs. */
+  private autosaveOff = false;
   /** Supervisors mostly deselect the submitter's picks, so open on those; All results is for adding misses. */
   protected readonly filter = signal<'all' | 'picked'>('picked');
   protected readonly reportCommentOpen = signal(false);
@@ -271,6 +287,8 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
       Object.entries(comments).filter(([, text]) => !!text.trim()).map(([id]) => id));
     this.abandonIds.set([]);
     this.dirty.set(false);
+    this.autosaveOff = false;
+    this.autosaveError.set(null);
   }
 
   /** While the submission is Applying, poll it until the queued worker finishes (one poll at a time). */
@@ -338,24 +356,24 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     this.finalIds.update(ids => event.selected
       ? (ids.includes(event.id) ? ids : [...ids, event.id])
       : ids.filter(x => x !== event.id));
-    this.dirty.set(true);
+    this.edited();
   }
 
   setItemComment(resultId: string, value: string): void {
     this.itemComments.update(m => ({ ...m, [resultId]: value }));
-    this.dirty.set(true);
+    this.edited();
   }
 
   setReportComment(value: string): void {
     this.reportComment.set(value);
-    this.dirty.set(true);
+    this.edited();
   }
 
   resetToSubmitter(): void {
     const d = this.detail();
     if (d) {
       this.finalIds.set([...d.submitterAcceptedResultIds]);
-      this.dirty.set(true);
+      this.edited();
     }
   }
 
@@ -363,16 +381,88 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     this.abandonIds.update(ids => checked ? [...new Set([...ids, resultId])] : ids.filter(x => x !== resultId));
   }
 
-  /** PUT review; returns the new etag. */
-  private async saveReviewInternal(d: DiscoverySubmissionDetail): Promise<string> {
-    const resp = await firstValueFrom(this.service.saveReview(d.id, {
-      etag: d.etag,
+  private edited(): void {
+    this.dirty.set(true);
+    this.scheduleAutosave();
+  }
+
+  private scheduleAutosave(): void {
+    clearTimeout(this.autosaveTimer);
+    this.autosaveTimer = setTimeout(() => this.autosaveNow(), REVIEW_AUTOSAVE_DELAY_MS);
+  }
+
+  /** Saves unsaved picks and comments through the review save, one save at a time. */
+  private autosaveNow(): void {
+    clearTimeout(this.autosaveTimer);
+    const d = this.detail();
+    if (!d || !this.dirty() || !this.editable() || this.autosaveOff || this.autosaving
+      || this.busy() || this.removingSuggestionIds().length) {
+      return;
+    }
+    this.autosaving = this.autosave(d).then(saved => {
+      this.autosaving = null;
+      // Changed again while the save was on its way.
+      if (saved && this.dirty()) {
+        if (this.destroyed) {
+          this.autosaveNow();
+        } else {
+          this.scheduleAutosave();
+        }
+      }
+    });
+  }
+
+  private async autosave(d: DiscoverySubmissionDetail): Promise<boolean> {
+    try {
+      await this.saveReviewInternal(d);
+      this.autosaveError.set(null);
+      return true;
+    } catch (e) {
+      this.autosaveOff = e instanceof HttpErrorResponse && e.status === 409;
+      this.autosaveError.set(this.autosaveOff
+        ? 'Someone else changed this submission, so your changes are not saved: reload the page to see theirs.'
+        : `Your latest changes are not saved yet. ${describeSubmissionError(e)}`);
+      return false;
+    }
+  }
+
+  /** A hidden tab may be closed or reloaded without another chance to save. */
+  protected saveWhenHidden(): void {
+    if (document.visibilityState === 'hidden') {
+      this.autosaveNow();
+    }
+  }
+
+  /** Reload or close with a change the server does not have yet: save it, and ask the browser to hold on. */
+  protected warnUnsaved(event: Event): void {
+    if (this.editable() && this.dirty()) {
+      this.autosaveNow();
+      event.preventDefault();
+    }
+  }
+
+  private reviewBody() {
+    return {
       reportComment: this.reportComment().trim(),
       itemComments: mapToComments(this.itemComments()),
       acceptedResultIds: this.finalIds()
-    }));
-    this.dirty.set(false);
-    return resp.etag ?? d.etag;
+    };
+  }
+
+  /** PUT review; returns the new etag, also kept on `detail` with what was saved. */
+  private async saveReviewInternal(d: DiscoverySubmissionDetail): Promise<string> {
+    const saved = this.reviewBody();
+    const resp = await firstValueFrom(this.service.saveReview(d.id, { etag: d.etag, ...saved }));
+    const etag = resp.etag ?? d.etag;
+    this.detail.update(x => x && {
+      ...x,
+      etag,
+      supervisorAcceptedResultIds: saved.acceptedResultIds,
+      reportComment: saved.reportComment,
+      itemComments: saved.itemComments
+    });
+    this.dirty.set(JSON.stringify(this.reviewBody()) !== JSON.stringify(saved));
+    return etag;
   }
 
   /**
@@ -386,6 +476,8 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     this.error.set(null);
     this.removingSuggestionIds.update(ids => [...ids, suggestionId]);
     let message: string | null = null;
+    // A save on its way would change the etag under the removal.
+    if (this.autosaving) await this.autosaving;
     try {
       await firstValueFrom(this.service.removeSubjectSuggestion(d.id, suggestionId));
     } catch (e) {
@@ -407,12 +499,14 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
           reportComment: shown.reportComment,
           itemComments: shown.itemComments
         });
+        this.autosaveOff = true;
         message ??= 'Someone else saved this review. Your changes are still on screen but not saved: reload the page to see theirs.';
       }
     } catch (e) {
       message ??= describeSubmissionError(e);
     } finally {
       this.removingSuggestionIds.update(ids => ids.filter(id => id !== suggestionId));
+      if (this.dirty()) this.scheduleAutosave();
     }
     if (message) {
       this.error.set(message);
@@ -422,7 +516,7 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   async saveDraft(): Promise<void> {
     const d = this.detail();
     if (!d || !this.editable()) return;
-    await this.run(async () => {
+    await this.run(async d => {
       await this.saveReviewInternal(d);
       this.snackBar.open('Review saved', 'Ok', { duration: 4000 });
     });
@@ -431,7 +525,7 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   async apply(): Promise<void> {
     const d = this.detail();
     if (!d || !this.editable()) return;
-    await this.run(async () => {
+    await this.run(async d => {
       const etag = this.dirty() ? await this.saveReviewInternal(d) : d.etag;
       let acceptedIds = this.finalIds();
       let languageDecisions: Record<string, string> | undefined;
@@ -506,7 +600,7 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   async retry(): Promise<void> {
     const d = this.detail();
     if (!d || !this.retryable()) return;
-    await this.run(async () => {
+    await this.run(async d => {
       let abandonIds = this.abandonIds();
       let languageDecisions: Record<string, string> | undefined;
       let kindDecisions: Record<string, string> | undefined;
@@ -600,7 +694,7 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
       autoFocus: true
     }).afterClosed());
     if (confirmed?.result !== true) return;
-    await this.run(async () => {
+    await this.run(async d => {
       const resp = await firstValueFrom(this.service.changeState(d.id, status, d.etag, this.stateReason()));
       this.newStatus.set('');
       this.stateReason.set('');
@@ -611,7 +705,7 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   async release(): Promise<void> {
     const d = this.detail();
     if (!d || !this.releasable()) return;
-    await this.run(async () => {
+    await this.run(async d => {
       await firstValueFrom(this.service.release(d.id, d.etag, this.releaseReason()));
       this.releaseReason.set('');
       this.snackBar.open('Released. Reports are back in discovery.', 'Ok', { duration: 8000 });
@@ -630,20 +724,23 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   /** Run a command, then reload for fresh state/etag; failures are shown and also reload. */
   private statusBefore: DiscoverySubmissionStatus | null = null;
 
-  private async run(command: () => Promise<void>): Promise<void> {
+  private async run(command: (d: DiscoverySubmissionDetail) => Promise<void>): Promise<void> {
     this.statusBefore = this.detail()?.status ?? null;
     this.busy.set(true);
     this.error.set(null);
     let message: string | null = null;
     let transport = false;
     try {
-      await command();
+      // A save on its way changes the etag the command needs.
+      if (this.autosaving) await this.autosaving;
+      await command(this.detail()!);
     } catch (e) {
       // A dropped / timed-out request may still have been queued: re-read instead of showing a raw network error.
       transport = isApplyTransportError(e);
       message = transport ? null : describeSubmissionError(e);
     }
     const keepEdits = message !== null || transport ? this.snapshotEdits() : null;
+    const savedBefore = reviewKey(this.detail()!);
     await this.load();
     const after = this.detail();
     if (after?.status === 'Applying') {
@@ -666,11 +763,14 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
       this.reportCommentOpen.set(keepEdits.reportCommentOpen);
       this.openCommentIds.set(keepEdits.openCommentIds);
       this.dirty.set(keepEdits.dirty);
+      // The saved review is no longer the one these edits were made on: leave saving to the supervisor.
+      this.autosaveOff = !!after && reviewKey(after) !== savedBefore;
     }
     if (message) {
       this.error.set(message);
     }
     this.busy.set(false);
+    if (this.dirty()) this.scheduleAutosave();
   }
 
   private snapshotEdits() {
