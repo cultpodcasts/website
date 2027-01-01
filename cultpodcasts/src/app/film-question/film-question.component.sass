@@ -69,6 +69,12 @@
   -webkit-line-clamp: 3
   overflow: hidden
 
+// The only film found is shown open: the whole description, ready to accept (#890).
+.film-result--open .film-item__description
+  display: block
+  -webkit-line-clamp: unset
+  overflow: visible
+
 @media screen and (max-width: 600px)
   .film-item__image
     width: 80px

@@ -45,6 +45,13 @@ describe('StagedSubmissionService (pending page calls)', () => {
     req.flush(null, { status: 202, statusText: 'Accepted' });
   });
 
+  it('commits asking for the supervise scopes too, so a supervisor can add a supervised Discovery pick (#953)', () => {
+    service.commit(stagedIds.stagedId, '"etag-9"', { kind: 'Film' }).subscribe();
+    const req = http.expectOne(at(`/staged-submissions/${stagedIds.stagedId}/commit`));
+    expect(req.request.context.get(AUTH_SCOPE)).toBe('curate supervise admin');
+    req.flush({ outcome: 'Committed', parentCreated: false }, { status: 202, statusText: 'Accepted' });
+  });
+
   it('approves with the item ETag as If-Match, under the supervise scopes, and no body', () => {
     service.approve(stagedIds.stagedId, '"etag-9"').subscribe();
     const req = http.expectOne(at(`/staged-submissions/${stagedIds.stagedId}/approve`));

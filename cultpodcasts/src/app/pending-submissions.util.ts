@@ -1,6 +1,6 @@
 import type { StagedSubmissionDto } from '@cultpodcasts/contracts';
 import { STAGED_KIND_OPTIONS } from './staged-submission.util';
-import type { StagedBulkItemOutcome } from './staged-submission.interface';
+import type { StagedBulkItemOutcome, StagedListItem, StagedSupervisorPick } from './staged-submission.interface';
 
 /**
  * Business rules of the pending-submissions page (website #757, RPP #1211 S14). Pure functions shared by the page,
@@ -23,6 +23,8 @@ export const STAGED_DISCARD_SCOPE = 'curate curate:supervised submit';
 export const STAGED_APPROVE_SCOPE = 'supervise admin';
 /** Scopes commit-high-confidence accepts: full curators only. */
 export const STAGED_BULK_SCOPE = 'curate';
+/** Scopes commit accepts: a curator, plus the supervisor scopes that add a supervised Discovery pick. */
+export const STAGED_COMMIT_SCOPE = 'curate supervise admin';
 
 export const CURATOR_ROLE = 'Curator';
 export const SUPERVISED_CURATOR_ROLE = 'SupervisedCurator';
@@ -98,7 +100,7 @@ export function submitterPermissionLabel(item: StagedSubmissionDto): string {
 }
 
 /** Only the items still waiting, newest first. Committed and Discarded items never show. */
-export function activePendingItems(items: readonly StagedSubmissionDto[]): StagedSubmissionDto[] {
+export function activePendingItems<T extends StagedSubmissionDto>(items: readonly T[]): T[] {
   return items
     .filter(item => ACTIVE_STATES.has(item.state))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
@@ -133,23 +135,31 @@ export function pendingRowActions(roles: readonly string[], item: Pick<StagedSub
 const SUPERVISED_PERMISSION = 'curate:supervised';
 
 /**
- * Why this user's Add would be refused on a Staged item, or null when it would not (website #849). Mirrors the server:
- * a supervised curator sends only their own item for review, and nobody adds a supervised item directly. An item or
- * user with no known subject says nothing: the server still decides.
+ * Why this user cannot add a Staged item, or null when they can (website #849, #953). Mirrors the server: a supervised
+ * curator sends only their own item for review; a supervised Discovery pick (`supervisorCreates`) is added directly by
+ * a supervisor or admin who also curates; any other supervised item is never added directly. The server still decides
+ * which supervisors, and says so when it refuses. An item or user with no known subject says nothing.
  */
 export function addBlockedReason(
   roles: readonly string[],
-  item: Pick<StagedSubmissionDto, 'state' | 'submittedBy'>,
+  item: Pick<StagedSubmissionDto, 'state' | 'submittedBy'> & StagedSupervisorPick,
   subject: string | null
 ): string | null {
   if (!pendingRowActions(roles, item).resume) {
-    return null;
+    return item.state === 'Staged' && item.supervisorCreates && isStagedSupervisor(roles)
+      ? 'You cannot add this: adding it needs the Curator role as well.'
+      : null;
   }
   if (roles.includes(SUPERVISED_CURATOR_ROLE)) {
     const stagedBy = item.submittedBy?.subject;
     return stagedBy && subject && stagedBy !== subject
       ? 'You cannot add this: only the curator who staged it can send it for review.'
       : null;
+  }
+  if (item.supervisorCreates) {
+    return isStagedSupervisor(roles)
+      ? null
+      : 'You cannot add this: a supervisor of the curator who staged it, or an admin, adds it.';
   }
   return item.submittedBy?.permission === SUPERVISED_PERMISSION
     ? 'You cannot add this: a supervised curator staged it. They send it for review and a supervisor adds it.'
@@ -231,6 +241,21 @@ export function highConfidenceCandidates(items: readonly StagedSubmissionDto[]):
     && item.submittedBy?.permission !== SUPERVISED_PERMISSION
     && sourceLabel(item) === 'Discovery'
     && guessConfidence(item) === 'High');
+}
+
+/**
+ * High-confidence supervised picks this user could add one at a time. The server's bulk command skips every supervised
+ * item (RPP #2334), so they are not counted in it; the page says so.
+ */
+export function supervisedPicksLeftOutOfBulk(roles: readonly string[], items: readonly StagedListItem[]): number {
+  if (!isFullCurator(roles) || !isStagedSupervisor(roles)) {
+    return 0;
+  }
+  return items.filter(item =>
+    item.state === 'Staged'
+    && item.supervisorCreates === true
+    && sourceLabel(item) === 'Discovery'
+    && guessConfidence(item) === 'High').length;
 }
 
 /** The bulk control is offered to full curators only, and only while there is something it could add. */

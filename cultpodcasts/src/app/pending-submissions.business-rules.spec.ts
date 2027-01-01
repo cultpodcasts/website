@@ -2,6 +2,8 @@ import type { StagedSubmissionDto } from '@cultpodcasts/contracts';
 import { isAuthClientOnlyPath } from './auth-client-only-path';
 import {
   activePendingItems,
+  addBlockedReason,
+  supervisedPicksLeftOutOfBulk,
   addAllHighConfidenceQuestion,
   bulkOutcomeRows,
   bulkSummary,
@@ -249,5 +251,40 @@ describe('pending page: the Submitter line (RPP #1867, website #784)', () => {
     expect(submitterLabel(item())).toBe('Unknown');
     expect(submitterPermissionLabel(item())).toBe('');
     expect(submitterLabel(item({ submittedBy: null }))).toBe('Unknown');
+  });
+});
+
+describe('pending page: supervised Discovery picks, supervisorCreates (website #953)', () => {
+  const pick = Object.assign(
+    item({ source: 'Discovery', guess: { kind: 'Episode', confidence: 'High' }, submittedBy: { subject: 'auth0|supervised', permission: 'curate:supervised' } }),
+    { supervisorCreates: true });
+
+  it('a supervisor or admin who curates can add it', () => {
+    expect(addBlockedReason(['Curator', 'Supervisor'], pick, 'auth0|me')).toBeNull();
+    expect(addBlockedReason(['Curator', 'Admin'], pick, 'auth0|me')).toBeNull();
+  });
+
+  it('a curator who does not supervise is told a supervisor or admin adds it', () => {
+    expect(addBlockedReason(['Curator'], pick, 'auth0|me')).toMatch(/supervisor .* admin/);
+  });
+
+  it('a supervisor without the Curator role is told it is needed', () => {
+    expect(addBlockedReason(['Supervisor'], pick, 'auth0|me')).toMatch(/Curator role/);
+  });
+
+  it('another supervised curator cannot send it for review; the one who staged it can', () => {
+    expect(addBlockedReason(['Curator', 'SupervisedCurator'], pick, 'auth0|other')).toMatch(/only the curator who staged it/);
+    expect(addBlockedReason(['Curator', 'SupervisedCurator'], pick, 'auth0|supervised')).toBeNull();
+  });
+
+  it('a supervised item without supervisorCreates is still not added directly, even by a supervisor', () => {
+    const review = { ...pick, supervisorCreates: false };
+    expect(addBlockedReason(['Curator', 'Supervisor'], review, 'auth0|me')).toMatch(/send it for review/);
+  });
+
+  it('Add all high-confidence leaves supervised picks out (the server skips them), and says so only to who could add them', () => {
+    expect(highConfidenceCandidates([pick])).toEqual([]);
+    expect(supervisedPicksLeftOutOfBulk(['Curator', 'Admin'], [pick])).toBe(1);
+    expect(supervisedPicksLeftOutOfBulk(['Curator'], [pick])).toBe(0);
   });
 });
