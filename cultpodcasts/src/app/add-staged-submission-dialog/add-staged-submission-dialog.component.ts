@@ -9,10 +9,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApplePodcastsSvgComponent } from '../apple-podcasts-svg/apple-podcasts-svg.component';
+import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { bindTabBusy } from '../bind-tab-busy';
+import { addBlockedReason as permissionBlockedReason } from '../pending-submissions.util';
 import { serviceDescriptor } from '../service-catalog';
 import { SubmitSeriesResolveService } from '../submit-series-resolve.service';
 import type {
@@ -147,11 +150,23 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
   private readonly titleValue = signal('');
   private readonly newNameValue = signal('');
 
+  private readonly auth = inject(AuthServiceWrapper);
+  private readonly roles = toSignal(this.auth.roles, { initialValue: [] as string[] });
+  /** Why this user may not add the item at all: the same rule as the pending row (#953). */
+  readonly notPermittedReason = computed(() => {
+    const item = this.item();
+    return item ? permissionBlockedReason(this.roles(), item, this.auth.userSubject()) : null;
+  });
+
   /** Why Add cannot be pressed yet, or null. */
   readonly blockedReason = computed(() => {
     const item = this.item();
     if (!item || !this.isPending()) {
       return 'This item is not pending.';
+    }
+    const notPermitted = this.notPermittedReason();
+    if (notPermitted) {
+      return notPermitted;
     }
     if (this.isSavingChoices()) {
       return 'Saving your choice.';

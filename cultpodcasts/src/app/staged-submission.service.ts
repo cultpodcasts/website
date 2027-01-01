@@ -10,12 +10,14 @@ import { AUTH_SCOPE } from './auth.interceptor';
 import {
   STAGED_APPROVE_SCOPE,
   STAGED_BULK_SCOPE,
+  STAGED_COMMIT_SCOPE,
   STAGED_DISCARD_SCOPE,
   STAGED_READ_SCOPE
 } from './pending-submissions.util';
 import type {
   StagedBulkItemOutcome,
   StagedItemWithChoices,
+  StagedListItem,
   StagedSubmissionChoices,
   StagedSupervisorOutcome
 } from './staged-submission.interface';
@@ -52,7 +54,7 @@ export class StagedSubmissionService {
     if (state) {
       url.searchParams.set('state', state);
     }
-    return this.http.get<StagedSubmissionDto[]>(url.toString(), { context: this.context(STAGED_READ_SCOPE) });
+    return this.http.get<StagedListItem[]>(url.toString(), { context: this.context(STAGED_READ_SCOPE) });
   }
 
   /**
@@ -70,7 +72,7 @@ export class StagedSubmissionService {
   /** Command: 202 with the commit outcome (`Committed`, `AlreadyCommitted`, `AwaitingSupervisorReview`). */
   commit(id: string, etag: string, request: StagedSubmissionCommitRequest) {
     return this.http.post<StagedSubmissionCommitOutcomeDto>(this.url(id, 'commit'), request, {
-      context: this.context('curate'),
+      context: this.context(STAGED_COMMIT_SCOPE),
       headers: { 'If-Match': etag },
       observe: 'response'
     });
