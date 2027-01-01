@@ -32,6 +32,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { EpisodesApiComponent } from '../episodes-api/episodes-api.component';
 import { ConfirmComponent } from '../confirm/confirm.component';
+import { DiscoveryBanService } from '../discovery-ban.service';
 import {
   promptAmbiguousIdentities,
   promptDiscoveryKinds,
@@ -53,6 +54,7 @@ import {
   canRelease,
   canRetry,
   commentsToMap,
+  describePodcastRemovalError,
   describeSubmissionError,
   describeSuggestionRemovalError,
   failedOutcomes,
@@ -66,6 +68,8 @@ import {
   pickDiff,
   pickState,
   pickStateLabels,
+  removedPodcasts,
+  showsRemovedPodcast,
   submissionStatusLabel
 } from './discovery-supervision';
 
@@ -134,6 +138,7 @@ function holdsReview(d: DiscoverySubmissionDetail, sent: ReviewBody): boolean {
 })
 export class DiscoverySubmissionDetailComponent implements OnInit {
   private readonly service = inject(DiscoverySubmissionsService);
+  private readonly banService = inject(DiscoveryBanService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
@@ -484,7 +489,7 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     };
   }
 
-  /** PUT review; returns the new etag, also kept on `detail` with what was saved. */
+  /** PUT review; returns the new etag, also kept on `detail` with what was saved in case no re-read follows. */
   private async saveReviewInternal(d: DiscoverySubmissionDetail): Promise<string> {
     const saved = this.reviewBody();
     const resp = await this.putReview(d, saved);
@@ -544,23 +549,8 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     }
     try {
       const fresh = await firstValueFrom(this.service.get(d.id));
-      const shown = this.detail() ?? d;
-      if (!this.dirty()) {
-        this.show(fresh);
-        this.watchApplying();
-      } else if (reviewKey(shown) === reviewKey(fresh)) {
-        this.detail.set(fresh);
-      } else {
-        this.detail.set({
-          ...fresh,
-          etag: shown.etag,
-          supervisorAcceptedResultIds: shown.supervisorAcceptedResultIds,
-          reportComment: shown.reportComment,
-          itemComments: shown.itemComments
-        });
-        this.autosaveOff.set(true);
-        message ??= 'Someone else saved this review. Your changes are still on screen but not saved: reload the page to see theirs.';
-      }
+      const conflict = this.rebind(d, fresh);
+      message ??= conflict;
     } catch (e) {
       message ??= describeSubmissionError(e);
     } finally {
@@ -570,6 +560,119 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     if (message) {
       this.error.set(message);
     }
+  }
+
+  /**
+   * Binds a re-read submission without losing unsaved edits. If someone else has saved a review meanwhile the old
+   * etag is kept, so saving over it answers a conflict, and saving by itself is turned off; the returned text says so.
+   */
+  private rebind(before: DiscoverySubmissionDetail, fresh: DiscoverySubmissionDetail): string | null {
+    const shown = this.detail() ?? before;
+    if (!this.dirty()) {
+      this.show(fresh);
+      this.watchApplying();
+    } else if (reviewKey(shown) === reviewKey(fresh)) {
+      this.detail.set(fresh);
+    } else {
+      this.detail.set({
+        ...fresh,
+        etag: shown.etag,
+        supervisorAcceptedResultIds: shown.supervisorAcceptedResultIds,
+        reportComment: shown.reportComment,
+        itemComments: shown.itemComments
+      });
+      this.autosaveOff.set(true);
+      return 'Someone else saved this review. Your changes are still on screen but not saved: reload the page to see theirs.';
+    }
+    return null;
+  }
+
+  /**
+   * "Remove podcast" on a card (command, empty 202): re-GET the submission, untick every card of the removed
+   * podcast and keep that with the usual review save.
+   */
+  async removePodcast(card: DiscoveryResult): Promise<void> {
+    if (!this.detail() || !this.editable()) return;
+    if (this.busy()) {
+      this.snackBar.open('Still saving. Try removing the podcast again in a moment.', 'Ok', { duration: 5000 });
+      return;
+    }
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      // A save on its way changes the etag the removal saves with.
+      if (this.autosaving) await this.autosaving;
+      const d = this.detail()!;
+      try {
+        await this.banService.send(card.id);
+      } catch (e) {
+        this.error.set(describePodcastRemovalError(e));
+        this.snackBar.open(describePodcastRemovalError(e), 'Ok', { duration: 10000 });
+        return;
+      }
+      await this.untickRemoved(d, card);
+    } finally {
+      this.busy.set(false);
+      if (this.dirty()) this.scheduleAutosave();
+    }
+  }
+
+  private async untickRemoved(d: DiscoverySubmissionDetail, card: DiscoveryResult): Promise<void> {
+    let fresh: DiscoverySubmissionDetail;
+    try {
+      fresh = await firstValueFrom(this.service.get(d.id));
+    } catch (e) {
+      this.untickUnread(card, e);
+      return;
+    }
+    const conflict = this.rebind(d, fresh);
+    const results = fresh.reports.flatMap(r => r.results);
+    const removed = removedPodcasts(card, results.find(r => r.id === card.id));
+    const theirs = new Set([card.id, ...results.filter(r => showsRemovedPodcast(r, removed.keys)).map(r => r.id)]);
+    const unticked = this.finalIds().filter(id => theirs.has(id));
+    const name = removed.names.join(', ') || card.showName || 'Podcast';
+    const shown = this.detail();
+    if (!unticked.length || !shown || !this.editable()) {
+      this.error.set(conflict);
+      this.snackBar.open(`${name} removed`, 'Ok', { duration: 5000 });
+      return;
+    }
+    this.finalIds.update(ids => ids.filter(id => !theirs.has(id)));
+    this.dirty.set(true);
+    if (this.autosaveOff()) {
+      // Saving now would replace the other supervisor's review unasked.
+      this.error.set(conflict);
+      this.snackBar.open(`${name} removed. ${unticked.length} pick(s) unticked but not saved.`, 'Ok', { duration: 8000 });
+      if (this.destroyed) this.warnLeftUnsaved();
+      return;
+    }
+    try {
+      await this.saveReviewInternal(shown);
+    } catch (e) {
+      if (e instanceof HttpErrorResponse && e.status === 409) this.autosaveOff.set(true);
+      this.error.set(`The podcast was removed, but the review was not saved. ${describeSubmissionError(e)}`);
+      return;
+    }
+    this.snackBar.open(`${name} removed. ${unticked.length} pick(s) unticked and saved.`, 'Ok', { duration: 8000 });
+    try {
+      this.rebind(shown, await firstValueFrom(this.service.get(d.id)));
+    } catch (e) {
+      this.error.set(`The podcast was removed and the review saved, but the page could not be refreshed. Reload the page. ${describeSubmissionError(e)}`);
+    }
+  }
+
+  /** The removal went through but the re-read failed, so only the card it came from is known to be the podcast's. */
+  private untickUnread(card: DiscoveryResult, error: unknown): void {
+    const ticked = this.editable() && this.finalIds().includes(card.id);
+    if (ticked) {
+      this.finalIds.update(ids => ids.filter(id => id !== card.id));
+      this.dirty.set(true);
+    }
+    const save = this.autosaveOff() ? 'save the draft, then reload the page' : 'it is saved automatically, then reload the page';
+    const next = ticked
+      ? `This card has been unticked but that is not saved yet, and other picks of the podcast may still be ticked: ${save}.`
+      : 'Picks of that podcast may still be ticked: save any changes, then reload the page.';
+    this.error.set(`The podcast was removed, but the submission could not be re-read. ${next} ${describeSubmissionError(error)}`);
   }
 
   async saveDraft(): Promise<void> {

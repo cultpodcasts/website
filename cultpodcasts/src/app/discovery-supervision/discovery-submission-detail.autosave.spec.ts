@@ -6,6 +6,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
+import { DiscoveryBanService } from '../discovery-ban.service';
 import { DiscoveryResult } from '../discovery-result.interface';
 import { DiscoverySubmissionDetailComponent, REVIEW_AUTOSAVE_DELAY_MS } from './discovery-submission-detail.component';
 import { DiscoverySubmissionsService } from './discovery-submissions.service';
@@ -48,6 +49,7 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
   let apply: ReturnType<typeof vi.fn>;
   let removeSubjectSuggestion: ReturnType<typeof vi.fn>;
   let snack: ReturnType<typeof vi.fn>;
+  let ban: ReturnType<typeof vi.fn>;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const flush = async () => {
@@ -86,6 +88,7 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
     apply = vi.fn().mockReturnValue(of({ submissionId: 's1', status: 'Applied', itemOutcomes: [] }));
     removeSubjectSuggestion = vi.fn().mockReturnValue(of(undefined));
     snack = vi.fn();
+    ban = vi.fn().mockResolvedValue(undefined);
     await TestBed.configureTestingModule({
       imports: [DiscoverySubmissionDetailComponent],
       providers: [
@@ -99,6 +102,7 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
           provide: AuthServiceWrapper,
           useValue: { roles: new BehaviorSubject(['Supervisor']), authService: { getAccessTokenSilently: () => of('token') } }
         },
+        { provide: DiscoveryBanService, useValue: { send: ban } },
         { provide: MatDialog, useValue: { open: vi.fn() } },
         { provide: MatSnackBar, useValue: { open: snack } }
       ]
@@ -362,5 +366,94 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
 
     expect(notSavedSnacks()).toBe(1);
     expect(saveReview).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with Remove podcast', () => {
+    const removeB = () => component.removePodcast(result(B));
+    const pickB = () => component.toggle({ id: B, selected: true });
+
+    it('waits for the save on its way, then saves the removal with the new etag', async () => {
+      const first = new Subject<unknown>();
+      saveReview.mockReturnValueOnce(first);
+      pickB();
+      await wait();
+
+      const removing = removeB();
+      await flush();
+      expect(ban).not.toHaveBeenCalled();
+      first.next(store(sent(0)));
+      first.complete();
+      await removing;
+      await wait();
+
+      expect(saveReview).toHaveBeenCalledTimes(2);
+      expect(sent(1)).toMatchObject({ etag: 'e2', acceptedResultIds: [A] });
+      expect(warning()).toBe('');
+    });
+
+    it('unticks but does not save once someone else has changed the submission', async () => {
+      saveReview.mockImplementationOnce(savedBySomeoneElse);
+      pickB();
+      await wait();
+
+      await removeB();
+      await wait();
+
+      expect(saveReview).toHaveBeenCalledTimes(1);
+      expect(el().querySelector('button.apply')?.textContent).toContain('Apply 1');
+      expect(warning()).toContain('Someone else changed this submission');
+      expect(snack.mock.calls.at(-1)?.[0]).toContain('unticked but not saved');
+    });
+
+    it('does not save when the re-read after the ban is the first sight of someone else\u2019s review', async () => {
+      pickB();
+      ban.mockImplementation(async () => {
+        stored = detail({ etag: 'other', supervisorAcceptedResultIds: [] });
+      });
+
+      await removeB();
+      await wait();
+
+      expect(saveReview).not.toHaveBeenCalled();
+      expect(warning()).toContain('Someone else changed this submission');
+    });
+
+    it('saves a change made during a removal that failed', async () => {
+      let refuse!: (error: unknown) => void;
+      ban.mockReturnValue(new Promise<void>((_resolve, reject) => refuse = reject));
+      const removing = removeB();
+      await flush();
+      component.setReportComment('Meanwhile');
+      await wait();
+      expect(saveReview).not.toHaveBeenCalled();
+
+      refuse(new HttpErrorResponse({ status: 500 }));
+      await removing;
+      await wait();
+
+      expect(sent(0)).toMatchObject({ reportComment: 'Meanwhile', acceptedResultIds: [A] });
+    });
+
+    it('saves the untick again by itself when the removal\u2019s save fails', async () => {
+      pickB();
+      saveReview.mockImplementationOnce(() => failWith(500));
+
+      await removeB();
+      await wait();
+
+      expect(saveReview).toHaveBeenCalledTimes(2);
+      expect(sent(1).acceptedResultIds).toEqual([A]);
+    });
+
+    it('stops saving by itself when the removal\u2019s save is refused as a conflict', async () => {
+      pickB();
+      saveReview.mockImplementationOnce(savedBySomeoneElse);
+
+      await removeB();
+      await wait();
+
+      expect(saveReview).toHaveBeenCalledTimes(1);
+      expect(warning()).toContain('Someone else changed this submission');
+    });
   });
 });
