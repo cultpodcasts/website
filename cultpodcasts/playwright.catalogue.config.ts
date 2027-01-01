@@ -25,7 +25,7 @@ export default defineConfig({
 		command: `npx ng serve --host 127.0.0.1 --port ${port} --ssl=false`,
 		url: origin,
 		reuseExistingServer: true,
-		// Cold ng serve (SSR browser+server bundles) measured ~412s on a loaded machine; 180s was the readiness fail.
-		timeout: 600_000
+		// Cold ng serve (SSR browser+server bundles) has measured 606s on a loaded machine.
+		timeout: 900_000
 	}
 });
