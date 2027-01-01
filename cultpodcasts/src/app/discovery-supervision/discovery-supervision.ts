@@ -1,4 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { banFailureMessage } from '../discovery-ban';
+import { DiscoveryPodcast, DiscoveryResult } from '../discovery-result.interface';
 import {
   DiscoverySubmissionDetail,
   DiscoverySubmissionItemComment,
@@ -296,6 +298,49 @@ export function describeSuggestionRemovalError(error: unknown): string {
     return 'The suggestion was not removed: this submission can no longer be changed (it has been applied, is applying or was released).';
   }
   return `Could not remove the suggestion. ${describeSubmissionError(error)}`;
+}
+
+/** Message for a refused "Remove podcast" command; the Worker's error body is JSON read as text. */
+export function describePodcastRemovalError(error: unknown): string {
+  const status = error instanceof HttpErrorResponse ? error.status : 0;
+  if (status === 401 || status === 403) {
+    return 'The podcast was not removed: removing a podcast needs the curate permission.';
+  }
+  const reason = banFailureMessage(error);
+  if (status === 404) {
+    return 'The podcast was not removed: this result is no longer in an open report. Reload the page.';
+  }
+  if (status === 409) {
+    return `The podcast was not removed. ${reason}`;
+  }
+  return reason;
+}
+
+/** The submission read does not fill in podcast ids, so an empty id falls back to the name. */
+function podcastKey(podcast: DiscoveryPodcast): string {
+  return podcast.id && podcast.id !== EMPTY_ID ? podcast.id : podcast.name;
+}
+
+const EMPTY_ID = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * The podcast a "Remove podcast" on one card removed: what its card shows as removed now and did not before
+ * (or everything it shows as removed, when the podcast already was).
+ */
+export function removedPodcasts(
+  before: DiscoveryResult | undefined,
+  after: DiscoveryResult | undefined
+): { keys: Set<string>; names: string[] } {
+  const hidden = (result: DiscoveryResult | undefined) => result?.matchingPodcasts?.filter(p => p.visible === false) ?? [];
+  const known = new Set(hidden(before).map(podcastKey));
+  const now = hidden(after);
+  const fresh = now.filter(p => !known.has(podcastKey(p)));
+  const removed = fresh.length ? fresh : now;
+  return { keys: new Set(removed.map(podcastKey)), names: removed.map(p => p.name) };
+}
+
+export function showsRemovedPodcast(result: DiscoveryResult, keys: ReadonlySet<string>): boolean {
+  return !!result.matchingPodcasts?.some(p => p.visible === false && keys.has(podcastKey(p)));
 }
 
 /**
