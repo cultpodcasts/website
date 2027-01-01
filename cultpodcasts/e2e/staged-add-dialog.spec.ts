@@ -158,6 +158,8 @@ async function openDialog(page: Page, fake: Fake, url = youTubeUrl) {
 test.describe("stage then commit, per kind", () => {
 	test("a news report under a new news organisation (steered), with the owner, claim and auto-indexing notes and no index-all control", async ({ page }) => {
 		const { dialog, sink } = await openDialog(page, { item: stagedItem() });
+		// A full curator sends no header (#958). The real server would then add at once: the fake still answers { staged }
+		// only to open the Add dialog, which these tests are about.
 		expect(sink.submitHeaders?.[SUBMIT_STAGING_HEADER.toLowerCase()]).toBeUndefined();
 		await expect(dialog.locator("#guess-chip")).toContainText("High confidence");
 		await expect(dialog.getByText("The channel publishes news")).toBeVisible();
