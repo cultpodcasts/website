@@ -715,6 +715,11 @@ mat-card .mdc-card__actions:not(.review-actions):not(.curator-card__actions) {
   margin-bottom: 1rem;
 }
 
+// Undoes the hide in index.html once this sheet has loaded (#964). More specific, so order does not matter.
+footer.site-footer {
+  visibility: visible;
+}
+
 // ——— Flix page footer: a quiet strip of legal/social links at the end of
 // content, not a sticky bar. Sits in normal document flow below whatever
 // page is routed in, so it never competes with the docked episode player.

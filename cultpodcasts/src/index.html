@@ -23,6 +23,12 @@
   <meta name="supported-color-schemes" content="dark light">
   <meta name="color-scheme" content="dark light">
 
+  <!--
+    #964: the footer's styles are all in styles.scss, which loads without blocking the first paint, so server-rendered
+    pages painted it unstyled. Hidden here, in the document; styles.scss shows it again once it has loaded.
+  -->
+  <style>.site-footer { visibility: hidden }</style>
+
   <script type="text/javascript">
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       const themeColor = document.querySelector("meta[name=theme-color]");
