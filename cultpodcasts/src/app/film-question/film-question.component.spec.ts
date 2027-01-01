@@ -193,4 +193,17 @@ describe('FilmQuestionComponent', () => {
     await settle();
     expect(element().textContent).not.toContain('Is this a film?');
   });
+  it('business rule: a single result is shown open and ready to accept, several are not (#890)', async () => {
+    const results = () => [...element().querySelectorAll('.film-result')];
+    const add = () => button('Add to this film');
+    await create();
+    expect(results().map(r => r.classList.contains('film-result--open'))).toEqual([true]);
+    expect(add().classList).toContain('mat-mdc-unelevated-button');
+    expect(open).not.toHaveBeenCalled();
+
+    getFilmCandidates.mockReturnValue(found([film('film-1', 'Manic'), film('film-2', 'Manic Two')]));
+    await search('manic');
+    expect(results().map(r => r.classList.contains('film-result--open'))).toEqual([false, false]);
+    expect(add().classList).not.toContain('mat-mdc-unelevated-button');
+  });
 });
