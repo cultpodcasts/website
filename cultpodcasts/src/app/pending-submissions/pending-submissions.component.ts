@@ -32,10 +32,12 @@ import {
   pendingRowActions,
   sourceLabel,
   stateLabel,
+  supervisedPicksLeftOutOfBulk,
   submitterLabel,
   submitterPermissionLabel,
   ukDateTime
 } from '../pending-submissions.util';
+import type { StagedListItem } from '../staged-submission.interface';
 import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
 import { StagedSubmissionService } from '../staged-submission.service';
 import { SignedOutQueueComponent } from '../signed-out-queue/signed-out-queue.component';
@@ -78,7 +80,7 @@ export class PendingSubmissionsComponent implements OnInit {
   protected readonly isLoading = signal(true);
   protected readonly isWorking = signal(false);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly items = signal<StagedSubmissionDto[]>([]);
+  protected readonly items = signal<StagedListItem[]>([]);
   protected readonly rowError = signal<{ id: string; message: string } | null>(null);
   protected readonly panel = signal<RowPanel | null>(null);
   protected readonly bulkRows = signal<BulkOutcomeRow[] | null>(null);
@@ -96,6 +98,7 @@ export class PendingSubmissionsComponent implements OnInit {
   protected readonly showSignedOutQueue = computed(() => canSeeSignedOutQueue(this.roles()));
   protected readonly canBulk = computed(() => canAddAllHighConfidence(this.roles(), this.rows()));
   protected readonly bulkCount = computed(() => highConfidenceCandidates(this.rows()).length);
+  protected readonly leftOutOfBulk = computed(() => supervisedPicksLeftOutOfBulk(this.roles(), this.rows()));
   protected readonly canConfirmReason = computed(() => this.reasonValue().trim().length > 0);
 
   protected readonly guessLabel = guessLabel;
@@ -104,7 +107,7 @@ export class PendingSubmissionsComponent implements OnInit {
   protected readonly submitterLabel = submitterLabel;
   protected readonly submitterPermissionLabel = submitterPermissionLabel;
   protected readonly ukDateTime = ukDateTime;
-  protected readonly blockedReason = (item: StagedSubmissionDto) =>
+  protected readonly blockedReason = (item: StagedListItem) =>
     addBlockedReason(this.roles(), item, this.auth.userSubject());
   protected readonly actionsFor = (item: StagedSubmissionDto) => pendingRowActions(this.roles(), item);
 

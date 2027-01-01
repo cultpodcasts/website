@@ -15,6 +15,11 @@
     }
   </header>
 
+  @if (leftOutOfBulk() > 0) {
+  <p class="pending-hint" id="bulk-left-out">"Add all high-confidence" does not include supervised picks
+    ({{ leftOutOfBulk() }} high-confidence). Add each with Resume.</p>
+  }
+
   @if (loadError(); as message) {
   <p role="alert" class="pending-error" id="load-error">{{ message }}</p>
   <button matButton="filled" type="button" (click)="load()">Try again</button>
