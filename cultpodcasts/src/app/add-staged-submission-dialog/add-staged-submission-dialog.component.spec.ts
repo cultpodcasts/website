@@ -4,7 +4,8 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { StagedSubmissionService } from '../staged-submission.service';
 import { SubmitSeriesResolveService } from '../submit-series-resolve.service';
 import { stagedIds, submitUrlIds } from '../submit-url-contract';
@@ -50,7 +51,10 @@ describe('AddStagedSubmissionDialogComponent', () => {
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const query = <T extends Element = HTMLElement>(selector: string) => (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
 
+  let roles: BehaviorSubject<string[]>;
+
   beforeEach(() => {
+    roles = new BehaviorSubject(['Curator']);
     dialogRef = { close: vi.fn() };
     service = { get: vi.fn(), commit: vi.fn(), discard: vi.fn() };
     resolve = { probeByName: vi.fn(), probeParentByName: vi.fn() };
@@ -63,9 +67,32 @@ describe('AddStagedSubmissionDialogComponent', () => {
         { provide: MatDialogRef, useValue: dialogRef },
         { provide: StagedSubmissionService, useValue: service },
         { provide: SubmitSeriesResolveService, useValue: resolve },
-        { provide: Router, useValue: router }
+        { provide: Router, useValue: router },
+        { provide: AuthServiceWrapper, useValue: { roles, userSubject: () => 'auth0|viewer' } }
       ]
     });
+  });
+
+  const supervisorPick = () => Object.assign(
+    stagedItem({ source: 'Discovery', submittedBy: { subject: 'auth0|other', permission: 'curate:supervised' } }),
+    { supervisorCreates: true });
+
+  it('a supervisor who curates adds a supervised Discovery pick (supervisorCreates) with an ordinary commit', async () => {
+    roles.next(['Curator', 'Supervisor']);
+    await create(supervisorPick());
+    service.commit.mockReturnValue(of(new HttpResponse({ status: 202, body: { outcome: 'Committed' } })));
+    expect(query('#not-permitted')).toBeNull();
+    expect(query<HTMLButtonElement>('button.add')?.disabled).toBe(false);
+    await component.add();
+    expect(service.commit).toHaveBeenCalled();
+  });
+
+  it('a curator who is not a supervisor cannot add a supervised Discovery pick, and is told who can', async () => {
+    await create(supervisorPick());
+    expect(query('#not-permitted')?.textContent).toContain('a supervisor');
+    expect(query<HTMLButtonElement>('button.add')?.disabled).toBe(true);
+    await component.add();
+    expect(service.commit).not.toHaveBeenCalled();
   });
 
   it('shows the URL, the title and the best-guess chip with its reasons in the header', async () => {

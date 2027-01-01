@@ -191,6 +191,10 @@
     </section>
     }
 
+    @if (notPermittedReason(); as reason) {
+    <p class="error" id="not-permitted">{{ reason }}</p>
+    }
+
     @if (submitError(); as error) {
     <p class="error" role="alert" id="submit-error">{{ error }}</p>
     }

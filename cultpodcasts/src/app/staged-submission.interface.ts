@@ -72,7 +72,15 @@ export interface StagedSubmissionChoices {
   language?: string;
 }
 
-export type StagedItemWithChoices = StagedSubmissionDto & {
+/**
+ * A supervised Discovery pick (RPP #2253): a supervisor or admin with `curate` adds it with an ordinary commit. In
+ * `@cultpodcasts/contracts` from 0.4; the site is still on 0.3.
+ */
+export type StagedSupervisorPick = { supervisorCreates?: boolean | null };
+
+export type StagedListItem = StagedSubmissionDto & StagedSupervisorPick;
+
+export type StagedItemWithChoices = StagedListItem & {
   submitterNotes?: StagedSubmitterNotes | null;
   choices?: StagedSubmissionChoices | null;
 };
