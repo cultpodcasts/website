@@ -21,7 +21,12 @@ import {
   DiscoverySubmissionCreateDecisions,
   DiscoverySubmissionsService
 } from './discovery-submissions.service';
-import { DiscoverySubmissionDetail, DiscoverySubmissionItemOutcome, DiscoverySubmissionStatus } from './discovery-supervision.models';
+import {
+  DiscoverySubmissionDetail,
+  DiscoverySubmissionItemOutcome,
+  DiscoverySubmissionReviewRequest,
+  DiscoverySubmissionStatus
+} from './discovery-supervision.models';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSelectModule } from '@angular/material/select';
 import { MatExpansionModule } from '@angular/material/expansion';
@@ -81,6 +86,11 @@ export interface ReviewRow {
 /** Picks and comments are saved this long after the last change (#937). */
 export const REVIEW_AUTOSAVE_DELAY_MS = 1_000;
 
+const AUTOSAVE_OFF_WARNING = 'Someone else changed this submission, so your changes are not saved automatically: reload the page to see theirs, or use Save draft to replace theirs with yours.';
+const LEFT_UNSAVED_WARNING = 'Your last changes to the submission review were not saved. Open the submission to check them.';
+
+type ReviewBody = Pick<DiscoverySubmissionReviewRequest, 'reportComment' | 'itemComments' | 'acceptedResultIds'>;
+
 /** The fields a saved review changes, in a comparable form. */
 function reviewKey(d: DiscoverySubmissionDetail): string {
   return JSON.stringify([
@@ -88,6 +98,16 @@ function reviewKey(d: DiscoverySubmissionDetail): string {
     d.reportComment ?? '',
     Object.entries(commentsToMap(d.itemComments)).sort(([a], [b]) => a.localeCompare(b))
   ]);
+}
+
+/** Whether the submission holds exactly the review that was sent. */
+function holdsReview(d: DiscoverySubmissionDetail, sent: ReviewBody): boolean {
+  return reviewKey(d) === reviewKey({
+    ...d,
+    supervisorAcceptedResultIds: sent.acceptedResultIds,
+    reportComment: sent.reportComment,
+    itemComments: sent.itemComments ?? []
+  });
 }
 
 /**
@@ -125,6 +145,8 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
+      // Saving by itself is off, and leaving inside the app does not ask: say what is being lost.
+      if (this.autosaveOff() && this.dirty()) this.warnLeftUnsaved();
       this.autosaveNow();
     });
     bindTabBusy(this.tabIndeterminate);
@@ -147,8 +169,14 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   protected readonly autosaveError = signal<string | null>(null);
   private autosaveTimer: ReturnType<typeof setTimeout> | undefined;
   private autosaving: Promise<void> | null = null;
-  /** Set when someone else has saved a review: saving by itself would overwrite theirs. */
-  private autosaveOff = false;
+  /**
+   * Set when someone else has saved a review: saving by itself would overwrite theirs. It stays set until the
+   * supervisor's own save succeeds or the edits are dropped.
+   */
+  private readonly autosaveOff = signal(false);
+  protected readonly autosaveWarning = computed(() => this.autosaveOff() ? AUTOSAVE_OFF_WARNING : this.autosaveError());
+  /** A review sent without an answer: the server may or may not hold it. */
+  private unanswered: ReviewBody | null = null;
   /** Supervisors mostly deselect the submitter's picks, so open on those; All results is for adding misses. */
   protected readonly filter = signal<'all' | 'picked'>('picked');
   protected readonly reportCommentOpen = signal(false);
@@ -287,7 +315,8 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
       Object.entries(comments).filter(([, text]) => !!text.trim()).map(([id]) => id));
     this.abandonIds.set([]);
     this.dirty.set(false);
-    this.autosaveOff = false;
+    this.autosaveOff.set(false);
+    this.unanswered = null;
     this.autosaveError.set(null);
   }
 
@@ -395,7 +424,7 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   private autosaveNow(): void {
     clearTimeout(this.autosaveTimer);
     const d = this.detail();
-    if (!d || !this.dirty() || !this.editable() || this.autosaveOff || this.autosaving
+    if (!d || !this.dirty() || !this.editable() || this.autosaveOff() || this.autosaving
       || this.busy() || this.removingSuggestionIds().length) {
       return;
     }
@@ -418,12 +447,18 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
       this.autosaveError.set(null);
       return true;
     } catch (e) {
-      this.autosaveOff = e instanceof HttpErrorResponse && e.status === 409;
-      this.autosaveError.set(this.autosaveOff
-        ? 'Someone else changed this submission, so your changes are not saved: reload the page to see theirs.'
-        : `Your latest changes are not saved yet. ${describeSubmissionError(e)}`);
+      if (e instanceof HttpErrorResponse && e.status === 409) {
+        this.autosaveOff.set(true);
+      } else {
+        this.autosaveError.set(`Your latest changes are not saved yet. ${describeSubmissionError(e)}`);
+      }
+      if (this.destroyed) this.warnLeftUnsaved();
       return false;
     }
+  }
+
+  private warnLeftUnsaved(): void {
+    this.snackBar.open(LEFT_UNSAVED_WARNING, 'Ok');
   }
 
   /** A hidden tab may be closed or reloaded without another chance to save. */
@@ -452,7 +487,10 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   /** PUT review; returns the new etag, also kept on `detail` with what was saved. */
   private async saveReviewInternal(d: DiscoverySubmissionDetail): Promise<string> {
     const saved = this.reviewBody();
-    const resp = await firstValueFrom(this.service.saveReview(d.id, { etag: d.etag, ...saved }));
+    const resp = await this.putReview(d, saved);
+    this.unanswered = null;
+    this.autosaveOff.set(false);
+    this.autosaveError.set(null);
     const etag = resp.etag ?? d.etag;
     this.detail.update(x => x && {
       ...x,
@@ -463,6 +501,27 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     });
     this.dirty.set(JSON.stringify(this.reviewBody()) !== JSON.stringify(saved));
     return etag;
+  }
+
+  /**
+   * A save whose response was lost may have been applied, so the next one is refused for its old etag. When the
+   * submission holds just what was sent, that was our own save: send again with its etag.
+   */
+  private async putReview(d: DiscoverySubmissionDetail, saved: ReviewBody) {
+    try {
+      return await firstValueFrom(this.service.saveReview(d.id, { etag: d.etag, ...saved }));
+    } catch (e) {
+      const sent = this.unanswered;
+      if (sent && e instanceof HttpErrorResponse && e.status === 409) {
+        const fresh = await firstValueFrom(this.service.get(d.id));
+        if (holdsReview(fresh, sent)) {
+          return await firstValueFrom(this.service.saveReview(d.id, { etag: fresh.etag, ...saved }));
+        }
+      } else if (isApplyTransportError(e)) {
+        this.unanswered = saved;
+      }
+      throw e;
+    }
   }
 
   /**
@@ -499,7 +558,7 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
           reportComment: shown.reportComment,
           itemComments: shown.itemComments
         });
-        this.autosaveOff = true;
+        this.autosaveOff.set(true);
         message ??= 'Someone else saved this review. Your changes are still on screen but not saved: reload the page to see theirs.';
       }
     } catch (e) {
@@ -741,6 +800,8 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     }
     const keepEdits = message !== null || transport ? this.snapshotEdits() : null;
     const savedBefore = reviewKey(this.detail()!);
+    const wasOff = this.autosaveOff();
+    const sent = this.unanswered;
     await this.load();
     const after = this.detail();
     if (after?.status === 'Applying') {
@@ -764,7 +825,8 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
       this.openCommentIds.set(keepEdits.openCommentIds);
       this.dirty.set(keepEdits.dirty);
       // The saved review is no longer the one these edits were made on: leave saving to the supervisor.
-      this.autosaveOff = !!after && reviewKey(after) !== savedBefore;
+      const theirs = !!after && reviewKey(after) !== savedBefore && !(sent && holdsReview(after, sent));
+      this.autosaveOff.set(wasOff || theirs);
     }
     if (message) {
       this.error.set(message);

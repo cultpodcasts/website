@@ -46,6 +46,8 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
   let get: ReturnType<typeof vi.fn>;
   let saveReview: ReturnType<typeof vi.fn>;
   let apply: ReturnType<typeof vi.fn>;
+  let removeSubjectSuggestion: ReturnType<typeof vi.fn>;
+  let snack: ReturnType<typeof vi.fn>;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const flush = async () => {
@@ -82,6 +84,8 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
     get = vi.fn().mockImplementation(() => of(stored));
     saveReview = vi.fn().mockImplementation((_id: string, body: DiscoverySubmissionReviewRequest) => of(store(body)));
     apply = vi.fn().mockReturnValue(of({ submissionId: 's1', status: 'Applied', itemOutcomes: [] }));
+    removeSubjectSuggestion = vi.fn().mockReturnValue(of(undefined));
+    snack = vi.fn();
     await TestBed.configureTestingModule({
       imports: [DiscoverySubmissionDetailComponent],
       providers: [
@@ -90,13 +94,13 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
         provideHttpClient(),
         { provide: PLATFORM_ID, useValue: 'browser' },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 's1' }), data: {} } } },
-        { provide: DiscoverySubmissionsService, useValue: { get, saveReview, apply } },
+        { provide: DiscoverySubmissionsService, useValue: { get, saveReview, apply, removeSubjectSuggestion } },
         {
           provide: AuthServiceWrapper,
           useValue: { roles: new BehaviorSubject(['Supervisor']), authService: { getAccessTokenSilently: () => of('token') } }
         },
         { provide: MatDialog, useValue: { open: vi.fn() } },
-        { provide: MatSnackBar, useValue: { open: vi.fn() } }
+        { provide: MatSnackBar, useValue: { open: snack } }
       ]
     }).compileComponents();
     await openPage();
@@ -218,6 +222,145 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
     await flush();
     await wait();
 
+    expect(saveReview).toHaveBeenCalledTimes(1);
+  });
+
+  const failWith = (status: number) => throwError(() => new HttpErrorResponse({ status }));
+  const savedBySomeoneElse = () => {
+    stored = detail({ etag: 'other', supervisorAcceptedResultIds: [] });
+    return failWith(409);
+  };
+  const warning = () => el().querySelector('.autosave-error')?.textContent ?? '';
+  const notSavedSnacks = () => snack.mock.calls.filter(c => String(c[0]).includes('were not saved')).length;
+
+  it('stays off, with its warning, through two failed commands after a conflict', async () => {
+    component.toggle({ id: B, selected: true });
+    saveReview.mockImplementationOnce(savedBySomeoneElse).mockImplementationOnce(() => failWith(500));
+
+    await component.saveDraft();
+    await flush();
+    await component.saveDraft();
+    await flush();
+    component.setReportComment('More');
+    await wait();
+
+    expect(saveReview).toHaveBeenCalledTimes(2);
+    expect(warning()).toContain('Someone else changed this submission');
+  });
+
+  it('saves by itself again once the supervisor\u2019s own save succeeds after a conflict', async () => {
+    component.toggle({ id: B, selected: true });
+    saveReview.mockImplementationOnce(savedBySomeoneElse);
+    await wait();
+    // The first Save draft still has the old etag; the page then re-reads theirs.
+    saveReview.mockImplementationOnce(() => failWith(409));
+    await component.saveDraft();
+    await flush();
+    await component.saveDraft();
+    await flush();
+    expect(warning()).toBe('');
+
+    component.setReportComment('After');
+    await wait();
+
+    expect(saveReview).toHaveBeenCalledTimes(4);
+    expect(sent(3).reportComment).toBe('After');
+  });
+
+  it('carries on after a save whose response was lost, without blaming someone else', async () => {
+    saveReview.mockImplementationOnce((_id: string, body: DiscoverySubmissionReviewRequest) => {
+      store(body);
+      return failWith(0);
+    });
+    component.toggle({ id: B, selected: true });
+    await wait();
+    saveReview.mockImplementationOnce(() => failWith(409));
+
+    component.setReportComment('More');
+    await wait();
+
+    expect(sent(2)).toMatchObject({ etag: 'e2', reportComment: 'More' });
+    expect(stored.reportComment).toBe('More');
+    expect(warning()).toBe('');
+  });
+
+  it('stops when a save without an answer is followed by someone else\u2019s review', async () => {
+    saveReview.mockImplementationOnce(() => failWith(0)).mockImplementationOnce(savedBySomeoneElse);
+    component.toggle({ id: B, selected: true });
+    await wait();
+    component.setReportComment('More');
+    await wait();
+
+    expect(saveReview).toHaveBeenCalledTimes(2);
+    expect(warning()).toContain('Someone else changed this submission');
+  });
+
+  it('keeps saving by itself after a Save draft whose response was lost', async () => {
+    component.toggle({ id: B, selected: true });
+    saveReview.mockImplementationOnce((_id: string, body: DiscoverySubmissionReviewRequest) => {
+      store(body);
+      return failWith(0);
+    });
+
+    await component.saveDraft();
+    await flush();
+    component.setReportComment('More');
+    await wait();
+
+    expect(warning()).toBe('');
+    expect(stored.reportComment).toBe('More');
+  });
+
+  it('saves when the tab is hidden', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    component.toggle({ id: B, selected: true });
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flush();
+    visibility.mockRestore();
+
+    expect(saveReview).toHaveBeenCalledTimes(1);
+    expect(sent(0).acceptedResultIds).toEqual([A, B]);
+  });
+
+  it('removes a suggestion only after the save on its way, and saves a change made meanwhile', async () => {
+    const first = new Subject<unknown>();
+    saveReview.mockReturnValueOnce(first);
+    component.toggle({ id: B, selected: true });
+    await wait();
+
+    const removing = component.removeSuggestion(B, 'sug1');
+    component.setReportComment('Meanwhile');
+    await wait();
+    expect(removeSubjectSuggestion).not.toHaveBeenCalled();
+    expect(saveReview).toHaveBeenCalledTimes(1);
+    first.next(store(sent(0)));
+    first.complete();
+    await removing;
+    await wait();
+
+    expect(removeSubjectSuggestion).toHaveBeenCalledWith('s1', 'sug1');
+    expect(sent(1)).toMatchObject({ etag: 'e2', reportComment: 'Meanwhile' });
+  });
+
+  it('says so when the save made on leaving the page fails', async () => {
+    saveReview.mockReturnValue(failWith(500));
+    component.toggle({ id: B, selected: true });
+    fixture.destroy();
+    await flush();
+
+    expect(notSavedSnacks()).toBe(1);
+  });
+
+  it('says so when the page is left while saving by itself is off', async () => {
+    saveReview.mockReturnValue(failWith(409));
+    component.toggle({ id: B, selected: true });
+    await wait();
+    expect(notSavedSnacks()).toBe(0);
+
+    fixture.destroy();
+
+    expect(notSavedSnacks()).toBe(1);
     expect(saveReview).toHaveBeenCalledTimes(1);
   });
 });
