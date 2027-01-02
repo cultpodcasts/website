@@ -948,12 +948,12 @@ describe('HomepageHeroComponent', () => {
       expect(component['descExpanded']()).toBe(true);
     });
 
-    it('keeps the title look in the Sass contract: inherited colour, no underline until hover / focus', () => {
+    it('keeps the title look in the Sass contract: inherited colour, underlined on keyboard focus, not on hover', () => {
       const css = compileString(heroSass, { syntax: 'indented' }).css;
       const rule = css.match(/\.billboard__title-link\s*\{([^}]*)\}/)?.[1] ?? '';
       expect(rule).toContain('color: inherit');
       expect(rule).toContain('text-decoration: none');
-      expect(css).toMatch(/\.billboard__title-link:hover\s*\{[^}]*text-decoration: underline/);
+      expect(css).not.toMatch(/\.billboard__title-link:hover/);
       expect(css).toMatch(/\.billboard__title-link:focus-visible\s*\{[^}]*text-decoration: underline/);
     });
   });
