@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, PLATFORM_ID } from '@angular/core';
+import { provideZonelessChangeDetection, PLATFORM_ID, signal, WritableSignal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -9,6 +9,8 @@ import { of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { DiscoveryBanService } from '../discovery-ban.service';
+import { DiscoveryCurationSessionSnapshot } from '../discovery-curation-session.interface';
+import { DiscoveryCurationSessionService } from '../discovery-curation-session.service';
 import { DiscoveryResult } from '../discovery-result.interface';
 import { SiteService } from '../site.service';
 import { DiscoverySubmissionsService } from '../discovery-supervision/discovery-submissions.service';
@@ -133,12 +135,19 @@ describe('DiscoveryApiComponent channel ban', () => {
     const other = card({
       id: otherId, showName: 'Harbour Hour', episodeName: 'Harbour edition', youTubeChannelId: 'UCotherchannel0000000001'
     });
+    /** The re-read production gets: the removed channel's cards are still listed, their podcast no longer visible. */
+    const stillListed = [removedCard, sameChannel].map(item => ({
+      ...item,
+      matchingPodcasts: [{ id: podcast.id, name: podcast.name, visible: false, visibleEpisodes: 0 }]
+    }));
+    let snapshot: WritableSignal<DiscoveryCurationSessionSnapshot | null>;
     let ban: ReturnType<typeof vi.fn>;
     let snack: ReturnType<typeof vi.fn>;
 
     async function render() {
       ban = vi.fn();
       snack = vi.fn();
+      snapshot = signal(null);
       await TestBed.configureTestingModule({
         imports: [DiscoveryApiComponent],
         providers: [
@@ -149,7 +158,11 @@ describe('DiscoveryApiComponent channel ban', () => {
           { provide: PLATFORM_ID, useValue: 'server' },
           {
             provide: AuthServiceWrapper,
-            useValue: { roles: of([]), authService: { getAccessTokenSilently: () => of('token') } }
+            useValue: { roles: of(['Curator']), authService: { getAccessTokenSilently: () => of('token') } }
+          },
+          {
+            provide: DiscoveryCurationSessionService,
+            useValue: { snapshot, disconnect: vi.fn(), setVote: vi.fn().mockResolvedValue(undefined) }
           },
           { provide: MatDialog, useValue: { open: vi.fn() } },
           { provide: MatSnackBar, useValue: { open: snack } },
@@ -169,7 +182,10 @@ describe('DiscoveryApiComponent channel ban', () => {
       return { fixture, component, cardOf };
     }
 
-    it('fades the removed channel\'s cards where they are, without rebuilding the list', async () => {
+    it.each([
+      ['still listed', [...stillListed, other]],
+      ['no longer listed', [other]]
+    ])('fades the removed channel\'s cards where they are, %s by the server, without rebuilding the list', async (_, results) => {
       const { fixture, component, cardOf } = await render();
       const before = [visibleId, otherId, hiddenId].map(cardOf);
       let answer!: (value: unknown) => void;
@@ -183,8 +199,7 @@ describe('DiscoveryApiComponent channel ban', () => {
       expect(cardOf(visibleId)).toBe(before[0]);
       expect(cardOf(visibleId).classList).not.toContain('removed');
 
-      // The server no longer lists the removed channel.
-      answer({ podcast, discovery: { ids: ['doc-1'], hiddenCount: 0, results: [other] } });
+      answer({ podcast, discovery: { ids: ['doc-1'], hiddenCount: 0, results } });
       await removing;
       await fixture.whenStable();
 
@@ -197,6 +212,35 @@ describe('DiscoveryApiComponent channel ban', () => {
       expect(component.visibleResults().map(x => x.id)).toEqual([otherId]);
 
       cardOf(visibleId).click();
+      expect(component.selectedIds()).toEqual([otherId]);
+    });
+
+    it('cannot select a removed card through its footer, which asks nothing', async () => {
+      const { fixture, component, cardOf } = await render();
+      component.displaySave.set(true);
+      await fixture.whenStable();
+      const footerOf = (id: string) => cardOf(id).parentElement!.querySelector('[card-footer]');
+      expect(footerOf(visibleId)).not.toBeNull();
+      ban.mockResolvedValue({ podcast, discovery: { ids: ['doc-1'], hiddenCount: 0, results: [...stillListed, other] } });
+
+      await component.removePodcast(removedCard);
+      await fixture.whenStable();
+
+      expect(footerOf(visibleId)).toBeNull();
+      expect(footerOf(otherId)).not.toBeNull();
+    });
+
+    it('does not tick a removed card again from its vote in the shared session', async () => {
+      const { fixture, component } = await render();
+      ban.mockResolvedValue({ podcast, discovery: { ids: ['doc-1'], hiddenCount: 0, results: [...stillListed, other] } });
+      await component.removePodcast(removedCard);
+
+      snapshot.set({
+        includedDocumentIds: ['doc-1'], pendingDocumentIds: [], selectedResultIds: [visibleId, otherId],
+        votesByResultId: {}, presence: {}, rev: 5, updatedAt: new Date('2026-10-01T10:00:00Z')
+      });
+      await fixture.whenStable();
+
       expect(component.selectedIds()).toEqual([otherId]);
     });
 

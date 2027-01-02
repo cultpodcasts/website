@@ -168,7 +168,8 @@ export class DiscoveryApiComponent implements AfterViewInit {
       if (snap.rev <= this.lastAppliedSessionRev) {
         return;
       }
-      const known = new Set(results.map(r => r.id));
+      // A removed channel's votes are still in the shared session; its cards can no longer be unticked.
+      const known = new Set(results.filter(r => !this.matchesBanned(r)).map(r => r.id));
       const next = snap.selectedResultIds.filter(id => known.has(id));
       if (sameIdSet(this.selectedIds(), next)) {
         this.lastAppliedSessionRev = snap.rev;
@@ -583,7 +584,12 @@ export class DiscoveryApiComponent implements AfterViewInit {
     const results = this.results() ?? [];
     this.selectedIds.update(ids => ids.filter(id => {
       const result = results.find(item => item.id === id);
-      return !result || !this.matchesBanned(result);
+      if (!result || !this.matchesBanned(result)) {
+        return true;
+      }
+      // A vote still in flight for it would never be acknowledged, and would hold off every later snapshot.
+      this.pendingVoteIds.delete(id);
+      return false;
     }));
   }
 

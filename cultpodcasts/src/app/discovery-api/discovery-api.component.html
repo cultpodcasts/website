@@ -107,7 +107,8 @@
       @if (isSupervisedCurator() && displaySave()) {
       <app-discovery-suggestion-drafts [resultId]="result.id" />
       }
-      @if (displaySave() && canAskFilms()) {
+      <!-- The footer is outside the card, so a removed card's fade and inert do not cover it: ask nothing there. -->
+      @if (displaySave() && canAskFilms() && !removedInPlace().has(result.id)) {
       <div card-footer>
         @defer (on viewport) {
         <app-discovery-film-question [result]="result" [choice]="filmChoices()[result.id]"
