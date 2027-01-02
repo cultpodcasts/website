@@ -11,7 +11,7 @@
     <h2>News report not found.</h2>
     @if (parentHub(); as hub) {
     <div id="cta-button">
-      <a mat-flat-button color="primary" [routerLink]="hub">Try the page</a>
+      <a mat-flat-button color="primary" [routerLink]="hub">Go to {{ displayCatalogName(hub[hub.length - 1]) }}</a>
     </div>
     }
   </section>
