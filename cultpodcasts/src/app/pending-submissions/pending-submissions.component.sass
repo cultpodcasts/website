@@ -40,8 +40,41 @@
   background: var(--mat-sys-surface-container-low, rgba(127,127,127,.06))
   border: 1px solid var(--mat-sys-outline-variant, rgba(127,127,127,.25))
 
+.pending-row__thumb
+  flex: 0 0 112px
+  height: 63px
+  display: flex
+  align-items: center
+  justify-content: center
+  border-radius: 6px
+  background: var(--mat-sys-surface-container-high, rgba(127,127,127,.12))
+  color: var(--mat-sys-on-surface-variant, inherit)
+  overflow: hidden
+  img
+    width: 112px
+    height: 63px
+    object-fit: cover
+
+.pending-row__details, .pending-row__links
+  display: flex
+  flex-wrap: wrap
+  gap: 2px 12px
+  font-size: 13px
+
+.pending-row__reasons, .pending-row__choices
+  font-size: 13px
+  color: var(--mat-sys-on-surface-variant, inherit)
+
+.pending-row__description
+  font-size: 14px
+  white-space: pre-line
+  overflow-wrap: anywhere
+
+.parent-name
+  font-weight: 500
+
 .pending-row__body
-  flex: 1 1 320px
+  flex: 1 1 220px
   min-width: 0
   p
     margin: 2px 0

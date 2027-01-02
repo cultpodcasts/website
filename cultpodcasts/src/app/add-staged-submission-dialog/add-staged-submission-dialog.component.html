@@ -7,8 +7,8 @@
     <p class="error" role="alert" id="load-error">{{ error }}</p>
     } @else if (item(); as staged) {
     <header class="staged-header">
-        @if (staged.scraped.image) {
-        <img class="staged-image" [src]="staged.scraped.image" alt="" width="64" height="64">
+        @if (image(); as src) {
+        <img class="staged-image" [src]="src" alt="" width="64" height="64" referrerpolicy="no-referrer">
         }
         <div class="staged-header-text">
             <p class="staged-title">{{ staged.scraped.title || staged.submittedUrl }}</p>
@@ -22,6 +22,18 @@
                 }
                 <a [href]="staged.submittedUrl" target="_blank" rel="noopener noreferrer">{{ staged.submittedUrl }}</a>
             </p>
+            @if (facts().length) {
+            <p class="staged-facts">
+                @for (fact of facts(); track fact) {<span>{{ fact }}</span>}
+            </p>
+            }
+            @if (links().length) {
+            <p class="staged-links">
+                @for (link of links(); track link.url) {
+                <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>
+                }
+            </p>
+            }
             @if (preselection(); as guess) {
             <p class="staged-guess">
                 <span class="chip" [class.chip-low]="guess.showLowChip" id="guess-chip"
@@ -120,12 +132,12 @@
         </mat-form-field>
     </section>
 
-    @if (kind() === 'Episode') {
-    @if (staged.submitterNotes || hasSavedChoices()) {
+    @if (staged.submitterNotes || (kind() === 'Episode' && hasSavedChoices())) {
     <app-staged-submitter-choices [notes]="staged.submitterNotes" [choices]="staged.choices"
-        [disabled]="isSavingChoices() || isSending()" (choicesChange)="saveChoices($event)" />
+        [canApply]="kind() === 'Episode'" [disabled]="isSavingChoices() || isSending()"
+        (choicesChange)="saveChoices($event)" />
     }
-    } @else if (hasSavedChoices()) {
+    @if (kind() !== 'Episode' && hasSavedChoices()) {
     <section class="group" id="choices-other-kind">
         <p class="note">Your saved choices apply only to a podcast episode.</p>
         <button type="button" matButton="tonal" (click)="saveChoices({})"
