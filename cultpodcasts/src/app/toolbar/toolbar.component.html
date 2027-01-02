@@ -94,6 +94,10 @@
         </a>
       </mat-menu>
       <mat-menu #profileAdmin="matMenu">
+        <a [routerLink]="['/pending']" mat-menu-item class="menu-pending">
+          <mat-icon class="material-symbols-outlined">inbox</mat-icon>
+          <span>Pending submissions</span>
+        </a>
         <a (click)="runSearchIndexer()" mat-menu-item>
           <mat-icon class="material-symbols-outlined">find_replace</mat-icon>
           <span>Run Search Indexer</span>
@@ -225,6 +229,10 @@
       </a>
     </mat-menu>
     <mat-menu #moreAdmin="matMenu">
+      <a [routerLink]="['/pending']" mat-menu-item class="menu-pending">
+        <mat-icon class="material-symbols-outlined">inbox</mat-icon>
+        <span>Pending submissions</span>
+      </a>
       <a (click)="runSearchIndexer()" mat-menu-item>
         <mat-icon class="material-symbols-outlined">find_replace</mat-icon>
         <span>Run Search Indexer</span>
