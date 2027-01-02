@@ -460,6 +460,22 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
       expect(notSavedSnacks()).toBe(1);
     });
 
+    it('says so when the page is left during a removal whose re-read finds another review, with nothing to untick', async () => {
+      component.setReportComment('Unsaved');
+      let banned!: () => void;
+      ban.mockReturnValue(new Promise<void>(resolve => banned = resolve));
+      const removing = removeB();
+      await flush();
+
+      fixture.destroy();
+      stored = detail({ etag: 'other', supervisorAcceptedResultIds: [] });
+      banned();
+      await removing;
+
+      expect(notSavedSnacks()).toBe(1);
+      expect(saveReview).not.toHaveBeenCalled();
+    });
+
     it('does not blame someone else for our own save whose response was lost', async () => {
       saveReview.mockImplementationOnce((_id: string, body: DiscoverySubmissionReviewRequest) => {
         store(body);

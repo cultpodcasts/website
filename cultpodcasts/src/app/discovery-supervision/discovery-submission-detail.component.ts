@@ -93,12 +93,12 @@ export const REVIEW_AUTOSAVE_DELAY_MS = 1_000;
 const AUTOSAVE_OFF_WARNING = 'Someone else changed this submission, so your changes are not saved automatically: reload the page to see theirs, or use Save draft to replace theirs with yours.';
 const LEFT_UNSAVED_WARNING = 'Your last changes to the submission review were not saved. Open the submission to check them.';
 
-type ReviewBody = Pick<DiscoverySubmissionReviewRequest, 'reportComment' | 'itemComments' | 'acceptedResultIds'>;
-
-/** The fields a saved review changes, in a comparable form. */
 /** Shown when a removal's own save fails; cleared once the review does save. */
 const REMOVED_NOT_SAVED = 'The podcast was removed, but the review was not saved.';
 
+type ReviewBody = Pick<DiscoverySubmissionReviewRequest, 'reportComment' | 'itemComments' | 'acceptedResultIds'>;
+
+/** The fields a saved review changes, in a comparable form. */
 function reviewKey(d: DiscoverySubmissionDetail): string {
   return JSON.stringify([
     initialFinalIds(d).sort(),
@@ -587,6 +587,8 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
         itemComments: shown.itemComments
       });
       this.autosaveOff.set(true);
+      // Nobody is left to read the returned text.
+      if (this.destroyed) this.warnLeftUnsaved();
       return 'Someone else saved this review. Your changes are still on screen but not saved: reload the page to see theirs.';
     }
     return null;
@@ -648,7 +650,6 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
       // Saving now would replace the other supervisor's review unasked.
       this.error.set(conflict);
       this.snackBar.open(`${name} removed. ${unticked.length} pick(s) unticked but not saved.`, 'Ok', { duration: 8000 });
-      if (this.destroyed) this.warnLeftUnsaved();
       return;
     }
     try {
