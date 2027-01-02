@@ -57,6 +57,17 @@ test.describe("pending list", () => {
 		await expect(page).toHaveURL(/\/pending$/);
 		await expect(rows(page)).toHaveCount(1);
 	});
+
+	test("an Admin reaches the page from the Admin menu", async ({ page }) => {
+		await signIn(page, ["Admin"]);
+		await fakeApi(page, { lists: [[stagedItem()]] });
+		await page.goto("/content/privacy-policy");
+		await page.locator("#avatar").click();
+		await page.getByRole("menuitem", { name: "Admin" }).click();
+		await page.getByRole("menuitem", { name: "Pending submissions" }).click();
+		await expect(page).toHaveURL(/\/pending$/);
+		await expect(rows(page)).toHaveCount(1);
+	});
 });
 
 test.describe("resume and discard", () => {

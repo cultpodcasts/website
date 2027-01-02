@@ -31,11 +31,13 @@ describe('Toolbar pending-submissions entry (#757)', () => {
     expect(await topLevel(['Curator'])).toBe(false);
     expect(await topLevel(['Curator', 'Admin'])).toBe(false);
   });
+  it('an Admin finds it in the Admin menu, so there is no second top-level entry', async () => {
+    expect(await topLevel(['Admin'])).toBe(false);
+  });
   it('a Submitter, a supervised curator and a supervisor each get a top-level entry', async () => {
     expect(await topLevel(['Submitter'])).toBe(true);
     expect(await topLevel(['SupervisedCurator'])).toBe(true);
     expect(await topLevel(['Supervisor'])).toBe(true);
-    expect(await topLevel(['Admin'])).toBe(true);
   });
   it('a reader with no staged-submission role gets none', async () => {
     expect(await topLevel([])).toBe(false);
