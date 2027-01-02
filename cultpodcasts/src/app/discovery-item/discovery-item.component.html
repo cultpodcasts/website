@@ -1,7 +1,8 @@
 @let dur = duration();
 @let score = scoreDisplay();
 @let item = result();
-<mat-card class="result curator-card" [class.selected]="selected() && !errored()" [class.error]="errored()"
+<mat-card class="result curator-card" [class.selected]="selected() && !errored() && !removed()" [class.error]="errored()"
+    [class.removed]="removed()" [attr.inert]="removed() ? '' : null"
     [class.auto-hidden]="item.autoHidden"
     (click)="handleResult($event, item)" attr.data-id="{{item.id}}"
     [appHide]="resultsFilter()==='errored' && !errored()"
@@ -29,7 +30,7 @@
                     </span>
                     }
                     <button mat-icon-button type="button" class="ban-channel" title="Remove podcast" aria-label="Remove podcast"
-                        [disabled]="submitted()"
+                        [disabled]="submitted() || removing()"
                         (click)="confirmRemove($event)">
                         <mat-icon>block</mat-icon>
                     </button>

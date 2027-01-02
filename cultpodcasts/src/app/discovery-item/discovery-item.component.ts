@@ -72,6 +72,10 @@ export class DiscoveryItemComponent implements OnInit {
   removingSuggestionIds = input<string[]>([]);
   @Output() removeSuggestion = new EventEmitter<string>();
   @Output() removePodcast = new EventEmitter<DiscoveryResult>();
+  /** The podcast was removed: the card stays in its place, faded, and takes no input. */
+  readonly removed = input(false);
+  /** Removal is waiting for an answer, so it cannot be asked for again. */
+  readonly removing = input(false);
   @Input() selectedEvent: Observable<boolean> | undefined;
   @Input() resultFilterEvent: Observable<string> | undefined;
   @Input() erroredEvent: Observable<string[]> | undefined;
@@ -150,7 +154,7 @@ export class DiscoveryItemComponent implements OnInit {
   protected readonly showDescriptionHtml = computed(() => markdownToHtml(this.result().showDescription));
 
   handleResult($event: Event, result: DiscoveryResult) {
-    if (this.submitted())
+    if (this.submitted() || this.removed())
       return;
     let element: Element = $event.target as Element;
     // Following a link in a description is not a pick.
@@ -179,7 +183,7 @@ export class DiscoveryItemComponent implements OnInit {
 
   confirmRemove($event: Event): void {
     $event.stopPropagation();
-    if (this.submitted()) {
+    if (this.submitted() || this.removed() || this.removing()) {
       return;
     }
     const name = this.result().showName?.trim() || 'this podcast';
