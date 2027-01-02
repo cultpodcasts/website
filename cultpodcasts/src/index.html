@@ -24,10 +24,11 @@
   <meta name="color-scheme" content="dark light">
 
   <!--
-    #964: the footer's styles are all in styles.scss, which loads without blocking the first paint, so server-rendered
-    pages painted it unstyled. Hidden here, in the document; styles.scss shows it again once it has loaded.
+    #964: the footer and the back-to-top arrow are styled only in styles.scss, which loads without blocking the first
+    paint, so server-rendered pages painted them unstyled. Hidden here, in the document; styles.scss shows them again
+    once it has loaded. If it never loads, the animation (no script, no sheet) shows them anyway.
   -->
-  <style>.site-footer { visibility: hidden }</style>
+  <style>.site-footer, .back-to-top { visibility: hidden; animation: cp-fail-open 0s 8s forwards } @keyframes cp-fail-open { to { visibility: visible } }</style>
 
   <script type="text/javascript">
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {

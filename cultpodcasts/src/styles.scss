@@ -716,8 +716,11 @@ mat-card .mdc-card__actions:not(.review-actions):not(.curator-card__actions) {
 }
 
 // Undoes the hide in index.html once this sheet has loaded (#964). More specific, so order does not matter.
-footer.site-footer {
+// The delayed reveal is cancelled too, or it would override any later `visibility` rule here.
+footer.site-footer,
+a.back-to-top {
   visibility: visible;
+  animation: none;
 }
 
 // ——— Flix page footer: a quiet strip of legal/social links at the end of
