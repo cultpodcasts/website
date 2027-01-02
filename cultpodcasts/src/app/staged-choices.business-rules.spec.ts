@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { AuthServiceWrapper } from './auth-service-wrapper.class';
 import { AddStagedSubmissionDialogComponent } from './add-staged-submission-dialog/add-staged-submission-dialog.component';
 import { offeredLanguage, suggestedTerms, toggleChoice } from './staged-choices.util';
 import { stagedCommitRefusalMessage } from './staged-submission.util';
@@ -68,7 +69,8 @@ describe('Staged item: the submitter\'s notes are applied one at a time (website
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
         { provide: StagedSubmissionService, useValue: service },
         { provide: SubmitSeriesResolveService, useValue: {} },
-        { provide: Router, useValue: {} }
+        { provide: Router, useValue: {} },
+        { provide: AuthServiceWrapper, useValue: { roles: of(['Curator']), userSubject: () => 'auth0|viewer' } }
       ]
     });
   });

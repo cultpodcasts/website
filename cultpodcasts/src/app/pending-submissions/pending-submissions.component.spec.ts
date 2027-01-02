@@ -116,6 +116,21 @@ describe('PendingSubmissionsComponent', () => {
     expect(q('#pending-count')?.textContent).toContain('1 waiting');
   });
 
+  it('a supervisor can Resume a supervised Discovery pick with no refusal, and is told bulk add leaves it out (#953)', async () => {
+    const pick = Object.assign(stagedItem({
+      source: 'Discovery',
+      guess: { kind: 'Episode', confidence: 'High' },
+      submittedBy: { subject: 'auth0|supervised', permission: 'curate:supervised' }
+    }), { supervisorCreates: true });
+    await create(['Curator', 'Admin'], [pick]);
+    const row = q('.pending-row');
+    expect(row?.querySelector('.pending-row__blocked')).toBeNull();
+    buttonIn(row, 'Resume')!.click();
+    expect(launcher.open).toHaveBeenCalledWith(pick.id);
+    expect(q('#add-all-high')).toBeNull();
+    expect(q('#bulk-left-out')?.textContent).toContain('1 high-confidence');
+  });
+
   it('with the server flag off (the list answers 404) shows an empty list and no error', async () => {
     await create(['Curator'], new HttpErrorResponse({ status: 404 }));
     expect(q('#pending-empty')).not.toBeNull();
