@@ -561,6 +561,13 @@ describe('DiscoverySubmissionDetailComponent', () => {
       expect(meta.querySelector('.who[title="google-oauth2|117468924423760161962"]')).not.toBeNull();
     });
 
+    it('names the submitter by the display name set for them, keeping the id as a tooltip (website#977)', async () => {
+      await create(detail({ submitterSubject: 'google-oauth2|117468924423760161962', submitterDisplayName: 'Sam' }));
+      const who = el().querySelector('.submission-header__meta .who') as HTMLElement;
+      expect(who.textContent).toBe('Sam');
+      expect(who.title).toBe('google-oauth2|117468924423760161962');
+    });
+
     it('hides zero-count pills', async () => {
       await create(detail());
       const pills = Array.from(el().querySelectorAll('.pick-legend')).map(p => p.getAttribute('data-pick'));

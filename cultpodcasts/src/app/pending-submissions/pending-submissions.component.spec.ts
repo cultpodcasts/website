@@ -312,18 +312,18 @@ describe('PendingSubmissionsComponent', () => {
   describe('Submitter line (RPP #1867, website #784)', () => {
     const withSubmitter = () => stagedItem({ submittedBy: { subject: 'auth0|abc123', permission: 'curate' } } as Partial<StagedSubmissionDto>);
 
-    it('a curator sees the submitter subject with the permission as secondary text', async () => {
+    it('a curator sees the shortened submitter id, the full one on hover, with the permission as secondary text', async () => {
       await create(['Curator'], [withSubmitter()]);
       const line = q('.pending-row__submitter');
       expect(line?.textContent).toContain('Submitter:');
-      expect(line?.querySelector('.submitter-subject')?.textContent?.trim()).toBe('auth0|abc123');
-      expect(line?.querySelector('.submitter-subject')?.getAttribute('title')).toBe('Curator');
+      expect(line?.querySelector('.submitter-subject')?.textContent?.trim()).toBe('Auth0 user …c123');
+      expect(line?.querySelector('.submitter-subject')?.getAttribute('title')).toBe('auth0|abc123');
       expect(line?.querySelector('.submitter-permission')?.textContent?.trim()).toBe('(Curator)');
     });
 
     it('a supervisor sees the submitter line', async () => {
       await create(['Supervisor'], [withSubmitter()]);
-      expect(q('.pending-row__submitter .submitter-subject')?.textContent?.trim()).toBe('auth0|abc123');
+      expect(q('.pending-row__submitter .submitter-subject')?.textContent?.trim()).toBe('Auth0 user …c123');
     });
 
     it('a Submitter-only caller never sees the submitter line, even if the field were present', async () => {

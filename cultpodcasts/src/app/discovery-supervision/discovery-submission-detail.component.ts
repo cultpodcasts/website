@@ -59,7 +59,7 @@ import {
   describeSuggestionRemovalError,
   failedOutcomes,
   succeededEpisodeIds,
-  subjectLabel,
+  subjectLabel, submitterName,
   itemChip,
   episodesReviewRoute,
   initialFinalIds,
@@ -203,6 +203,8 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
   private readonly roles = toSignal(this.auth.roles, { initialValue: [] as string[] });
   /** 'you' / 'Google user …1962' style label; full subject goes in a title tooltip. */
   protected readonly who = (subject: string | null | undefined) => subjectLabel(subject, this.auth.userSubject?.() ?? null);
+  protected readonly submitter = (d: DiscoverySubmissionDetail) =>
+    submitterName(d.submitterSubject, d.submitterDisplayName, this.auth.userSubject?.() ?? null);
   /** Episode name for a result id (retry list), falling back to the id. */
   protected readonly resultName = (resultId: string) =>
     this.detail()?.reports.flatMap(r => r.results).find(r => r.id === resultId)?.episodeName ?? resultId;

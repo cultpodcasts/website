@@ -112,7 +112,7 @@
         @if (showSubmitter()) {
         <p class="pending-row__submitter">
           <span class="submitter-heading">Submitter:</span>
-          <span class="submitter-subject" [attr.title]="submitterPermissionLabel(item) || null">{{ submitterLabel(item) }}</span>
+          <span class="submitter-subject" [attr.title]="item.submittedBy?.subject || null">{{ submitterLabel(item) }}</span>
           @if (submitterPermissionLabel(item); as permission) {
           <span class="submitter-permission">({{ permission }})</span>
           }
