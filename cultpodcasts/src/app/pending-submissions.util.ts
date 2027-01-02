@@ -8,7 +8,8 @@ import type { StagedBulkItemOutcome, StagedListItem, StagedSupervisorPick } from
  *
  * Who sees what (server rules, mirrored here so the UI never offers what the server would refuse):
  * - A Submitter (`submit`) lists, and discards, only their own items. They cannot Resume (commit needs `curate`).
- * - A Curator (`curate`) lists every item, Resumes (opens the Add dialog) and discards.
+ * - A Curator (`curate`) lists every item, Resumes (opens the Add dialog) and discards, except a `supervisorCreates`
+ *   pick, which only a supervisor or admin discards.
  * - A SupervisedCurator (`curate:supervised`) lists and Resumes; their Add goes to supervisor review, never a commit.
  * - A Supervisor (`supervise` or `admin`) approves or returns an `AwaitingSupervisorReview` item. A SupervisedCurator
  *   is never a supervisor, even with `supervise`.
@@ -109,7 +110,10 @@ export function activePendingItems<T extends StagedSubmissionDto>(items: readonl
 export interface PendingRowActions {
   /** Open the S13 Add dialog (a Curator or SupervisedCurator, on a Staged item). */
   resume: boolean;
-  /** Discard with a reason (a Submitter's own item, or any item for a curator). Never while Committing. */
+  /**
+   * Discard, with an optional reason (a Submitter's own item, or any item for a curator). A `supervisorCreates` pick is
+   * discarded only by a supervisor or admin. Never while Committing.
+   */
   discard: boolean;
   /** A supervisor on an AwaitingSupervisorReview item. */
   approve: boolean;
