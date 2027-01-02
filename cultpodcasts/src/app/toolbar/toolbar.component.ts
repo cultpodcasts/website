@@ -91,8 +91,12 @@ export class ToolbarComponent {
   protected readonly isSupervisor = () => isSupervisorRole(this.authRoles());
   protected readonly isSupervisedCurator = () => this.authRoles().includes(SUPERVISED_CURATOR_ROLE) && !this.isSupervisor();
   protected readonly canSeeSubmissions = () => canSeeSubmissions(this.authRoles());
-  /** The pending page (#757): a Curator finds it in the Curate menu; every other staged role has a top-level entry. */
-  protected readonly showTopLevelPending = () => canSeePendingPage(this.authRoles()) && !this.authRoles().includes(CURATOR_ROLE);
+  /**
+   * The pending page (#757): a Curator finds it in the Curate menu and an Admin in the Admin menu (#951); every other
+   * staged role has a top-level entry.
+   */
+  protected readonly showTopLevelPending = () => canSeePendingPage(this.authRoles())
+    && !this.authRoles().includes(CURATOR_ROLE) && !this.authRoles().includes('Admin');
 
   constructor() {
     afterNextRender(() => {
