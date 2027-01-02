@@ -79,8 +79,8 @@ export interface StagedSubmissionChoices {
 export type StagedSupervisorPick = { supervisorCreates?: boolean | null };
 
 /**
- * `submittedBy.displayName` (website#977, RPP #2351): the name set for a curator, absent when none is set. Written here
- * until `@cultpodcasts/contracts` carries it.
+ * `submittedBy.displayName` (website#977, RPP #2351): the name set for a curator, absent when none is set. In
+ * `@cultpodcasts/contracts` from 0.4; the site is still on 0.3.
  */
 export type StagedSubmitterName = { displayName?: string | null };
 
