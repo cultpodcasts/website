@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   canEditReview, ADMIN_SETTABLE_STATUSES, historyText, inProgressLabel, canRelease, canRetry, canSeeSubmissions, describeSubmissionError, describeSuggestionRemovalError, initialFinalIds,
   isSupervisorRole, mapToComments, commentsToMap, pickDiff, pickState, submissionStatusLabel,
-  applyPollDelayMs, isApplyTransportError, applyIsSlow, appliedOutputs, APPLY_POLL_CAP_MS
+  applyPollDelayMs, isApplyTransportError, applyIsSlow, appliedOutputs, APPLY_POLL_CAP_MS, submitterName
 } from './discovery-supervision';
 import { DiscoverySubmissionDetail } from './discovery-supervision.models';
 
@@ -12,6 +12,17 @@ function detail(overrides: Partial<DiscoverySubmissionDetail> = {}): DiscoverySu
     submitterAcceptedResultIds: ['a', 'b'], itemComments: [], reports: [], history: [], ...overrides
   };
 }
+
+describe('who submitted (website#977)', () => {
+  it('is the display name when one is set, even for the reader themselves', () => {
+    expect(submitterName('auth0|abc123', 'Sam', 'auth0|abc123')).toBe('Sam');
+  });
+
+  it('is the shortened id, or "you", when no name is set', () => {
+    expect(submitterName('auth0|abc123', undefined)).toBe('Auth0 user …c123');
+    expect(submitterName('auth0|abc123', null, 'auth0|abc123')).toBe('you');
+  });
+});
 
 describe('queued apply helpers (RPP #1415)', () => {
   it('backs off from 2 s to a 15 s cap', () => {

@@ -1,6 +1,7 @@
 import type { StagedSubmissionDto } from '@cultpodcasts/contracts';
+import { subjectLabel } from './discovery-supervision/discovery-supervision';
 import { STAGED_KIND_OPTIONS } from './staged-submission.util';
-import type { StagedBulkItemOutcome, StagedListItem, StagedSupervisorPick } from './staged-submission.interface';
+import type { StagedBulkItemOutcome, StagedListItem, StagedSupervisorPick, StagedSubmitterName } from './staged-submission.interface';
 
 /**
  * Business rules of the pending-submissions page (website #757, RPP #1211 S14). Pure functions shared by the page,
@@ -83,9 +84,11 @@ export function canSeeSubmitter(roles: readonly string[]): boolean {
     || roles.includes(ADMIN_ROLE);
 }
 
-/** The submitter's opaque subject; "Unknown" when the item carries none (the field absent). */
+/** The submitter's display name, else their shortened id (website#977); "Unknown" when the item carries neither. */
 export function submitterLabel(item: StagedSubmissionDto): string {
-  return item.submittedBy?.subject?.trim() || 'Unknown';
+  const by = item.submittedBy as (StagedSubmissionDto['submittedBy'] & StagedSubmitterName) | null | undefined;
+  const subject = by?.subject?.trim();
+  return by?.displayName?.trim() || (subject ? subjectLabel(subject) : 'Unknown');
 }
 
 const PERMISSION_LABELS: Record<string, string> = {

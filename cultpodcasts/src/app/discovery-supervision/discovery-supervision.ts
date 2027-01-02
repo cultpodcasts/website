@@ -116,6 +116,15 @@ const providerLabels: Record<string, string> = {
   'apple': 'Apple user'
 };
 
+/** A submitter by the display name set for them (website#977); without one, the shortened id. */
+export function submitterName(
+  subject: string | null | undefined,
+  displayName: string | null | undefined,
+  currentSubject?: string | null
+): string {
+  return displayName?.trim() || subjectLabel(subject, currentSubject);
+}
+
 /**
  * Friendly label for an Auth0 subject (the API returns only subjects): 'you' for the signed-in user,
  * otherwise provider + last four characters, e.g. 'Google user …1962'. Full subject belongs in a tooltip.
