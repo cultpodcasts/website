@@ -4,7 +4,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { DiscoveryBanService } from '../discovery-ban.service';
 import { DiscoveryResult } from '../discovery-result.interface';
@@ -236,6 +236,8 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
   };
   const warning = () => el().querySelector('.autosave-error')?.textContent ?? '';
   const notSavedSnacks = () => snack.mock.calls.filter(c => String(c[0]).includes('were not saved')).length;
+  /** The snack bar left on screen: each open replaces the one before. */
+  const lastSnack = () => String(snack.mock.calls.at(-1)?.[0]);
 
   it('stays off, with its warning, through two failed commands after a conflict', async () => {
     component.toggle({ id: B, selected: true });
@@ -457,7 +459,7 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
       banned();
       await removing;
 
-      expect(notSavedSnacks()).toBe(1);
+      expect(lastSnack()).toContain('were not saved');
     });
 
     it('says so when the page is left during a removal whose re-read finds another review, with nothing to untick', async () => {
@@ -472,8 +474,25 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
       banned();
       await removing;
 
-      expect(notSavedSnacks()).toBe(1);
+      expect(lastSnack()).toContain('were not saved');
       expect(saveReview).not.toHaveBeenCalled();
+    });
+
+    it('says so last when the page is left during a suggestion removal that finds another review', async () => {
+      component.setReportComment('Unsaved');
+      let removed!: () => void;
+      removeSubjectSuggestion.mockReturnValue(new Observable<void>(subscriber => {
+        removed = () => { subscriber.next(); subscriber.complete(); };
+      }));
+      const removing = component.removeSuggestion(B, 'sug1');
+      await flush();
+
+      fixture.destroy();
+      stored = detail({ etag: 'other', supervisorAcceptedResultIds: [] });
+      removed();
+      await removing;
+
+      expect(lastSnack()).toContain('were not saved');
     });
 
     it('does not blame someone else for our own save whose response was lost', async () => {

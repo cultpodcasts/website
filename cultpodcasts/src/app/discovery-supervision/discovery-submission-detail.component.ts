@@ -560,10 +560,19 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     } finally {
       this.removingSuggestionIds.update(ids => ids.filter(id => id !== suggestionId));
       if (this.dirty()) this.scheduleAutosave();
+      this.warnIfLeftWithSavingOff();
     }
     if (message) {
       this.error.set(message);
     }
+  }
+
+  /**
+   * The page was left during a removal and saving is off, so nothing will save what is left. Called last: opening a
+   * snack bar replaces the one on screen.
+   */
+  private warnIfLeftWithSavingOff(): void {
+    if (this.destroyed && this.autosaveOff() && this.dirty()) this.warnLeftUnsaved();
   }
 
   /**
@@ -587,8 +596,6 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
         itemComments: shown.itemComments
       });
       this.autosaveOff.set(true);
-      // Nobody is left to read the returned text.
-      if (this.destroyed) this.warnLeftUnsaved();
       return 'Someone else saved this review. Your changes are still on screen but not saved: reload the page to see theirs.';
     }
     return null;
@@ -621,6 +628,7 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     } finally {
       this.busy.set(false);
       if (this.dirty()) this.scheduleAutosave();
+      this.warnIfLeftWithSavingOff();
     }
   }
 
@@ -656,11 +664,8 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
       await this.saveReviewInternal(shown);
     } catch (e) {
       this.error.set(`${REMOVED_NOT_SAVED} ${describeSubmissionError(e)}`);
-      if (e instanceof HttpErrorResponse && e.status === 409) {
-        // Nothing will try again; any other failure is retried by the caller's auto-save, which warns for itself.
-        this.autosaveOff.set(true);
-        if (this.destroyed) this.warnLeftUnsaved();
-      }
+      // A conflict is not tried again; any other failure is retried by the caller's auto-save.
+      if (e instanceof HttpErrorResponse && e.status === 409) this.autosaveOff.set(true);
       return;
     }
     this.snackBar.open(`${name} removed. ${unticked.length} pick(s) unticked and saved.`, 'Ok', { duration: 8000 });
