@@ -3,6 +3,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { of, Subject } from 'rxjs';
+import { AuthServiceWrapper } from './auth-service-wrapper.class';
 import { AddStagedSubmissionDialogResult } from './add-staged-submission-dialog/add-staged-submission-dialog.component';
 import { StagedSubmissionLauncher } from './staged-submission-launcher.service';
 import { stagedIds } from './submit-url-contract';
@@ -17,6 +18,7 @@ describe('StagedSubmissionLauncher.open resolves how the dialog closed', () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
+        { provide: AuthServiceWrapper, useValue: { roles: of(['Curator']) } },
         { provide: MatDialog, useValue: { open } },
         { provide: MatSnackBar, useValue: { open: vi.fn().mockReturnValue({ onAction: () => new Subject<void>() }) } }
       ]

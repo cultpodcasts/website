@@ -1,3 +1,5 @@
+import { CataloguePlayableKind } from './catalogue-playable-kind.enum';
+import type { SubmitUrlOriginSuccessResponse } from './submit-url-origin-success-response.interface';
 import type {
   StagedSubmissionCommitOutcomeDto,
   StagedSubmissionCommitRequest,
@@ -367,6 +369,27 @@ export function committedMessage(outcome: StagedSubmissionCommitOutcomeDto | und
   return skipped > 0
     ? `${added} ${skipped} other link${skipped === 1 ? ' was' : 's were'} not attached.`
     : added;
+}
+
+/**
+ * A staged Add's outcome as a direct submit's success response, so the snackbar offers the same Review and Edit (#965).
+ * Null when nothing was added or the ids to open it are missing.
+ */
+export function committedSubmitResponse(
+  outcome: StagedSubmissionCommitOutcomeDto | undefined
+): SubmitUrlOriginSuccessResponse | null {
+  const kind = stagedKind(outcome?.kind);
+  if (!outcome?.childId || !kind || (outcome.outcome !== 'Committed' && outcome.outcome !== 'AlreadyCommitted')) {
+    return null;
+  }
+  const episode = outcome.outcome === 'Committed' ? 'Created' : 'EpisodeAlreadyExists';
+  const podcast = outcome.parentCreated ? 'Created' : 'Enriched';
+  if (kind !== 'Episode') {
+    return { episode, podcast, contentKind: kind as CataloguePlayableKind, playableId: outcome.childId };
+  }
+  return outcome.parentId
+    ? { episode, podcast, contentKind: CataloguePlayableKind.Episode, podcastId: outcome.parentId, episodeId: outcome.childId }
+    : null;
 }
 
 /** What a Submitter or SupervisedCurator sees after a staged submit: the link waits for a curator. */
