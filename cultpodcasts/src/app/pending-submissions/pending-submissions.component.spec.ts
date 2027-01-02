@@ -4,7 +4,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { of, ReplaySubject, throwError } from 'rxjs';
+import { of, ReplaySubject, Subject, throwError } from 'rxjs';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { StagedSubmissionLauncher } from '../staged-submission-launcher.service';
 import { StagedSubmissionService } from '../staged-submission.service';
@@ -364,6 +364,67 @@ describe('PendingSubmissionsComponent', () => {
 
       expect(reason()).toBeNull();
       expect(q('button.resume')!.getAttribute('aria-describedby')).toBeNull();
+    });
+  });
+
+  describe('what a row shows (#954, #956)', () => {
+    it('has a still from the YouTube link, and a placeholder when there is none', async () => {
+      await create(['Curator'], [
+        stagedItem(),
+        stagedItem({ id: second, submittedUrl: 'https://example.org/a', normalisedUrls: ['https://example.org/a'] })
+      ]);
+      const [first, other] = qa('.pending-row');
+      expect(first.querySelector('.pending-row__thumb img')?.getAttribute('src'))
+        .toBe('https://i.ytimg.com/vi/stagedownr01/hqdefault.jpg');
+      expect(other.querySelector('.pending-row__thumb img')).toBeNull();
+      expect(other.querySelector('.pending-row__thumb mat-icon')).not.toBeNull();
+    });
+
+    it('shows the parent, release, duration, notes, saved choices and why it was guessed', async () => {
+      await create(['Curator'], [Object.assign(stagedItem({
+        owner: { title: 'Stage Channel' },
+        guess: { kind: 'Episode', confidence: 'High', reasons: ['Known channel'] },
+        scraped: { title: 'A report', release: '2026-12-01T00:00:00Z', duration: '00:41:07', services: {} }
+      }), { submitterNotes: { confidence: 'borderline', submissionNote: 'Have a look' }, choices: { addSubjects: ['Flat Earth'] } })]);
+      const row = q('.pending-row')!.textContent!;
+      for (const shown of ['Stage Channel', 'Released 1 Dec 2026', 'Duration 00:41:07', 'Why: Known channel', 'Borderline', 'Have a look', 'add subjects Flat Earth']) {
+        expect(row).toContain(shown);
+      }
+    });
+
+    it('leaves no empty labels for an item with nothing more to say', async () => {
+      await create(['Curator'], [Object.assign(stagedItem(), { submitterNotes: {}, choices: {} })]);
+      for (const selector of ['.pending-row__details', '.pending-row__links', '.pending-row__reasons', '.submitter-notes', '.pending-row__choices']) {
+        expect(q(selector)).toBeNull();
+      }
+    });
+
+    it('reads the description only when asked for', async () => {
+      (service as Record<string, ReturnType<typeof vi.fn>>)['get'] = vi.fn()
+        .mockReturnValue(of(stagedItem({ scraped: { title: 'A report', description: 'Long words', services: {} } })));
+      await create(['Curator'], [stagedItem()]);
+      const get = (service as Record<string, ReturnType<typeof vi.fn>>)['get'];
+      expect(get).not.toHaveBeenCalled();
+      q<HTMLButtonElement>('.show-description')!.click();
+      await settle();
+      expect(get).toHaveBeenCalledWith(stagedIds.stagedId);
+      expect(q('.pending-row__description')?.textContent).toContain('Long words');
+      q<HTMLButtonElement>('.show-description')!.click();
+      await settle();
+      expect(q('.pending-row__description')).toBeNull();
+    });
+
+    it('shows the signed-out queue only once the list has loaded', async () => {
+      const list = new Subject<StagedSubmissionDto[]>();
+      service.list.mockReturnValue(list);
+      roleStream.next(['Curator']);
+      fixture = TestBed.createComponent(PendingSubmissionsComponent);
+      fixture.detectChanges();
+      expect(q('app-signed-out-queue')).toBeNull();
+      list.next([]);
+      list.complete();
+      await settle();
+      expect(q('app-signed-out-queue')).not.toBeNull();
     });
   });
 });
