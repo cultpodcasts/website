@@ -214,11 +214,11 @@
     <section class="group" aria-labelledby="discard-heading" id="discard-panel">
         <h3 id="discard-heading">Discard</h3>
         <mat-form-field class="full-width">
-            <mat-label>Reason</mat-label>
+            <mat-label>Reason (optional)</mat-label>
             <input matInput type="text" [formControl]="discardReason" autocomplete="off" aria-label="Discard reason">
         </mat-form-field>
         <button type="button" matButton="filled" class="confirm-discard" (click)="discard()"
-            [disabled]="isSending() || !discardReason.value.trim()">Confirm discard</button>
+            [disabled]="isSending()">Confirm discard</button>
         <button type="button" matButton="text" (click)="keep()" [disabled]="isSending()">Keep</button>
     </section>
     }
@@ -232,8 +232,10 @@
 <mat-dialog-actions>
     <button type="button" matButton="text" class="close" (click)="close()" [disabled]="isSending()">Close</button>
     @if (item() && isPending()) {
+    @if (canDiscard()) {
     <button type="button" matButton="text" class="discard" (click)="askDiscard()"
         [disabled]="isSending() || confirmingDiscard()">Discard</button>
+    }
     <button type="button" matButton="filled" class="add" (click)="add()"
         [disabled]="isSending() || blockedReason() !== null"
         [attr.title]="blockedReason()">Add</button>

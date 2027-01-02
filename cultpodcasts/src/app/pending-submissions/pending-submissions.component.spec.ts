@@ -163,12 +163,20 @@ describe('PendingSubmissionsComponent', () => {
     expect(qa('.pending-row')).toHaveLength(1);
   });
 
-  it('Discard asks for a reason first, then discards and GETs the list again (command, then query)', async () => {
+  it('Discard can be confirmed without a reason', async () => {
+    await create(['Curator'], [stagedItem()]);
+    buttonIn(q('.pending-row'), 'Discard')!.click();
+    await settle();
+    buttonIn(q('.pending-row'), 'Confirm discard')!.click();
+    await settle();
+    expect(service.discard).toHaveBeenCalledWith(stagedIds.stagedId, '');
+  });
+
+  it('Discard takes an optional reason, then discards and GETs the list again (command, then query)', async () => {
     await create(['Curator'], [stagedItem()]);
     service.list.mockReturnValue(of([]));
     buttonIn(q('.pending-row'), 'Discard')!.click();
     await settle();
-    expect(buttonIn(q('.pending-row'), 'Confirm discard')!.disabled).toBe(true);
     await type('.pending-row__panel input', 'Not a cult');
     buttonIn(q('.pending-row'), 'Confirm discard')!.click();
     await settle();

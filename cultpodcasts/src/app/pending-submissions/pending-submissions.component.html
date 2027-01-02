@@ -149,14 +149,14 @@
       @if (open.id === item.id) {
       <div class="pending-row__panel">
         <mat-form-field class="full-width">
-          <mat-label>{{ open.kind === 'return' ? 'Return reason' : 'Discard reason' }}</mat-label>
+          <mat-label>{{ open.kind === 'return' ? 'Return reason' : 'Discard reason (optional)' }}</mat-label>
           <input matInput [formControl]="reason" [attr.aria-label]="open.kind === 'return' ? 'Return reason' : 'Discard reason'">
         </mat-form-field>
         <div class="pending-row__panel-actions">
           @if (open.kind === 'return') {
           <button matButton="filled" type="button" [disabled]="!canConfirmReason() || isWorking()" (click)="returnItem(item)">Confirm return</button>
           } @else {
-          <button matButton="filled" type="button" [disabled]="!canConfirmReason() || isWorking()" (click)="discard(item)">Confirm discard</button>
+          <button matButton="filled" type="button" [disabled]="isWorking()" (click)="discard(item)">Confirm discard</button>
           }
           <button matButton="outlined" type="button" (click)="cancelPanel()">Keep</button>
         </div>

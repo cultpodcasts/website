@@ -15,7 +15,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApplePodcastsSvgComponent } from '../apple-podcasts-svg/apple-podcasts-svg.component';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { bindTabBusy } from '../bind-tab-busy';
-import { addBlockedReason as permissionBlockedReason } from '../pending-submissions.util';
+import { addBlockedReason as permissionBlockedReason, pendingRowActions } from '../pending-submissions.util';
 import { serviceDescriptor } from '../service-catalog';
 import { SubmitSeriesResolveService } from '../submit-series-resolve.service';
 import type {
@@ -163,6 +163,12 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
   readonly notPermittedReason = computed(() => {
     const item = this.item();
     return item ? permissionBlockedReason(this.roles(), item, this.auth.userSubject()) : null;
+  });
+
+  /** The same rule as the pending row's Discard. */
+  readonly canDiscard = computed(() => {
+    const item = this.item();
+    return !!item && pendingRowActions(this.roles(), item).discard;
   });
 
   /** Why Add cannot be pressed yet, or null. */
@@ -414,7 +420,7 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
   async discard(): Promise<void> {
     const item = this.item();
     const reason = this.discardReason.value.trim();
-    if (!item || !reason || this.isSending()) {
+    if (!item || !this.canDiscard() || this.isSending()) {
       return;
     }
     this.isSending.set(true);

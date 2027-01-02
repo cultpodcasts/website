@@ -233,13 +233,24 @@ describe('AddStagedSubmissionDialogComponent', () => {
     expect(service.discard).not.toHaveBeenCalled();
   });
 
-  it('Discard asks for a reason, then discards and closes discarded', async () => {
+  it('Discard can be confirmed without a reason', async () => {
+    await create(stagedItem());
+    service.discard.mockReturnValue(of(new HttpResponse({ status: 202, body: null })));
+    component.askDiscard();
+    await component.discard();
+    expect(service.discard).toHaveBeenCalledWith(stagedIds.stagedId, '');
+  });
+
+  it('offers no Discard on a supervised pick to a curator who is not a supervisor', async () => {
+    await create(supervisorPick());
+    expect(query('button.discard')).toBeNull();
+  });
+
+  it('Discard takes an optional reason, then discards and closes discarded', async () => {
     await create(stagedItem());
     component.askDiscard();
     fixture.detectChanges();
     expect(query('#discard-panel')).not.toBeNull();
-    await component.discard();
-    expect(service.discard).not.toHaveBeenCalled();
     component.discardReason.setValue('Not a cult');
     service.discard.mockReturnValue(of(new HttpResponse({ status: 202, body: null })));
     await component.discard();
