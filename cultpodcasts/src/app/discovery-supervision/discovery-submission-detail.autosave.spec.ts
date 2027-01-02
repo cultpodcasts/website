@@ -445,6 +445,48 @@ describe('DiscoverySubmissionDetailComponent: picks and comments are saved as th
       expect(sent(1).acceptedResultIds).toEqual([A]);
     });
 
+    it('says so when the page is left during a removal whose save is refused', async () => {
+      pickB();
+      let banned!: () => void;
+      ban.mockReturnValue(new Promise<void>(resolve => banned = resolve));
+      saveReview.mockImplementationOnce(savedBySomeoneElse);
+      const removing = removeB();
+      await flush();
+
+      fixture.destroy();
+      banned();
+      await removing;
+
+      expect(notSavedSnacks()).toBe(1);
+    });
+
+    it('does not blame someone else for our own save whose response was lost', async () => {
+      saveReview.mockImplementationOnce((_id: string, body: DiscoverySubmissionReviewRequest) => {
+        store(body);
+        return failWith(0);
+      });
+      pickB();
+      await wait();
+
+      await removeB();
+      await wait();
+
+      expect(warning()).not.toContain('Someone else');
+      expect(stored.supervisorAcceptedResultIds).toEqual([A]);
+    });
+
+    it('drops the removal\u2019s not-saved message once the retry saves', async () => {
+      pickB();
+      saveReview.mockImplementationOnce(() => failWith(500));
+
+      await removeB();
+      fixture.detectChanges();
+      expect(el().textContent).toContain('the review was not saved');
+      await wait();
+
+      expect(el().textContent).not.toContain('the review was not saved');
+    });
+
     it('stops saving by itself when the removal\u2019s save is refused as a conflict', async () => {
       pickB();
       saveReview.mockImplementationOnce(savedBySomeoneElse);

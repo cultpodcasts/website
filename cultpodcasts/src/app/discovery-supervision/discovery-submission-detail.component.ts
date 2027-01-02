@@ -96,6 +96,9 @@ const LEFT_UNSAVED_WARNING = 'Your last changes to the submission review were no
 type ReviewBody = Pick<DiscoverySubmissionReviewRequest, 'reportComment' | 'itemComments' | 'acceptedResultIds'>;
 
 /** The fields a saved review changes, in a comparable form. */
+/** Shown when a removal's own save fails; cleared once the review does save. */
+const REMOVED_NOT_SAVED = 'The podcast was removed, but the review was not saved.';
+
 function reviewKey(d: DiscoverySubmissionDetail): string {
   return JSON.stringify([
     initialFinalIds(d).sort(),
@@ -496,6 +499,7 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     this.unanswered = null;
     this.autosaveOff.set(false);
     this.autosaveError.set(null);
+    this.error.update(message => message?.startsWith(REMOVED_NOT_SAVED) ? null : message);
     const etag = resp.etag ?? d.etag;
     this.detail.update(x => x && {
       ...x,
@@ -571,7 +575,8 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     if (!this.dirty()) {
       this.show(fresh);
       this.watchApplying();
-    } else if (reviewKey(shown) === reviewKey(fresh)) {
+    } else if (reviewKey(shown) === reviewKey(fresh) || (this.unanswered && holdsReview(fresh, this.unanswered))) {
+      // Unchanged, or it holds our own save whose response was lost: either way its etag is safe to save with.
       this.detail.set(fresh);
     } else {
       this.detail.set({
@@ -649,8 +654,12 @@ export class DiscoverySubmissionDetailComponent implements OnInit {
     try {
       await this.saveReviewInternal(shown);
     } catch (e) {
-      if (e instanceof HttpErrorResponse && e.status === 409) this.autosaveOff.set(true);
-      this.error.set(`The podcast was removed, but the review was not saved. ${describeSubmissionError(e)}`);
+      this.error.set(`${REMOVED_NOT_SAVED} ${describeSubmissionError(e)}`);
+      if (e instanceof HttpErrorResponse && e.status === 409) {
+        // Nothing will try again; any other failure is retried by the caller's auto-save, which warns for itself.
+        this.autosaveOff.set(true);
+        if (this.destroyed) this.warnLeftUnsaved();
+      }
       return;
     }
     this.snackBar.open(`${name} removed. ${unticked.length} pick(s) unticked and saved.`, 'Ok', { duration: 8000 });
