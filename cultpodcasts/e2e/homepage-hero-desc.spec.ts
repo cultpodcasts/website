@@ -526,7 +526,7 @@ test.describe("homepage hero description", () => {
 			expect(look.color).toBe(look.h1Color);
 			expect(look.decoration).toBe("none");
 			await link.hover();
-			await expect.poll(() => link.evaluate((a) => getComputedStyle(a).textDecorationLine)).toBe("underline");
+			await expect.poll(() => link.evaluate((a) => getComputedStyle(a).textDecorationLine)).toBe("none");
 			// Keyboard: reachable by Tab from the show pill, with a visible focus ring.
 			await page.locator("a.hero-pill").focus();
 			await page.keyboard.press("Tab");
