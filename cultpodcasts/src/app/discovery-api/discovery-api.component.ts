@@ -85,6 +85,10 @@ export class DiscoveryApiComponent implements AfterViewInit {
   readonly filmChoices = signal<Record<string, DiscoveryFilmChoice>>({});
   /** Channels banned in this visit. A later load, including Hidden, is filtered with the same identity. */
   private readonly bannedChannels = signal<BannedChannel[]>([]);
+  /** Cards on screen when their channel was removed: kept in place, faded, until the list is loaded or filtered again. */
+  readonly removedInPlace = signal<ReadonlySet<string>>(new Set());
+  /** Cards whose removal has not answered yet. */
+  readonly removingIds = signal<ReadonlySet<string>>(new Set());
   hiddenCount = signal<number>(0);
   includeHidden = signal<boolean>(false);
   isLoading = signal<boolean>(true);
@@ -202,6 +206,7 @@ export class DiscoveryApiComponent implements AfterViewInit {
   }
 
   loadResults(includeHidden: boolean) {
+    this.removedInPlace.set(new Set());
     this.isLoading.set(true);
     this.isInError.set(false);
     this.includeHidden.set(includeHidden);
@@ -265,6 +270,13 @@ export class DiscoveryApiComponent implements AfterViewInit {
 
   hiddenResults(): DiscoveryResult[] {
     return this.results()?.filter(x => x.autoHidden && !this.matchesBanned(x)) ?? [];
+  }
+
+  /** The cards of the current view, with those just removed from it still in their places. */
+  cards(): DiscoveryResult[] {
+    const shown = new Set(this.displayedResults().map(x => x.id));
+    const removed = this.removedInPlace();
+    return this.results()?.filter(x => shown.has(x.id) || removed.has(x.id)) ?? [];
   }
 
   displayedResults(): DiscoveryResult[] {
@@ -500,8 +512,9 @@ export class DiscoveryApiComponent implements AfterViewInit {
     });
   }
 
+  /** Fades the removed channel's cards where they are. Loading the page again would lose the scroll position. */
   async removePodcast(result: DiscoveryResult): Promise<void> {
-    this.isLoading.set(true);
+    this.removingIds.update(ids => new Set(ids).add(result.id));
     try {
       const read = await this.banService.ban(result.id, this.includeHidden());
       const refreshed = read.discovery.results.map(item => this.normalizeResult(item));
@@ -513,8 +526,11 @@ export class DiscoveryApiComponent implements AfterViewInit {
         spotifyId: read.podcast.spotifyId ?? result.spotifyId,
         appleId: read.podcast.appleId ?? result.appleId
       };
+      const onScreen = this.cards().map(item => item.id);
       this.bannedChannels.update(channels => [...channels, banned]);
-      this.results.set(refreshed);
+      this.results.update(current => this.mergeInPlace(current ?? [], refreshed));
+      const removed = (this.results() ?? []).filter(item => onScreen.includes(item.id) && this.matchesBanned(item));
+      this.removedInPlace.update(ids => new Set([...ids, ...removed.map(item => item.id)]));
       this.dropBannedSelections();
       this.documentIds.set(read.discovery.ids);
       this.hiddenCount.set(read.discovery.hiddenCount ?? 0);
@@ -525,8 +541,25 @@ export class DiscoveryApiComponent implements AfterViewInit {
     } catch (e) {
       this.snackBar.open(banFailureMessage(e), 'Ok', { duration: 10000 });
     } finally {
-      this.isLoading.set(false);
+      this.removingIds.update(ids => new Set([...ids].filter(id => id !== result.id)));
     }
+  }
+
+  /**
+   * The re-read list laid over the one on screen: cards keep their order, newly arrived ones go last, and a removed
+   * card stays even when the server no longer lists it.
+   */
+  private mergeInPlace(current: DiscoveryResult[], refreshed: DiscoveryResult[]): DiscoveryResult[] {
+    const fresh = new Map(refreshed.map(item => [item.id, item]));
+    const known = new Set(current.map(item => item.id));
+    const kept = current.flatMap(item => {
+      const next = fresh.get(item.id);
+      if (next) {
+        return [next];
+      }
+      return this.matchesBanned(item) || this.removingIds().has(item.id) ? [item] : [];
+    });
+    return [...kept, ...refreshed.filter(item => !known.has(item.id))];
   }
 
   acceptedResultIds(): string[] {
@@ -638,6 +671,7 @@ export class DiscoveryApiComponent implements AfterViewInit {
 
   resultsFilterChange($event: MatButtonToggleChange) {
     const nextFilter = $event.value;
+    this.removedInPlace.set(new Set());
     if (nextFilter === 'hidden' && !this.includeHidden()) {
       this.resultsFilter.set(nextFilter);
       this.loadResults(true);

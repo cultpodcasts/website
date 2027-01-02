@@ -1,7 +1,7 @@
 <section id="results" class="curator-page">
 
   <div id="progresswrapper">
-    @if (isLoading()) {
+    @if (isLoading() || removingIds().size > 0) {
     <mat-progress-bar mode="indeterminate"></mat-progress-bar>
     }
   </div>
@@ -82,7 +82,7 @@
     <button mat-flat-button color="primary" (click)="showHiddenReview()">Review hidden</button>
   </div>
   }
-  @if (!isLoading() && !isInError() && visibleResults().length === 0 && hiddenCount() === 0 && resultsFilter() !== 'hidden') {
+  @if (!isLoading() && !isInError() && cards().length === 0 && hiddenCount() === 0 && resultsFilter() !== 'hidden') {
   <h3>There are no discovery results</h3>
   }
   @if (!isLoading() && !isInError() && resultsFilter() === 'selected' && displayedResults().length === 0) {
@@ -99,8 +99,9 @@
   }
   @if (!isLoading() && results() && (resultsFilter() !== 'hidden' || includeHidden())) {
   <div class="curator-card-grid">
-    @for (result of displayedResults(); track result.id) {
+    @for (result of cards(); track result.id) {
     <discovery-item (changeState)="handleEvent($event)" (removePodcast)="removePodcast($event)" [result]="result"
+      [removed]="removedInPlace().has(result.id)" [removing]="removingIds().has(result.id)"
       [selectedEvent]="submittedSubject.asObservable()" [resultFilterEvent]="resultsFilterSubject.asObservable()"
       [erroredEvent]="erroredSubject.asObservable()" [selectedIds]="selectedIds()">
       @if (isSupervisedCurator() && displaySave()) {

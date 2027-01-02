@@ -125,4 +125,92 @@ describe('DiscoveryApiComponent channel ban', () => {
     });
     http.verify();
   });
+
+  describe('in place', () => {
+    const podcast = { id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', name: 'Northwind Briefing', removed: true };
+    const removedCard = card();
+    const sameChannel = card({ id: hiddenId, episodeName: 'Morning briefing' });
+    const other = card({
+      id: otherId, showName: 'Harbour Hour', episodeName: 'Harbour edition', youTubeChannelId: 'UCotherchannel0000000001'
+    });
+    let ban: ReturnType<typeof vi.fn>;
+    let snack: ReturnType<typeof vi.fn>;
+
+    async function render() {
+      ban = vi.fn();
+      snack = vi.fn();
+      await TestBed.configureTestingModule({
+        imports: [DiscoveryApiComponent],
+        providers: [
+          provideZonelessChangeDetection(),
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: PLATFORM_ID, useValue: 'server' },
+          {
+            provide: AuthServiceWrapper,
+            useValue: { roles: of([]), authService: { getAccessTokenSilently: () => of('token') } }
+          },
+          { provide: MatDialog, useValue: { open: vi.fn() } },
+          { provide: MatSnackBar, useValue: { open: snack } },
+          { provide: SiteService, useValue: { setQuery: () => undefined, setPodcast: () => undefined, setSubject: () => undefined } },
+          { provide: DiscoverySubmissionsService, useValue: {} },
+          { provide: DiscoveryBanService, useValue: { ban } }
+        ]
+      }).compileComponents();
+      const fixture = TestBed.createComponent(DiscoveryApiComponent);
+      const component = fixture.componentInstance;
+      component.results.set([removedCard, other, sameChannel]);
+      component.selectedIds.set([visibleId, otherId]);
+      component.isLoading.set(false);
+      await fixture.whenStable();
+      const el = fixture.nativeElement as HTMLElement;
+      const cardOf = (id: string) => el.querySelector<HTMLElement>(`mat-card[data-id="${id}"]`)!;
+      return { fixture, component, cardOf };
+    }
+
+    it('fades the removed channel\'s cards where they are, without rebuilding the list', async () => {
+      const { fixture, component, cardOf } = await render();
+      const before = [visibleId, otherId, hiddenId].map(cardOf);
+      let answer!: (value: unknown) => void;
+      ban.mockReturnValue(new Promise(resolve => answer = resolve));
+
+      const removing = component.removePodcast(removedCard);
+      await fixture.whenStable();
+
+      // Loading state is what used to take the grid away and lose the scroll position.
+      expect(component.isLoading()).toBe(false);
+      expect(cardOf(visibleId)).toBe(before[0]);
+      expect(cardOf(visibleId).classList).not.toContain('removed');
+
+      // The server no longer lists the removed channel.
+      answer({ podcast, discovery: { ids: ['doc-1'], hiddenCount: 0, results: [other] } });
+      await removing;
+      await fixture.whenStable();
+
+      expect([...(fixture.nativeElement as HTMLElement).querySelectorAll('mat-card.result')]).toEqual(before);
+      expect(cardOf(visibleId).classList).toContain('removed');
+      expect(cardOf(hiddenId).classList).toContain('removed');
+      expect(cardOf(visibleId).hasAttribute('inert')).toBe(true);
+      expect(cardOf(otherId).classList).not.toContain('removed');
+      expect(component.selectedIds()).toEqual([otherId]);
+      expect(component.visibleResults().map(x => x.id)).toEqual([otherId]);
+
+      cardOf(visibleId).click();
+      expect(component.selectedIds()).toEqual([otherId]);
+    });
+
+    it('leaves the card as it was and says so when removal fails', async () => {
+      const { fixture, component, cardOf } = await render();
+      ban.mockRejectedValue(new Error('Remove was not acknowledged.'));
+
+      await component.removePodcast(removedCard);
+      await fixture.whenStable();
+
+      expect(cardOf(visibleId).classList).not.toContain('removed');
+      expect(cardOf(visibleId).classList).toContain('selected');
+      expect(component.selectedIds()).toEqual([visibleId, otherId]);
+      expect(snack).toHaveBeenCalledWith('Remove was not acknowledged.', 'Ok', expect.anything());
+    });
+  });
 });
