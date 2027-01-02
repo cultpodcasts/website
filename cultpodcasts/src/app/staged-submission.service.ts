@@ -79,11 +79,11 @@ export class StagedSubmissionService {
   }
 
   /**
-   * Command: an empty 202. The reason is required. A Submitter discards only their own item (another subject's is a
-   * 404), so the call asks for every scope the caller may hold.
+   * Command: an empty 202. The reason is optional: a blank one is not sent. A Submitter discards only their own item
+   * (another subject's is a 404), so the call asks for every scope the caller may hold.
    */
   discard(id: string, reason: string) {
-    return this.http.post<null>(this.url(id, 'discard'), { reason }, {
+    return this.http.post<null>(this.url(id, 'discard'), reason ? { reason } : {}, {
       context: this.context(STAGED_DISCARD_SCOPE),
       observe: 'response'
     });

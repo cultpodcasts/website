@@ -282,10 +282,10 @@ test.describe("close, resume and discard", () => {
 		await expect.poll(() => sink.commits.length).toBe(1);
 	});
 
-	test("Discard asks for a reason, then discards and says so", async ({ page }) => {
+	test("Discard takes an optional reason, then discards and says so", async ({ page }) => {
 		const { dialog, sink } = await openDialog(page, { item: stagedItem() });
 		await dialog.getByRole("button", { name: "Discard" }).click();
-		await expect(dialog.getByRole("button", { name: "Confirm discard" })).toBeDisabled();
+		await expect(dialog.getByRole("button", { name: "Confirm discard" })).toBeEnabled();
 		await dialog.getByRole("textbox", { name: "Discard reason" }).fill("Not a cult");
 		await dialog.getByRole("button", { name: "Confirm discard" }).click();
 		await expect.poll(() => sink.discards.length).toBe(1);
