@@ -128,6 +128,9 @@ describe('pending page: row actions', () => {
   });
 
   it('a Submitter can Discard their own item but never Resume (commit needs curate)', () => {
+    const pick = { ...staged, supervisorCreates: true };
+    expect(pendingRowActions(['Curator'], pick).discard).toBe(false);
+    expect(pendingRowActions(['Curator', 'Supervisor'], pick).discard).toBe(true);
     expect(pendingRowActions(['Submitter'], staged)).toEqual({ resume: false, discard: true, approve: false, returnToSubmitter: false });
   });
 

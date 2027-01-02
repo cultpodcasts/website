@@ -117,13 +117,18 @@ export interface PendingRowActions {
   returnToSubmitter: boolean;
 }
 
-export function pendingRowActions(roles: readonly string[], item: Pick<StagedSubmissionDto, 'state'>): PendingRowActions {
+export function pendingRowActions(
+  roles: readonly string[],
+  item: Pick<StagedSubmissionDto, 'state'> & StagedSupervisorPick
+): PendingRowActions {
   const none: PendingRowActions = { resume: false, discard: false, approve: false, returnToSubmitter: false };
   if (item.state !== 'Staged' && item.state !== 'AwaitingSupervisorReview') {
     return none;
   }
   const curates = roles.includes(CURATOR_ROLE) || roles.includes(SUPERVISED_CURATOR_ROLE);
-  const mayDiscard = curates || roles.includes(SUBMITTER_ROLE);
+  // A supervised Discovery pick (`supervisorCreates`) is discarded only by a supervisor or admin: anyone else gets 403.
+  const mayDiscard = (curates || roles.includes(SUBMITTER_ROLE))
+    && (!item.supervisorCreates || isStagedSupervisor(roles));
   if (item.state === 'Staged') {
     return { ...none, resume: curates, discard: mayDiscard };
   }
