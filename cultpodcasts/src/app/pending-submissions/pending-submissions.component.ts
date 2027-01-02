@@ -174,9 +174,12 @@ export class PendingSubmissionsComponent implements OnInit {
     const etag = item.etag;
     await this.command(item, 'approve', async () => {
       const response = await firstValueFrom(this.staged.approve(item.id, etag));
-      this.snackBar.open(response.body?.outcome === 'Committed' || response.body?.outcome === 'AlreadyCommitted'
-        ? 'Approved and added.'
-        : 'Approved.', 'Ok', { duration: 6000 });
+      const outcome = response.body ?? undefined;
+      if (outcome?.outcome === 'Committed' || outcome?.outcome === 'AlreadyCommitted') {
+        this.launcher.announceAdded(outcome, 'Approved and added.');
+      } else {
+        this.snackBar.open('Approved.', 'Ok', { duration: 6000 });
+      }
     });
   }
 
