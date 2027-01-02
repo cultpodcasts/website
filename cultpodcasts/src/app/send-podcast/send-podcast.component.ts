@@ -176,8 +176,8 @@ export class SendPodcastComponent implements OnDestroy {
         }
         if (token) {
           headers = headers.set("Authorization", "Bearer " + token);
-          // Opt in to staging (RPP #1813). With the server flag off the response is the pre-staging one.
-          for (const [name, value] of Object.entries(stagedSubmitHeaders())) {
+          // Opt in to staging (RPP #1813) for the roles that are held for review only.
+          for (const [name, value] of Object.entries(stagedSubmitHeaders(this.authRoles()))) {
             headers = headers.set(name, value);
           }
         }
