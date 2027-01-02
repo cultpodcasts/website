@@ -1,6 +1,9 @@
 <section class="group" aria-labelledby="choices-heading" id="submitter-choices">
     <h3 id="choices-heading">Submitter's notes</h3>
     @if (notes(); as n) {
+    @if (n.confidence) {
+    <p class="note" id="submitter-confidence">Submitter's confidence: {{ n.confidence === 'keep' ? 'Keep' : 'Borderline' }}</p>
+    }
     @if (n.submissionNote) {
     <p class="note">{{ n.submissionNote }}</p>
     }
@@ -12,9 +15,11 @@
     @let on = isChosen(choices(), 'removeSubjects', flag.subject);
     <div class="choice" data-choice="remove-subject">
         <span>Wrongly matched subject: <strong>{{ flag.subject }}</strong>@if (flag.reason) { ({{ flag.reason }})}</span>
+        @if (canApply()) {
         <button type="button" matButton="tonal" [attr.aria-pressed]="on" [disabled]="disabled()"
             [attr.aria-label]="(on ? 'Keep subject ' : 'Remove subject ') + flag.subject"
             (click)="toggle('removeSubjects', flag.subject)">{{ on ? 'Undo' : 'Remove' }}</button>
+        }
     </div>
     }
 
@@ -22,9 +27,11 @@
     @let on = isChosen(choices(), 'addSubjects', suggestion.subject);
     <div class="choice" data-choice="add-subject">
         <span>Suggested subject: <strong>{{ suggestion.subject }}</strong>@if (suggestion.reason) { ({{ suggestion.reason }})}</span>
+        @if (canApply()) {
         <button type="button" matButton="tonal" [attr.aria-pressed]="on" [disabled]="disabled()"
             [attr.aria-label]="(on ? 'Do not add subject ' : 'Add subject ') + suggestion.subject"
             (click)="toggle('addSubjects', suggestion.subject)">{{ on ? 'Undo' : 'Add' }}</button>
+        }
     </div>
     }
 
@@ -32,9 +39,11 @@
     @let on = isChosen(choices(), 'searchTerms', term);
     <div class="choice" data-choice="search-term">
         <span>Suggested search term: <strong>{{ term }}</strong></span>
+        @if (canApply()) {
         <button type="button" matButton="tonal" [attr.aria-pressed]="on" [disabled]="disabled()"
             [attr.aria-label]="(on ? 'Do not add search term ' : 'Add search term ') + term"
             (click)="toggle('searchTerms', term)">{{ on ? 'Undo' : 'Add' }}</button>
+        }
     </div>
     }
 
@@ -42,12 +51,14 @@
     @let on = choices()?.language === code;
     <div class="choice" data-choice="language">
         <span>Language: <strong>{{ label(code) }}</strong>@if (n.languageNote) { ({{ n.languageNote }})}</span>
+        @if (canApply()) {
         <button type="button" matButton="tonal" [attr.aria-pressed]="on" [disabled]="disabled()"
             [attr.aria-label]="(on ? 'Do not set language ' : 'Set language ') + label(code)"
             (click)="toggleLanguage(code)">{{ on ? 'Undo' : 'Set' }}</button>
+        }
     </div>
-    } @else if (n.languageNote) {
-    <p class="note">Language: {{ n.languageNote }}</p>
+    } @else if (n.languageCode || n.languageNote) {
+    <p class="note">Language: @if (n.languageCode) {{{ label(n.languageCode) }}}@if (n.languageCode && n.languageNote) { · }{{ n.languageNote }}</p>
     }
 
     @if (n.nonCanonicalSubjects?.length) {
@@ -55,7 +66,7 @@
     }
     }
 
-    @if (saved()) {
+    @if (saved() && canApply()) {
     <div class="outcome" id="choices-outcome" role="status">
         <p>When added, the episode will:</p>
         <ul>

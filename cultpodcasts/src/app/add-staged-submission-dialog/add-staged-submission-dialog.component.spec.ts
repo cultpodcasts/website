@@ -293,4 +293,57 @@ describe('AddStagedSubmissionDialogComponent', () => {
     expect(query('button.close')).not.toBeNull();
     expect(text()).toContain('Committed');
   });
+
+  describe('finding the parent by the show name (#959)', () => {
+    const showOnly = () => stagedItem({
+      guess: { kind: 'Episode', confidence: 'High' }, owner: null,
+      scraped: { title: 'A report', showName: 'Only Show', services: {} }
+    });
+
+    it('fills the Find existing box with the same name as Create new', async () => {
+      await create(showOnly());
+      expect(component.searchName.value).toBe('Only Show');
+      expect(component.newName.value).toBe('Only Show');
+    });
+
+    it('looks the name up when the kind changes, and preselects a unique match', async () => {
+      await create(showOnly());
+      resolve.probeParentByName.mockResolvedValue({ kind: 'unique', id: submitUrlIds.pageId, name: 'Only Show' });
+      component.selectKind('TvShowEpisode');
+      await fixture.whenStable();
+      expect(resolve.probeParentByName).toHaveBeenCalledWith('tv', 'Only Show');
+      expect(component.parent()).toMatchObject({ mode: 'existing', existingId: submitUrlIds.pageId });
+    });
+
+    it('does not look anything up for the kind it opens on, or for a film', async () => {
+      await create(showOnly());
+      component.selectKind('Film');
+      expect(resolve.probeByName).not.toHaveBeenCalled();
+      expect(resolve.probeParentByName).not.toHaveBeenCalled();
+    });
+
+    it('ignores a reply that arrives after another kind change', async () => {
+      await create(showOnly());
+      let reply!: (probe: unknown) => void;
+      resolve.probeParentByName.mockReturnValueOnce(new Promise(done => reply = done));
+      resolve.probeByName.mockResolvedValue({ kind: 'missing' });
+      component.selectKind('TvShowEpisode');
+      component.selectKind('Episode');
+      reply({ kind: 'unique', id: submitUrlIds.pageId, name: 'Only Show' });
+      await fixture.whenStable();
+      expect(component.parent()).toMatchObject({ mode: 'new', existingId: null });
+    });
+
+    it('does not overwrite what the curator typed while it was looking', async () => {
+      await create(showOnly());
+      let reply!: (probe: unknown) => void;
+      resolve.probeParentByName.mockReturnValueOnce(new Promise(done => reply = done));
+      component.selectKind('TvShowEpisode');
+      component.newName.setValue('My own name');
+      reply({ kind: 'unique', id: submitUrlIds.pageId, name: 'Only Show' });
+      await fixture.whenStable();
+      expect(component.parent()).toMatchObject({ mode: 'new', existingId: null });
+      expect(component.newName.value).toBe('My own name');
+    });
+  });
 });

@@ -116,12 +116,13 @@ function proposedMatches(item: StagedSubmissionDto, kind: StagedContentKind): bo
   if (!proposed || proposed.mode.toLowerCase() !== 'existing' || !proposed.id) {
     return false;
   }
+  return proposedForKind(proposed.kind, kind);
+}
+
+function proposedForKind(proposedKind: string, kind: StagedContentKind): boolean {
   const wanted = parentKindOf(kind);
-  if (wanted === null) {
-    return false;
-  }
   // A news report files under a news organisation or one of its shows.
-  return proposed.kind === wanted || (wanted === 'NewsOrganisation' && proposed.kind === 'NewsShow');
+  return wanted !== null && (proposedKind === wanted || (wanted === 'NewsOrganisation' && proposedKind === 'NewsShow'));
 }
 
 /** The parent the dialog starts on for a kind: the proposed existing one, else a new one with the name prefilled. */
@@ -138,6 +139,11 @@ export function initialParentChoice(item: StagedSubmissionDto, kind: StagedConte
       existingName: item.proposedParent!.name ?? null,
       newName
     };
+  }
+  // Several parents have the name: the curator picks one rather than creating another (#959).
+  const proposed = item.proposedParent;
+  if (proposed?.mode.toLowerCase() === 'ambiguous' && proposedForKind(proposed.kind, kind)) {
+    return { mode: 'existing', existingId: null, newName };
   }
   return { mode: 'new', existingId: null, newName };
 }

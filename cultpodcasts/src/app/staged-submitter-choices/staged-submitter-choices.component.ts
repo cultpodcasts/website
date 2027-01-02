@@ -19,6 +19,8 @@ export class StagedSubmitterChoicesComponent {
   readonly notes = input<StagedSubmitterNotes | null | undefined>();
   readonly choices = input<StagedSubmissionChoices | null | undefined>();
   readonly disabled = input(false);
+  /** False where the notes only inform: they can be applied to a podcast episode alone. */
+  readonly canApply = input(true);
   readonly choicesChange = output<StagedSubmissionChoices>();
 
   protected readonly terms = computed(() => suggestedTerms(this.notes()?.suggestedSearchTerms));
