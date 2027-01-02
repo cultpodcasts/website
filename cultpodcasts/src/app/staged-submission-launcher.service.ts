@@ -1,7 +1,11 @@
 import { Injectable, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import type { StagedSubmissionCommitOutcomeDto } from '@cultpodcasts/contracts';
 import { firstValueFrom } from 'rxjs';
+import { AuthServiceWrapper } from './auth-service-wrapper.class';
+import { SubmitUrlOriginResponseSnackbarComponent } from './submit-url-origin-response-snackbar/submit-url-origin-response-snackbar.component';
 import {
   AddStagedSubmissionDialogComponent,
   AddStagedSubmissionDialogData,
@@ -10,6 +14,7 @@ import {
 import type { StagedSubmitAcknowledgement } from './staged-submission.interface';
 import {
   committedMessage,
+  committedSubmitResponse,
   pendingSavedMessage,
   STAGED_KIND_OPTIONS,
   SUBMITTED_FOR_REVIEW_MESSAGE
@@ -24,6 +29,24 @@ import {
 export class StagedSubmissionLauncher {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private roles: readonly string[] = [];
+
+  constructor() {
+    inject(AuthServiceWrapper).roles.pipe(takeUntilDestroyed()).subscribe(roles => this.roles = roles);
+  }
+
+  /** Says what was added. A Curator gets the direct submit's Review and Edit when the outcome names the item (#965). */
+  announceAdded(outcome: StagedSubmissionCommitOutcomeDto | undefined, message: string): void {
+    const response = committedSubmitResponse(outcome);
+    if (response && this.roles.includes('Curator')) {
+      this.snackBar.openFromComponent(SubmitUrlOriginResponseSnackbarComponent, {
+        duration: 10000,
+        data: { existingPodcast: false, response, roles: this.roles, headline: message }
+      });
+      return;
+    }
+    this.snackBar.open(message, 'Ok', { duration: 8000 });
+  }
 
   /** A Curator confirms the kind and parent now; anyone else is told the link waits for a curator. */
   async afterStagedSubmit(ack: StagedSubmitAcknowledgement, isCurator: boolean): Promise<void> {
@@ -47,7 +70,7 @@ export class StagedSubmissionLauncher {
     }
     if (result.result === 'committed') {
       const label = STAGED_KIND_OPTIONS.find(option => option.kind === result.outcome?.kind)?.label ?? 'Item';
-      this.snackBar.open(committedMessage(result.outcome, label), 'Ok', { duration: 8000 });
+      this.announceAdded(result.outcome, committedMessage(result.outcome, label));
     } else if (result.result === 'discarded') {
       this.snackBar.open('Discarded.', 'Ok', { duration: 4000 });
     } else {

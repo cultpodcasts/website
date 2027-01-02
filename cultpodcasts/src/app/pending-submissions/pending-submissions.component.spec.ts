@@ -36,7 +36,7 @@ const second = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 describe('PendingSubmissionsComponent', () => {
   let fixture: ComponentFixture<PendingSubmissionsComponent>;
   let service: Record<'list' | 'discard' | 'approve' | 'returnToSubmitter' | 'commitHighConfidence', ReturnType<typeof vi.fn>>;
-  let launcher: { open: ReturnType<typeof vi.fn> };
+  let launcher: { open: ReturnType<typeof vi.fn>; announceAdded: ReturnType<typeof vi.fn> };
   let confirm: ReturnType<typeof vi.fn>;
   let snack: ReturnType<typeof vi.fn>;
   let roleStream: ReplaySubject<string[]>;
@@ -78,7 +78,7 @@ describe('PendingSubmissionsComponent', () => {
       commitHighConfidence: vi.fn()
     };
     roleStream = new ReplaySubject<string[]>(1);
-    launcher = { open: vi.fn().mockResolvedValue(undefined) };
+    launcher = { open: vi.fn().mockResolvedValue(undefined), announceAdded: vi.fn() };
     confirm = vi.fn().mockReturnValue({ afterClosed: () => of({ result: true }) });
     snack = vi.fn();
     TestBed.configureTestingModule({
@@ -218,7 +218,7 @@ describe('PendingSubmissionsComponent', () => {
       await settle();
       expect(service.approve).toHaveBeenCalledWith(stagedIds.stagedId, '"etag-7"');
       expect(service.list).toHaveBeenCalledTimes(2);
-      expect(snack.mock.calls[0][0]).toBe('Approved and added.');
+      expect(launcher.announceAdded).toHaveBeenCalledWith({ outcome: 'Committed', parentCreated: false }, 'Approved and added.');
     });
 
     it('Return needs a reason, sends it with the ETag, and says it went back to the submitter', async () => {
