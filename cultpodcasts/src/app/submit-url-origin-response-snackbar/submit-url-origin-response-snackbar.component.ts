@@ -26,6 +26,8 @@ export interface SubmitUrlOriginResponseSnackbarData {
   roles?: readonly string[];
   /** Hub submit: the outlet / show the URL was sent to (legacy; Review now goes to `/episodes`). */
   parentName?: string;
+  /** A staged Add says this instead of the submit wording (#965). */
+  headline?: string;
 }
 
 @Component({
