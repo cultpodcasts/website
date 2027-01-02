@@ -152,7 +152,8 @@ describe('Staged item: the submitter\'s notes are applied one at a time (website
 
     expect(add().disabled).toBe(true);
     expect(host().querySelector('#choices-other-kind')).toBeTruthy();
-    expect(host().querySelector('#submitter-choices')).toBeNull();
+    // The notes stay readable (#956), with nothing to apply.
+    expect(host().querySelectorAll('#submitter-choices button')).toHaveLength(0);
   });
 
   it('never offers English, which an episode with no language already is', () => {

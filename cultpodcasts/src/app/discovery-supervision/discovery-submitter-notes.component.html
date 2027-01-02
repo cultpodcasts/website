@@ -10,6 +10,9 @@
     <span class="submitter-notes__confidence" [attr.data-confidence]="n.confidence">{{ n.confidence === 'keep' ? 'Keep' : 'Borderline' }}</span>
     }
   </p>
+  @if (n.submissionNote) {
+  <p class="submitter-notes__note">{{ n.submissionNote }}</p>
+  }
   @if (n.note) {
   <p class="submitter-notes__note">{{ n.note }}</p>
   }
@@ -18,6 +21,14 @@
     <div class="submitter-notes__language">
       <dt>Language</dt>
       <dd>@if (n.languageCode) {{{ language(n.languageCode) }}}@if (n.languageCode && n.languageNote) { · }{{ n.languageNote }}</dd>
+    </div>
+    }
+    @if (n.subjectSuggestions?.length) {
+    <div class="submitter-notes__suggested">
+      <dt>Suggested subjects</dt>
+      @for (suggestion of n.subjectSuggestions; track $index) {
+      <dd>{{ suggestion.subject }}@if (suggestion.reason) {: {{ suggestion.reason }}}</dd>
+      }
     </div>
     }
     @if (n.nonCanonicalSubjects?.length) {
