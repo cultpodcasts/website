@@ -292,7 +292,7 @@ The "Review N ingested episodes" button and the Apply/Retry snackbar **Review** 
 | Role | Assign with | UI |
 |------|-------------|----|
 | **`SupervisedCurator`** | permissions `curate` + `curate:supervised`; also role **Curator** | `/discovery` (submit shows "Submitted for review"), `/discovery-submissions` (My submissions: status, supervisor report/item comments, ingest failures), toolbar "My submissions" |
-| **`Supervisor`** | permission `supervise` | `/discovery-review` queue (toolbar "Discovery review (n)" badge from `pendingCount`, polled each minute), `/discovery-review/:id` review page |
+| **`Supervisor`** | permission `supervise` | `/discovery-review` queue (toolbar "Discovery review (n)" badge from `pendingCount`; the toolbar reads it and the held-video count from the edge, `GET /discovery-badges`, once a minute while the tab is visible), `/discovery-review/:id` review page |
 | **`Admin`** (existing) | | Same as Supervisor; plus **Release** on held reports in the discovery page's "Awaiting supervisor review" list |
 
 Route guards: `/discovery-review[/:id]` → `["Supervisor","Admin"]`; `/discovery-submissions[/:id]` → `["SupervisedCurator","Supervisor","Admin"]`.
