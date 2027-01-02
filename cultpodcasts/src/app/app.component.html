@@ -59,13 +59,13 @@
     <span class="site-footer__dot" aria-hidden="true">&middot;</span>
     <button id="socialLinksButton" class="site-footer__social" [matMenuTriggerFor]="socialLinksMenu" type="button" aria-label="Open social links">
       @if (featureSwitchService.IsEnabled(FeatureSwitch.reddit)) {
-      <img src="/assets/reddit.svg" alt="Reddit" class="socialPreviewIcon">
+      <img src="/assets/reddit.svg" alt="Reddit" class="socialPreviewIcon" width="16" height="16">
       }
       @if (featureSwitchService.IsEnabled(FeatureSwitch.socials)) {
-      <img src="/assets/github.svg" alt="GitHub" class="socialPreviewIcon githubPreviewIcon">
+      <img src="/assets/github.svg" alt="GitHub" class="socialPreviewIcon githubPreviewIcon" width="16" height="16">
       <mat-icon svgIcon="android" class="socialPreviewSvgIcon" aria-hidden="true"></mat-icon>
-      <img src="/assets/twitter.svg" alt="Twitter" class="socialPreviewIcon">
-      <img src="/assets/bluesky.svg" alt="Bluesky" class="socialPreviewIcon">
+      <img src="/assets/twitter.svg" alt="Twitter" class="socialPreviewIcon" width="16" height="16">
+      <img src="/assets/bluesky.svg" alt="Bluesky" class="socialPreviewIcon" width="16" height="16">
       }
     </button>
 
