@@ -157,9 +157,6 @@ export class PendingSubmissionsComponent implements OnInit {
 
   async discard(item: StagedSubmissionDto): Promise<void> {
     const reason = this.reason.value.trim();
-    if (!reason) {
-      return;
-    }
     await this.command(item, 'discard', async () => {
       await firstValueFrom(this.staged.discard(item.id, reason));
       this.snackBar.open('Discarded.', 'Ok', { duration: 4000 });
