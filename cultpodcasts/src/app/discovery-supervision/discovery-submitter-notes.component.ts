@@ -3,6 +3,12 @@ import { DiscoveryPodcast } from '../discovery-result.interface';
 import { DiscoverySubmitterItem } from '../discovery-submitter-item.interface';
 import { languageLabel } from '../languages';
 
+/** The notes shown here: a Discovery result's, or a staged item's, which also has a submission note and suggestions. */
+export type SubmitterNotesView = Omit<DiscoverySubmitterItem, 'resultId'> & {
+  submissionNote?: string | null;
+  subjectSuggestions?: { subject: string; reason?: string | null }[] | null;
+};
+
 /** #900: one result's matched-podcast language, and what the submitter said about it. Read-only. */
 @Component({
   selector: 'app-discovery-submitter-notes',
@@ -11,7 +17,7 @@ import { languageLabel } from '../languages';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DiscoverySubmitterNotesComponent {
-  readonly notes = input<DiscoverySubmitterItem | null | undefined>();
+  readonly notes = input<SubmitterNotesView | null | undefined>();
   readonly podcasts = input<DiscoveryPodcast[] | null | undefined>();
 
   protected readonly podcastLanguages = computed(() => {

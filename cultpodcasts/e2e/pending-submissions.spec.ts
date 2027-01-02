@@ -4,7 +4,7 @@ import { blockUnfakedApi, fakeApi, firstId, json, openPending, rowFor, rows, sec
 
 /**
  * Pending submissions page (website #757, RPP #1211 S14): `/pending` lists every staged item still waiting, Resume opens
- * the S13 Add dialog, Discard asks for a reason, a Submitter sees only their own, a supervisor approves or returns an
+ * the S13 Add dialog, Discard takes an optional reason, a Submitter sees only their own, a supervisor approves or returns an
  * item awaiting review, and "Add all high-confidence" confirms then shows one outcome per item. Real routes, faked API,
  * synthetic data only. With the server flag off the list answers 404 and the page shows an empty list.
  */
@@ -57,6 +57,17 @@ test.describe("pending list", () => {
 		await expect(page).toHaveURL(/\/pending$/);
 		await expect(rows(page)).toHaveCount(1);
 	});
+
+	test("an Admin reaches the page from the Admin menu", async ({ page }) => {
+		await signIn(page, ["Admin"]);
+		await fakeApi(page, { lists: [[stagedItem()]] });
+		await page.goto("/content/privacy-policy");
+		await page.locator("#avatar").click();
+		await page.getByRole("menuitem", { name: "Admin" }).click();
+		await page.getByRole("menuitem", { name: "Pending submissions" }).click();
+		await expect(page).toHaveURL(/\/pending$/);
+		await expect(rows(page)).toHaveCount(1);
+	});
 });
 
 test.describe("resume and discard", () => {
@@ -90,13 +101,13 @@ test.describe("resume and discard", () => {
 		expect(sink.discards).toEqual([]);
 	});
 
-	test("Discard asks for a reason, discards, and the list is fetched again", async ({ page }) => {
+	test("Discard takes an optional reason, discards, and the list is fetched again", async ({ page }) => {
 		await signIn(page, ["Curator"]);
 		const sink = await fakeApi(page, { lists: [[stagedItem(), stagedItem({ id: secondId })], [stagedItem({ id: secondId })]] });
 		await openPending(page);
 		const row = rowFor(page, firstId);
 		await row.getByRole("button", { name: "Discard" }).click();
-		await expect(row.getByRole("button", { name: "Confirm discard" })).toBeDisabled();
+		await expect(row.getByRole("button", { name: "Confirm discard" })).toBeEnabled();
 		await row.getByRole("textbox", { name: "Discard reason" }).fill("Not a cult");
 		await row.getByRole("button", { name: "Confirm discard" }).click();
 		await expect.poll(() => sink.discards.length).toBe(1);

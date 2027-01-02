@@ -42,7 +42,7 @@ Per-request calls may request a **subset** via `getAccessTokenSilently({ authori
 | *(signed out)* | — | Public browse; Add Podcast / drop → D1 queue only | `POST /submit` → D1; no lookup | — |
 | **Submitter** | `submit` | Submit URL flows (Add Podcast, drop/share, lookup). Series picker remains Curator-only. | `GET /submit/lookup`, Azure `POST /submit` when JWT has `submit` or `curate` | `GET/POST api/SubmitUrl` — `submit` **or** `curate` |
 | **Curator** | `curate` (+ often `submit`) | Discovery, Review Episodes, Outgoing, Curate menu, hero pin/promote, episode/subject/podcast edit affordances, Series picker on submit | All `curate`-gated proxies; submit/lookup when `canCallAzureSubmitBackend` passes (**today:** `curate` only) | Episode, Podcast, Subject, Person, DiscoveryCuration, Publish, Outgoing, … — `curate` |
-| **Admin** | `admin` (+ often `curate`) | Admin menu (indexer, publish homepage, title casing, ignored subjects, supported languages, elimination terms page `/elimination-terms`, X posting order page `/x-post-order`, discovery schedule); push-notification prompt; episode delete affordances; podcast / TV / news Flags **Index removed** (Admin-role UI only) | `admin`-gated proxies | Publish, SearchIndex, SupportedLanguages, TitleCasingRules, DiscoverySchedule, PushSubscription, Episode delete, Podcast rename — `admin` |
+| **Admin** | `admin` (+ often `curate`) | Admin menu (Pending submissions `/pending`, indexer, publish homepage, title casing, ignored subjects, supported languages, elimination terms page `/elimination-terms`, X posting order page `/x-post-order`, discovery schedule); push-notification prompt; episode delete affordances; podcast / TV / news Flags **Index removed** (Admin-role UI only) | `admin`-gated proxies | Publish, SearchIndex, SupportedLanguages, TitleCasingRules, DiscoverySchedule, PushSubscription, Episode delete, Podcast rename — `admin` |
 | *(any signed-in user)* | Valid JWT `sub` (no special permission) | `/bookmarks`, bookmark buttons, profile avatar | `GET/POST/DELETE /bookmark(s)` — authenticated `sub` only | — |
 
 Bookmarks and profile endpoints require **authentication** only — no `submit` / `curate` / `admin` permission.
@@ -152,7 +152,7 @@ Operators with destructive or infra-adjacent tools. Often also assigned **Curato
 
 | Area | Behaviour |
 |------|-----------|
-| **Toolbar Admin menu** | Run Search Indexer, Publish Homepage, Title casing, Ignored subjects, Supported languages, Discovery Schedule. |
+| **Toolbar Admin menu** | Pending submissions (`/pending`), Run Search Indexer, Publish Homepage, Title casing, Ignored subjects, Supported languages, Elimination terms (`/elimination-terms`), X posting order (`/x-post-order`), Discovery Schedule. |
 | **Other UI** | Web push subscription prompt on sign-in; episode **Delete** on review grids; podcast **Rename** where exposed; podcast / TV / news Flags **Index removed** checkbox (Admin-role UI only — always shown in Flags so layout does not shift; **disabled** until **Removed** is checked; defaults false; clearing Removed clears Index removed; SPA hides it from Curator; Azure still accepts `curate` PATCH of `indexRemoved` on podcast and publisher fields; `false` clears). See RPP [`docs/index-removed.md`](../../../cultpodcasts/RedditPodcastPoster/docs/index-removed.md). |
 | **JWT** | **`admin`** scope on those API calls. |
 | **Routes** | No dedicated `/admin` route — features are dialog/menu driven. |
@@ -292,7 +292,7 @@ The "Review N ingested episodes" button and the Apply/Retry snackbar **Review** 
 | Role | Assign with | UI |
 |------|-------------|----|
 | **`SupervisedCurator`** | permissions `curate` + `curate:supervised`; also role **Curator** | `/discovery` (submit shows "Submitted for review"), `/discovery-submissions` (My submissions: status, supervisor report/item comments, ingest failures), toolbar "My submissions" |
-| **`Supervisor`** | permission `supervise` | `/discovery-review` queue (toolbar "Discovery review (n)" badge from `pendingCount`, polled each minute), `/discovery-review/:id` review page |
+| **`Supervisor`** | permission `supervise` | `/discovery-review` queue (toolbar "Discovery review (n)" badge from `pendingCount`; the toolbar reads it and the held-video count from the edge, `GET /discovery-badges`, once a minute while the tab is visible), `/discovery-review/:id` review page |
 | **`Admin`** (existing) | | Same as Supervisor; plus **Release** on held reports in the discovery page's "Awaiting supervisor review" list |
 
 Route guards: `/discovery-review[/:id]` → `["Supervisor","Admin"]`; `/discovery-submissions[/:id]` → `["SupervisedCurator","Supervisor","Admin"]`.

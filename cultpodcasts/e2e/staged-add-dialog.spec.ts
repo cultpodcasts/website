@@ -210,6 +210,18 @@ test.describe("stage then commit, per kind", () => {
 		await expect(page.getByText("Film added.")).toBeVisible();
 	});
 
+	test("the Added snackbar offers Review and Edit when the outcome names the new item (#965)", async ({ page }) => {
+		const { dialog } = await openDialog(page, {
+			item: stagedItem({ guess: { kind: "Film", confidence: "High" }, owner: null }),
+			commitBody: { outcome: "Committed", kind: "Film", childId: submitUrlIds.pageId, parentCreated: false }
+		});
+		await dialog.getByRole("button", { name: "Add" }).click();
+		const snackbar = page.locator("mat-snack-bar-container");
+		await expect(snackbar).toContainText("Film added.");
+		await expect(snackbar.getByRole("button", { name: "Review" })).toBeVisible();
+		await expect(snackbar.getByRole("button", { name: "Edit" })).toBeVisible();
+	});
+
 	test("a podcast episode: a Spotify link with an unknown owner preselects Podcast episode with a new podcast", async ({ page }) => {
 		const spotifyItem = stagedItem({
 			submittedUrl: spotifyUrl,
@@ -282,10 +294,10 @@ test.describe("close, resume and discard", () => {
 		await expect.poll(() => sink.commits.length).toBe(1);
 	});
 
-	test("Discard asks for a reason, then discards and says so", async ({ page }) => {
+	test("Discard takes an optional reason, then discards and says so", async ({ page }) => {
 		const { dialog, sink } = await openDialog(page, { item: stagedItem() });
 		await dialog.getByRole("button", { name: "Discard" }).click();
-		await expect(dialog.getByRole("button", { name: "Confirm discard" })).toBeDisabled();
+		await expect(dialog.getByRole("button", { name: "Confirm discard" })).toBeEnabled();
 		await dialog.getByRole("textbox", { name: "Discard reason" }).fill("Not a cult");
 		await dialog.getByRole("button", { name: "Confirm discard" }).click();
 		await expect.poll(() => sink.discards.length).toBe(1);

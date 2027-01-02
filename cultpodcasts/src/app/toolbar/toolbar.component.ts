@@ -36,6 +36,7 @@ import { SubmitUrlOriginResponseSnackbarComponent } from '../submit-url-origin-r
 import { MatBadgeModule } from '@angular/material/badge';
 import { Share } from '../share.interface';
 import { DiscoveryInfoService } from '../discovery-info.service';
+import { DiscoveryBadgesService } from '../discovery-badges.service';
 import { DiscoveryIdentityHoldsService } from '../discovery-identity-holds/discovery-identity-holds.service';
 import { submitSeriesFromForm } from '../submit-series.util';
 import { DiscoverySubmissionsService } from '../discovery-supervision/discovery-submissions.service';
@@ -83,29 +84,28 @@ export class ToolbarComponent {
    */
   private readonly authChromeReady = signal(false);
 
+  private readonly badges = inject(DiscoveryBadgesService);
   protected readonly discoverySubmissions = inject(DiscoverySubmissionsService);
   protected readonly identityHolds = inject(DiscoveryIdentityHoldsService);
   protected readonly canCurate = () => canCurateDiscovery(this.authRoles());
   protected readonly isSupervisor = () => isSupervisorRole(this.authRoles());
   protected readonly isSupervisedCurator = () => this.authRoles().includes(SUPERVISED_CURATOR_ROLE) && !this.isSupervisor();
   protected readonly canSeeSubmissions = () => canSeeSubmissions(this.authRoles());
-  /** The pending page (#757): a Curator finds it in the Curate menu; every other staged role has a top-level entry. */
-  protected readonly showTopLevelPending = () => canSeePendingPage(this.authRoles()) && !this.authRoles().includes(CURATOR_ROLE);
+  /**
+   * The pending page (#757): a Curator finds it in the Curate menu and an Admin in the Admin menu (#951); every other
+   * staged role has a top-level entry.
+   */
+  protected readonly showTopLevelPending = () => canSeePendingPage(this.authRoles())
+    && !this.authRoles().includes(CURATOR_ROLE) && !this.authRoles().includes('Admin');
 
   constructor() {
     afterNextRender(() => {
       this.authChromeReady.set(true);
-      // Supervisor review-queue badge: poll pendingCount once a minute while the tab is visible (browser only).
+      // Discovery menu badges (review queue, open identity holds #780): one counts read from the edge (#919), once a
+      // minute while the tab is visible, for anyone who has either badge. Browser only.
       this.auth.roles.pipe(
-        switchMap(roles => isSupervisorRole(roles)
-          ? everyWhileVisible(this.document, 60000).pipe(switchMap(() => this.discoverySubmissions.list().pipe(catchError(() => EMPTY))))
-          : EMPTY),
-        takeUntilDestroyed(this.destroyRef)
-      ).subscribe();
-      // Discovery menu badge (#780): open identity holds, polled once a minute while the tab is visible, for anyone who can open Discovery.
-      this.auth.roles.pipe(
-        switchMap(roles => canCurateDiscovery(roles)
-          ? everyWhileVisible(this.document, 60000).pipe(switchMap(() => this.identityHolds.list().pipe(catchError(() => EMPTY))))
+        switchMap(roles => isSupervisorRole(roles) || canCurateDiscovery(roles)
+          ? everyWhileVisible(this.document, 60000).pipe(switchMap(() => this.badges.refresh().pipe(catchError(() => EMPTY))))
           : EMPTY),
         takeUntilDestroyed(this.destroyRef)
       ).subscribe();

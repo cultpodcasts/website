@@ -37,6 +37,13 @@ describe('StagedSubmissionService (pending page calls)', () => {
     req.flush([]);
   });
 
+  it('discards without a body reason when none is given', () => {
+    service.discard(stagedIds.stagedId, '').subscribe();
+    const req = http.expectOne(at(`/staged-submissions/${stagedIds.stagedId}/discard`));
+    expect(req.request.body).toEqual({});
+    req.flush(null, { status: 202, statusText: 'Accepted' });
+  });
+
   it('discards with the reason, asking for the Submitter scope too (a Submitter discards their own item)', () => {
     service.discard(stagedIds.stagedId, 'Not a cult').subscribe();
     const req = http.expectOne(at(`/staged-submissions/${stagedIds.stagedId}/discard`));

@@ -131,6 +131,12 @@ describe('pending page: row actions', () => {
     expect(pendingRowActions(['Submitter'], staged)).toEqual({ resume: false, discard: true, approve: false, returnToSubmitter: false });
   });
 
+  it('only a supervisor or admin can Discard a supervised pick (supervisorCreates)', () => {
+    const pick = { ...staged, supervisorCreates: true };
+    expect(pendingRowActions(['Curator'], pick).discard).toBe(false);
+    expect(pendingRowActions(['Curator', 'Supervisor'], pick).discard).toBe(true);
+  });
+
   it('a supervisor approves or returns an item awaiting review, and cannot Resume it', () => {
     expect(pendingRowActions(['Supervisor'], awaiting)).toEqual({ resume: false, discard: false, approve: true, returnToSubmitter: true });
     expect(pendingRowActions(['Admin', 'Curator'], awaiting)).toMatchObject({ approve: true, returnToSubmitter: true, discard: true, resume: false });

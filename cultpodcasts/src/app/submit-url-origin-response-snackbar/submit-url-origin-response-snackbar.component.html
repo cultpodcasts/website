@@ -1,5 +1,7 @@
 <span matSnackBarLabel>
-    @if (catalogueKindLabel) {
+    @if (data.headline) {
+    <span>{{data.headline}}</span>
+    } @else if (catalogueKindLabel) {
     <span>
         {{catalogueKindLabel}} {{catalogueOutcomePhrase}}.
     </span>

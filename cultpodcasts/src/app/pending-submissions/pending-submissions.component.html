@@ -56,6 +56,14 @@
     @let blocked = blockedReason(item);
     <li class="pending-row" [attr.data-staged-id]="item.id" [attr.data-state]="item.state"
       [attr.data-source]="sourceLabel(item)">
+      <div class="pending-row__thumb">
+        @if (thumbnail(item); as image) {
+        <img [src]="image" alt="" width="112" height="63" loading="lazy" referrerpolicy="no-referrer"
+          (error)="imageFailed(item.id)">
+        } @else {
+        <mat-icon aria-hidden="true">image_not_supported</mat-icon>
+        }
+      </div>
       <div class="pending-row__body">
         <div class="pending-row__top">
           <span class="status-chip" [attr.data-status]="item.state">{{ stateLabel(item.state) }}</span>
@@ -64,6 +72,40 @@
         </div>
         <p class="pending-row__title">{{ item.scraped.title || item.submittedUrl }}</p>
         <p class="pending-row__url"><a [href]="item.submittedUrl" target="_blank" rel="noopener noreferrer">{{ item.submittedUrl }}</a></p>
+        @let parent = parentName(item);
+        @let known = facts(item);
+        @if (parent || known.length) {
+        <p class="pending-row__details">
+          @if (parent) {<span class="parent-name">{{ parent }}</span>}
+          @for (fact of known; track fact) {<span>{{ fact }}</span>}
+        </p>
+        }
+        @if (links(item); as all) {
+        @if (all.length) {
+        <p class="pending-row__links">
+          @for (link of all; track link.url) {
+          <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>
+          }
+        </p>
+        }
+        }
+        @if (item.guess?.reasons?.length) {
+        <p class="pending-row__reasons">Why: {{ item.guess!.reasons!.join('; ') }}</p>
+        }
+        @if (notes(item); as said) {
+        <app-discovery-submitter-notes [notes]="said" />
+        }
+        @if (savedChoices(item); as saved) {
+        @if (saved.length) {
+        <p class="pending-row__choices">Saved choices: {{ saved.join('; ') }}</p>
+        }
+        }
+        @let description = descriptions().get(item.id);
+        <button matButton="text" type="button" class="show-description" [attr.aria-expanded]="!!description"
+          (click)="toggleDescription(item)">{{ description ? 'Hide description' : 'Show description' }}</button>
+        @if (description) {
+        <p class="pending-row__description" role="status">{{ description.text ?? description.message }}</p>
+        }
         <p class="pending-row__meta">
           Created {{ ukDateTime(item.createdAt) }} · Expires {{ ukDateTime(item.expiresAt) }}
         </p>
@@ -107,14 +149,14 @@
       @if (open.id === item.id) {
       <div class="pending-row__panel">
         <mat-form-field class="full-width">
-          <mat-label>{{ open.kind === 'return' ? 'Return reason' : 'Discard reason' }}</mat-label>
+          <mat-label>{{ open.kind === 'return' ? 'Return reason' : 'Discard reason (optional)' }}</mat-label>
           <input matInput [formControl]="reason" [attr.aria-label]="open.kind === 'return' ? 'Return reason' : 'Discard reason'">
         </mat-form-field>
         <div class="pending-row__panel-actions">
           @if (open.kind === 'return') {
           <button matButton="filled" type="button" [disabled]="!canConfirmReason() || isWorking()" (click)="returnItem(item)">Confirm return</button>
           } @else {
-          <button matButton="filled" type="button" [disabled]="!canConfirmReason() || isWorking()" (click)="discard(item)">Confirm discard</button>
+          <button matButton="filled" type="button" [disabled]="isWorking()" (click)="discard(item)">Confirm discard</button>
           }
           <button matButton="outlined" type="button" (click)="cancelPanel()">Keep</button>
         </div>
@@ -127,7 +169,7 @@
   }
   }
 
-  @if (showSignedOutQueue()) {
+  @if (showSignedOutQueue() && hasLoaded()) {
   <app-signed-out-queue (changed)="reloadQuietly()" />
   }
 </section>

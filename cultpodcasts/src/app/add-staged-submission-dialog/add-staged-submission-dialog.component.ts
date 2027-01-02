@@ -15,7 +15,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApplePodcastsSvgComponent } from '../apple-podcasts-svg/apple-podcasts-svg.component';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { bindTabBusy } from '../bind-tab-busy';
-import { addBlockedReason as permissionBlockedReason } from '../pending-submissions.util';
+import { addBlockedReason as permissionBlockedReason, pendingRowActions } from '../pending-submissions.util';
 import { serviceDescriptor } from '../service-catalog';
 import { SubmitSeriesResolveService } from '../submit-series-resolve.service';
 import type {
@@ -26,6 +26,7 @@ import type {
   StagedSubmissionChoices
 } from '../staged-submission.interface';
 import { StagedSubmitterChoicesComponent } from '../staged-submitter-choices/staged-submitter-choices.component';
+import { stagedFacts, stagedLinks, stagedThumbnail } from '../staged-details.util';
 import { choicesRefusalMessage, hasChoices } from '../staged-choices.util';
 import { StagedSubmissionService } from '../staged-submission.service';
 import {
@@ -120,6 +121,12 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
   readonly searchName = new FormControl('', { nonNullable: true });
   readonly discardReason = new FormControl('', { nonNullable: true });
 
+  readonly image = computed(() => { const item = this.item(); return item ? stagedThumbnail(item) : null; });
+  readonly facts = computed(() => { const item = this.item(); return item ? stagedFacts(item) : []; });
+  readonly links = computed(() => { const item = this.item(); return item ? stagedLinks(item) : []; });
+  /** Counts kind changes, so a parent lookup that answers late is ignored. */
+  private lookup = 0;
+
   readonly preselection = computed(() => {
     const item = this.item();
     return item ? kindPreselection(item) : null;
@@ -156,6 +163,12 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
   readonly notPermittedReason = computed(() => {
     const item = this.item();
     return item ? permissionBlockedReason(this.roles(), item, this.auth.userSubject()) : null;
+  });
+
+  /** The same rule as the pending row's Discard. */
+  readonly canDiscard = computed(() => {
+    const item = this.item();
+    return !!item && pendingRowActions(this.roles(), item).discard;
   });
 
   /** Why Add cannot be pressed yet, or null. */
@@ -195,7 +208,7 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
       this.title.setValue(item.scraped.title ?? '');
       this.description.setValue(item.scraped.description ?? '');
       const preselection = kindPreselection(item);
-      this.selectKind(preselection.kind);
+      this.applyKind(preselection.kind);
       this.isLoading.set(false);
     } catch (error) {
       console.error(error);
@@ -206,7 +219,14 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
     }
   }
 
+  /** A kind the curator picked: where no parent was proposed for it, look the name up (#959). */
   selectKind(kind: StagedContentKind): void {
+    this.applyKind(kind);
+    void this.lookUpParent();
+  }
+
+  private applyKind(kind: StagedContentKind): void {
+    this.lookup++;
     const item = this.item();
     if (!item) {
       return;
@@ -215,10 +235,45 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
     const choice = initialParentChoice(item, kind);
     this.parent.set(choice);
     this.newName.setValue(choice.newName);
-    this.searchName.setValue(choice.existingName ?? '');
+    this.searchName.setValue(choice.existingName ?? choice.newName);
     this.probeMessage.set(null);
     this.claimed.set(null);
     this.submitError.set(null);
+  }
+
+  /**
+   * Preselects Find existing when exactly one parent has the name. The reply is dropped if the kind changed again or
+   * the curator has typed or picked anything since.
+   */
+  private async lookUpParent(): Promise<void> {
+    const parentKind = this.parentKind();
+    const choice = this.parent();
+    const name = choice.newName.trim();
+    if (!parentKind || choice.mode !== 'new' || !name) {
+      return;
+    }
+    const lookup = this.lookup;
+    let found: { id: string; name: string } | null = null;
+    try {
+      if (parentKind === 'Podcast') {
+        const probe = await this.resolve.probeByName(name);
+        if (probe.kind === 'unique' && probe.podcast.id) {
+          found = { id: probe.podcast.id, name: probe.podcast.name ?? name };
+        }
+      } else {
+        const probe = await this.resolve.probeParentByName(parentKind === 'TvShow' ? 'tv' : 'news', name);
+        if (probe.kind === 'unique') {
+          found = probe;
+        }
+      }
+    } catch (error) {
+      console.error(error);
+    }
+    if (found && lookup === this.lookup && this.parent() === choice
+      && this.newName.value === choice.newName && this.searchName.value === choice.newName) {
+      this.chooseExisting(found.id, found.name);
+      this.searchName.setValue(found.name);
+    }
   }
 
   selectParentMode(mode: StagedParentMode): void {
@@ -365,7 +420,7 @@ export class AddStagedSubmissionDialogComponent implements OnInit {
   async discard(): Promise<void> {
     const item = this.item();
     const reason = this.discardReason.value.trim();
-    if (!item || !reason || this.isSending()) {
+    if (!item || !this.canDiscard() || this.isSending()) {
       return;
     }
     this.isSending.set(true);

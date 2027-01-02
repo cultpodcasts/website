@@ -194,6 +194,7 @@ describe('DiscoverySubmissionDetailComponent: Remove podcast', () => {
 
     expect(errorText()).toContain('The podcast was removed, but the submission could not be re-read');
     expect(errorText()).toContain('This card has been unticked but that is not saved yet');
+    expect(errorText()).toContain('it is saved automatically');
     expect(applyText()).toContain('Apply 2');
     expect(saveReview).not.toHaveBeenCalled();
   });
