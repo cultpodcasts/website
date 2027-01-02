@@ -22,6 +22,8 @@ export interface DiscoverySubmissionSummary {
   id: string;
   status: DiscoverySubmissionStatus;
   submitterSubject: string;
+  /** Set for some curators (website#977); absent when none was set when they submitted. */
+  submitterDisplayName?: string | null;
   submittedAt: Date;
   discoveryResultsDocumentIds: string[];
   submitterAcceptedCount: number;
@@ -89,6 +91,8 @@ export interface DiscoverySubmissionDetail {
   etag: string;
   canReview: boolean;
   submitterSubject: string;
+  /** Set for some curators (website#977); absent when none was set when they submitted. */
+  submitterDisplayName?: string | null;
   submittedAt: Date;
   submitterAcceptedResultIds: string[];
   /** The submitter's note on the whole submission (RPP #2215). */

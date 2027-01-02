@@ -244,13 +244,20 @@ describe('pending page: the Submitter line (RPP #1867, website #784)', () => {
     expect(canSeeSubmitter([])).toBe(false);
   });
 
-  it('shows the submitter subject, and the permission it submitted under as words', () => {
+  it('shows the shortened submitter id, and the permission it submitted under as words', () => {
     const submitted = item({ submittedBy: { subject: 'auth0|abc123', permission: 'curate:supervised' } });
-    expect(submitterLabel(submitted)).toBe('auth0|abc123');
+    expect(submitterLabel(submitted)).toBe('Auth0 user …c123');
     expect(submitterPermissionLabel(submitted)).toBe('Supervised curator');
     expect(submitterPermissionLabel(item({ submittedBy: { subject: 's', permission: 'curate' } }))).toBe('Curator');
     expect(submitterPermissionLabel(item({ submittedBy: { subject: 's', permission: 'submit' } }))).toBe('Submitter');
     expect(submitterPermissionLabel(item({ submittedBy: { subject: 's', permission: 'other' } }))).toBe('other');
+  });
+
+  it('shows the display name set for a curator in place of the id, ignoring a blank one (website#977)', () => {
+    const named = (displayName: string) =>
+      item({ submittedBy: { subject: 'auth0|abc123', permission: 'curate', displayName } as StagedSubmissionDto['submittedBy'] });
+    expect(submitterLabel(named(' Sam '))).toBe('Sam');
+    expect(submitterLabel(named('  '))).toBe('Auth0 user …c123');
   });
 
   it('tolerates a missing submittedBy: the subject reads Unknown and there is no permission text', () => {

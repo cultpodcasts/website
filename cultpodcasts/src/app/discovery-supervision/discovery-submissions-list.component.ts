@@ -7,7 +7,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { AuthServiceWrapper } from '../auth-service-wrapper.class';
 import { DiscoverySubmissionsService } from './discovery-submissions.service';
 import { DiscoverySubmissionList, DiscoverySubmissionSummary } from './discovery-supervision.models';
-import { describeSubmissionError, inProgressLabel, subjectLabel, submissionStatusLabel } from './discovery-supervision';
+import { describeSubmissionError, inProgressLabel, submitterName, submissionStatusLabel } from './discovery-supervision';
 
 /**
  * Supervised-discovery submission list.
@@ -33,7 +33,8 @@ export class DiscoverySubmissionsListComponent implements OnInit {
   protected readonly statusLabel = submissionStatusLabel;
   protected readonly inProgressLabel = inProgressLabel;
   private readonly auth = inject(AuthServiceWrapper, { optional: true });
-  protected readonly who = (subject: string | null | undefined) => subjectLabel(subject, this.auth?.userSubject?.() ?? null);
+  protected readonly submitter = (s: DiscoverySubmissionSummary) =>
+    submitterName(s.submitterSubject, s.submitterDisplayName, this.auth?.userSubject?.() ?? null);
 
   protected mode(): 'review' | 'mine' {
     return this.route.snapshot.data?.['mode'] === 'review' ? 'review' : 'mine';

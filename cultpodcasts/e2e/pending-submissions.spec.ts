@@ -153,7 +153,7 @@ test.describe("duplicate staged link", () => {
 test.describe("Submitter column (RPP #1867, website #784)", () => {
 	const submittedBy = { subject: "auth0|synthetic-subject", permission: "curate:supervised" };
 
-	test("a Curator sees the submitter subject with the permission beside it", async ({ page }) => {
+	test("a Curator sees the shortened submitter id with the permission beside it", async ({ page }) => {
 		await signIn(page, ["Curator"]);
 		await fakeApi(page, { lists: [[stagedItem({ submittedBy })]] });
 		await openPending(page);
@@ -162,7 +162,7 @@ test.describe("Submitter column (RPP #1867, website #784)", () => {
 		await expect(heading).toHaveCSS("font-weight", "400");
 		const line = rowFor(page, firstId).locator(".pending-row__submitter");
 		await expect(line).toContainText("Submitter:");
-		await expect(line.locator(".submitter-subject")).toHaveText("auth0|synthetic-subject");
+		await expect(line.locator(".submitter-subject")).toHaveText("Auth0 user …ject");
 		await expect(line.locator(".submitter-permission")).toHaveText("(Supervised curator)");
 	});
 
@@ -170,7 +170,7 @@ test.describe("Submitter column (RPP #1867, website #784)", () => {
 		await signIn(page, ["Supervisor"]);
 		await fakeApi(page, { lists: [[stagedItem({ state: "AwaitingSupervisorReview", submittedBy })]] });
 		await openPending(page);
-		await expect(rowFor(page, firstId).locator(".submitter-subject")).toHaveText("auth0|synthetic-subject");
+		await expect(rowFor(page, firstId).locator(".submitter-subject")).toHaveText("Auth0 user …ject");
 	});
 
 	test("a Submitter-only caller never sees the submitter line (the API omits the field for them)", async ({ page }) => {
